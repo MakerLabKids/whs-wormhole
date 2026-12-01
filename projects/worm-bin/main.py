@@ -126,6 +126,7 @@ WORM_SHOWS = True
 # Messages from the dashboard (three slots, PIN): one shows after each
 # worm show, for this many seconds. They can be set on the board's page,
 # on the website (they come down through the Burrow), or over Bluetooth.
+DATA_S = 20          # the readings stay up this long between shows (default 20 seconds)
 MESSAGE_S = 4
 BLUETOOTH = True      # advertise as the board's name; the website's Bluetooth page talks to it
 # A phone or laptop sets its owner's name once (it is logged with every
@@ -172,6 +173,7 @@ SETTINGS = settings.Settings(globals(), [
     ("ELEVATION_M", "int", "Air", "height above sea level, metres (0 = no correction)", -500, 5000),
     ("MARQUEE", "text", "Screen", "the line that scrolls past (empty = none)", 0, 120),
     ("WORM_SHOWS", "bool", "Screen", "play the shows"),
+    ("DATA_S", "int", "Screen", "seconds of readings between shows", 5, 3600),
     ("MESSAGE_S", "int", "Screen", "seconds each message stays up", 1, 60),
     ("PAGE_SEC_SENSOR", "int", "Screen", "seconds per page of readings", 1, 60),
     ("PAGE_SEC_LIGHT", "int", "Screen", "seconds per page with a light sensor", 1, 60),
@@ -662,6 +664,8 @@ picolab.banner("WORM BIN COMMAND CENTER  v" + picolab.VERSION, [
 
 display = picolab.Display()
 display.marquee = MARQUEE
+display.MOSTLY_DATA = True              # readings DATA_S seconds, ONE show, readings again
+display.HOLD_MS = DATA_S * 1000
 if WORM_SHOWS:
   try:
     import wormshow

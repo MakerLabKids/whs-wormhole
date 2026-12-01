@@ -333,6 +333,11 @@ class Display:
   """SSD1306 wrapper that never raises. Retries the display every 3 s."""
 
   HOLD_MS = 5000      # the title shows (still, or scrolling if long) this long between marquee runs
+  # MOSTLY_DATA = True (the worm bin): the readings stay up HOLD_MS, then ONE show plays, then the
+  # readings again. The marquee crosses the title row during the readings' time (after
+  # MARQUEE_AFTER_MS), not as a turn of its own, so it never costs a reading its screen.
+  MOSTLY_DATA = False
+  MARQUEE_AFTER_MS = 3000
   SCROLL_PX_S = 50    # scrolling text moves this fast (~6 letters/s; a 60-char line crosses in ~12 s),
                       #    on the wall clock, so the pace is the same however fast the loop runs
   SHOW_FPS = 20       # a show's frames come this fast (an I2C refresh is ~25 ms, so this is the ceiling)
@@ -375,6 +380,7 @@ class Display:
     self._show_idx = 0                # which show plays next (in order, so it is predictable)
     self._show_next = False           # True: the next hold ends with a show, False: the marquee
     self._mq = False                  # True while the marquee text is crossing
+    self._mq_for = None               # MOSTLY_DATA: the hold (its start time) the marquee already crossed in
     self._x = None                    # x of whatever is scrolling (None: nothing yet)
     self._hold_at = time.ticks_ms()   # when the current hold began
     self._scroll_at = self._hold_at   # when the current scrolling pass entered from the right
@@ -541,6 +547,9 @@ class Display:
       return
     name = str(self._lines[0])
     long = len(name) * self.FONT > 128
+    if (self.MOSTLY_DATA and self.marquee and not self._mq and not long and self._mq_for != self._hold_at
+        and time.ticks_diff(now, self._hold_at) >= self.MARQUEE_AFTER_MS):
+      self._mq, self._x, self._mq_for = True, None, self._hold_at     # once per hold, over the readings
     if not self._mq and not long:               # a short name holds still
       if time.ticks_diff(now, self._hold_at) < self.HOLD_MS or not self._after_hold(now):
         return
@@ -554,7 +563,9 @@ class Display:
           return                                # not a pixel further yet
         self._x = x
       if self._x + len(text) * self.FONT <= 0:  # this pass has left the screen
-        if self._mq:
+        if self._mq and self.MOSTLY_DATA:
+          self._mq = False                      # back to the name; the readings' time keeps running
+        elif self._mq:
           self._mq, self._hold_at = False, now  # back to the name
         elif time.ticks_diff(now, self._hold_at) >= self.HOLD_MS:
           self._after_hold(now)                 # the name has had its HOLD_MS
@@ -566,7 +577,7 @@ class Display:
     """The name has had its HOLD_MS: start what follows it. The marquee
     and the shows take turns; with only one of them set it is always that
     one. False when there is nothing to follow it."""
-    turn = self._show_next or not self.marquee
+    turn = self._show_next or not self.marquee or self.MOSTLY_DATA
     if turn and self.shows:
       self._start_show(self.shows[self._show_idx % len(self.shows)], now)
       self._show_idx += 1
@@ -575,9 +586,11 @@ class Display:
     if turn and self._start_card(now):          # no shows: a card takes the show's turn
       self._show_next = False
       return True
-    if self.marquee:
+    if self.marquee and not self.MOSTLY_DATA:
       self._mq, self._x, self._scroll_at, self._show_next = True, 128, now, True
       return True
+    if self.MOSTLY_DATA:
+      self._hold_at = now                       # nothing to play: a fresh stretch of readings (and the marquee again)
     return False
 
   def _start_show(self, cls, now):

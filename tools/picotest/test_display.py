@@ -336,3 +336,44 @@ run(d, 5010)
 while d._show: run(d, 10)
 assert d._card is None, "an empty list: straight back to the name"
 print("card lists OK")
+
+# ---- MOSTLY_DATA (the worm bin): readings HOLD_MS, ONE show, readings again; the marquee crosses
+# the title during the readings' time and never takes a turn of its own
+d = fresh(["Dirt Nerds", "SOIL: 21.8C"]); d.MOSTLY_DATA = True; d.HOLD_MS = 20000
+d.marquee = "Woodstock High School"; d.shows = [ShowA, ShowB]
+timeline = []                                   # (seconds, what is on the screen), every 100 ms
+t0 = faketime.ticks_ms()
+for i in range(700):                            # 70 s
+    for _ in range(10):
+        faketime.advance(0.01); d.tick()
+    timeline.append("show" if d._show else ("marquee" if d._mq else "data"))
+runs = []                                       # run-length: [what, tenths of a second]
+for w in timeline:
+    if runs and runs[-1][0] == w: runs[-1][1] += 1
+    else: runs.append([w, 1])
+shows = [r for r in runs if r[0] == "show"]
+assert len(shows) == 3, runs                    # at 20 s, ~41 s, ~62 s: one at a time
+assert all(r[1] <= 20 for r in shows), shows    # each is a single short show, not a string of them
+gaps = []; acc = 0
+for w, n in runs:
+    if w == "show": gaps.append(acc); acc = 0
+    else: acc += n
+assert all(195 <= g <= 205 for g in gaps), gaps # 20 s of readings (marquee included) before every show
+assert runs[0][0] == "data" and 28 <= runs[0][1] <= 31 and runs[1][0] == "marquee", runs[:3]   # 3 s still, then the marquee over the readings
+assert sum(1 for r in runs if r[0] == "marquee") == 4, runs            # once per stretch of readings
+on_screen = sum(n for w, n in runs if w != "show")
+assert on_screen >= 0.9 * len(timeline), on_screen                     # mostly data
+# the readings stay drawn while the marquee crosses
+d2 = fresh(["Dirt Nerds", "SOIL: 21.8C"]); d2.MOSTLY_DATA = True; d2.HOLD_MS = 20000; d2.marquee = "m" * 30
+run(d2, 4000); d2.oled.calls = []; d2._draw()
+assert d2._mq and any(c[0] == "SOIL: 21.8C" for c in d2.oled.calls), d2.oled.calls
+# nothing to play: readings for ever, the marquee once per HOLD_MS
+d3 = fresh(["Dirt Nerds", "x"]); d3.MOSTLY_DATA = True; d3.HOLD_MS = 20000; d3.marquee = "hello"
+passes = 0; was = False
+for _ in range(6500):
+    faketime.advance(0.01); d3.tick()
+    if d3._mq and not was: passes += 1
+    was = d3._mq
+assert passes == 4 and d3._show is None, passes        # at 3, 23, 43 and 63 s
+print("mostly data OK")
+
