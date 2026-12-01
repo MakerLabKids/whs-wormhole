@@ -60,6 +60,10 @@
       "github:MakerLabKids/whs-wormhole/lib/showsync.py"
     ],
     [
+      "fs:lib/calmode.py",
+      "github:MakerLabKids/whs-wormhole/lib/calmode.py"
+    ],
+    [
       "fs:lib/ota.py",
       "github:MakerLabKids/whs-wormhole/lib/ota.py"
     ],

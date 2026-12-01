@@ -47,6 +47,7 @@ import picolab
 # the marked line (that is WET). Defaults suit the capacitive v1.2.
 MOIST_DRY_V = 2.22   # default 2.22 V
 MOIST_WET_V = 0.91   # default 0.91 V
+CAL_PUSH_S = 10      # in calibrate mode (the teacher's page) the board checks in this often
 
 # Where things plug in. These are GP numbers, NOT physical pin numbers
 # (GP22 is physical pin 29; the wiring diagrams show both).
@@ -201,6 +202,7 @@ def bme(name, addr):
 # probe in air = 0%, wet probe in water = 100%. Until a probe is
 # calibrated, the default dry/wet volts from the CONFIG block are used.
 cal = picolab.Calibration()
+PROBE_RAW = {}     # soil probes' raw temperatures by ROM id (hex), newest read
 
 
 def _moist_pct(pid, v):
@@ -376,9 +378,13 @@ def probe_bus():
     now = time.ticks_ms()
     if time.ticks_diff(now, dev["due"]) >= 0:
       temps = []
+      PROBE_RAW.clear()
       for rom in dev["roms"]:
         try:
-          temps.append(round(dev["ds"].read_temp(rom), 1))
+          pid = "".join("%02x" % b for b in rom)
+          raw = dev["ds"].read_temp(rom)
+          PROBE_RAW[pid] = raw             # uncalibrated, for calibrate mode (ice water)
+          temps.append(round(cal.apply(pid, raw), 1))   # a probe's own offset, by its ROM id
         except Exception:
           temps.append(None)
       if dev["roms"] and all(t is None for t in temps):
@@ -675,6 +681,14 @@ if WORM_SHOWS:
     _extra_hooks.append(shows_sync.push_fields)
   except Exception as e:
     picolab.log("website shows skipped:", e)
+cal_mode = None
+try:
+  import calmode                     # calibrate mode, switched on from the teacher's page (lib/calmode.py)
+  cal_mode = calmode.CalMode(cal, moist_dry_v=MOIST_DRY_V, moist_wet_v=MOIST_WET_V, log=picolab.log)
+  _reply_hooks.append(cal_mode.on_reply)
+  _extra_hooks.append(cal_mode.push_fields)
+except Exception as e:
+  picolab.log("calibrate mode skipped:", e)
 code_ota = None
 try:
   import ota                         # code updates over Wi-Fi, settings kept (lib/ota.py, boot.py)
@@ -765,6 +779,7 @@ app.announce("Worm Bin Command Center Active!")
 # by itself.) This is what stops the "address already in use" headache.
 _loop_t0 = time.ticks_ms()
 _settings_ok = False
+_cal_parked = None                # the shows, put aside while calibrate mode has the screen
 try:
   while True:
     if not _settings_ok and time.ticks_diff(time.ticks_ms(), _loop_t0) > 60000:
@@ -807,6 +822,22 @@ try:
     d = data_fn()
     if fan:
       fan.poll(d.get("in_hum_pct"))
+    if cal_mode and cal_mode.active():
+      # Calibrate mode: raw readings in, the screen shows what has been taken,
+      # and the board checks in every CAL_PUSH_S so the teacher's page keeps up.
+      cal_mode.feed(dist=d.get("surface_raw_mm"),
+                    moist=dict((k[:-2], d[k]) for k in ("moist1_v", "moist2_v") if d.get(k) is not None),
+                    probes=dict(PROBE_RAW))
+      app._push_due = min(app._push_due, picolab.uptime_s() + CAL_PUSH_S)
+      if _cal_parked is None:            # no worm shows or marquee over the calibrate screen
+        _cal_parked = (display.shows, display.marquee, display.cards)
+        display.shows = display.marquee = display.cards = None
+      display.show(cal_mode.lines())
+      gc.collect()
+      continue
+    if _cal_parked is not None:
+      display.shows, display.marquee, display.cards = _cal_parked
+      _cal_parked = None
     # One screen if everything reporting fits; otherwise page through what
     # exists, advancing only when the current page's dwell has elapsed.
     pages = screen_pages(screen_rows(d))

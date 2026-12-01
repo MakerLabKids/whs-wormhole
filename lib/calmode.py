@@ -1,0 +1,267 @@
+# calmode.py - calibrate mode for a worm bin, switched on from the teacher's
+# Calibrate page (website -> Burrow -> the reply to this board's push).
+#
+# There are no buttons on the board, so the board decides when to "read
+# now": while the mode is on it watches the RAW readings, and when one is
+# steady and plainly belongs to a calibration situation it keeps it:
+#
+#   distance, mode "base"   the bin is empty: any steady reading is taken as
+#                           the EMPTY distance (cfg dist_long_mm). One point,
+#                           an offset.
+#   distance, mode "short"  the teacher said "the short target is in now": a
+#                           steady reading clearly nearer than the empty one
+#                           is the SHORT distance (cfg dist_short_mm). With
+#                           the empty point that makes a line.
+#   soil temperature        a probe steady near freezing is in the ice water
+#                           (cfg ice_c): an offset for that probe, kept under
+#                           its ROM id.
+#   moisture                a probe steady above cfg moist_dry_min_v is dry in
+#                           air (0 %), steady below cfg moist_wet_max_v is in
+#                           water (100 %).
+#
+# The numbers are the teacher's, not this file's: they ride in with the mode.
+# Each point is taken once per session (a new session from the page starts
+# over). A correction that makes no sense is not saved; it is reported, so
+# the page shows the sensor as the odd one out.
+#
+# The corrections go into the shared engine (picolab.Calibration, cal.json),
+# so the screen, the page and the Burrow all use them at once. The board
+# reports its whole cal.json and the raw points with its pushes ("calib"),
+# only when something changed.
+#
+# Wiring (main.py):
+#     calmode = calmode.CalMode(cal, moist_dry_v=MOIST_DRY_V, moist_wet_v=MOIST_WET_V)
+#     reply hook: calmode.on_reply     push hook: calmode.push_fields
+#     every sensor sweep: calmode.feed(dist=raw_mm, moist={"moist1": volts}, probes={rom_hex: raw_c})
+#     screen while calmode.active(): calmode.lines()
+
+import time
+
+SILENT_MS = 5 * 60 * 1000      # no word from a Burrow this long: the mode ends by itself
+
+DEFAULTS = {
+    "dist_long_mm": 175,       # lid to the floor of an empty bin
+    "dist_short_mm": 50,       # lid to the short target
+    "ice_c": 0.0,              # what the ice water really is
+    "moist_dry_min_v": 1.8,    # a probe reading at least this is dry in air
+    "moist_wet_max_v": 1.3,    # a probe reading at most this is in water
+    "do": ["dist", "temp", "moist"],
+}
+
+
+class Steady:
+  """Mean of a reading once it has stayed within `tol` for `hold_ms`."""
+
+  def __init__(self, tol, hold_ms, need=5):
+    self.tol, self.hold_ms, self.need = tol, hold_ms, need
+    self.reset()
+
+  def reset(self):
+    self.t0 = None
+    self.n = 0
+
+  def feed(self, v, now):
+    if v is None:
+      self.reset()
+      return None
+    if self.t0 is None or max(self.hi, v) - min(self.lo, v) > self.tol:
+      self.t0, self.lo, self.hi, self.total, self.n = now, v, v, v, 1
+      return None
+    self.lo, self.hi = min(self.lo, v), max(self.hi, v)
+    self.total += v
+    self.n += 1
+    if self.n >= self.need and time.ticks_diff(now, self.t0) >= self.hold_ms:
+      return self.total / self.n
+    return None
+
+
+class CalMode:
+  def __init__(self, cal, moist_dry_v=2.22, moist_wet_v=0.91, log=None):
+    self.cal = cal
+    self.moist_dry_v, self.moist_wet_v = moist_dry_v, moist_wet_v
+    self.log = log or (lambda *a: None)
+    self.session = 0
+    self.mode = "off"
+    self.cfg = dict(DEFAULTS)
+    self.pts = {}                # raw points taken this session
+    self.notes = {}              # sensor -> why its point was refused
+    self.heard = time.ticks_ms()
+    self.rev = 1                 # bumped when anything worth reporting changes
+    self._sent = 0               # the rev the Burrow has
+    self._pushed = 0
+    self._dist = Steady(4, 5000)
+    self._moist = {}
+    self._probe = {}
+    self.now = {}                # the latest raw readings, for the screen
+
+  # ---- from the website, through a Burrow ------------------------------
+  def on_reply(self, reply):
+    self._sent = self._pushed
+    c = reply.get("cal") if isinstance(reply, dict) else None
+    self.heard = time.ticks_ms()
+    if not isinstance(c, dict):
+      if self.mode != "off":
+        self._set_mode("off")
+      return
+    try:
+      session = int(c.get("session") or 0)
+    except (TypeError, ValueError):
+      return
+    mode = c.get("mode") if c.get("mode") in ("base", "short") else "off"
+    if isinstance(c.get("cfg"), dict):
+      for k, v in c["cfg"].items():
+        if k == "do":
+          if isinstance(v, list):
+            self.cfg["do"] = [x for x in v if x in ("dist", "temp", "moist")]
+        elif k in DEFAULTS and isinstance(v, (int, float)) and not isinstance(v, bool):
+          self.cfg[k] = v
+    if session != self.session:
+      self.session = session
+      self.pts, self.notes = {}, {}
+      self._moist, self._probe = {}, {}
+      self._dist.reset()
+      self.rev += 1
+    if mode != self.mode:
+      self._set_mode(mode)
+
+  def _set_mode(self, mode):
+    self.log("calibrate mode:", mode, "(session %d)" % self.session)
+    self.mode = mode
+    self._dist.reset()           # "short" must not reuse a reading from before the switch
+    self.rev += 1
+
+  def push_fields(self):
+    d = {}
+    if self.rev != self._sent:
+      d["calib"] = {"s": self.session, "mode": self.mode, "data": self.cal.data,
+                    "pts": self.pts, "notes": self.notes}
+      self._pushed = self.rev
+    return d
+
+  def active(self):
+    if self.mode != "off" and time.ticks_diff(time.ticks_ms(), self.heard) > SILENT_MS:
+      self._set_mode("off")      # the Burrow went away mid-session
+    return self.mode != "off"
+
+  # ---- the readings ----------------------------------------------------
+  def feed(self, dist=None, moist=None, probes=None):
+    """Raw (uncalibrated) readings, every sensor sweep."""
+    if not self.active():
+      return
+    now = time.ticks_ms()
+    do = self.cfg.get("do") or []
+    self.now = {"dist": dist, "moist": moist or {}, "probes": probes or {}}
+    if "dist" in do:
+      self._feed_dist(dist, now)
+    if "moist" in do:
+      for pid, v in (moist or {}).items():
+        self._feed_moist(pid, v, now)
+    if "temp" in do:
+      for rom, c in (probes or {}).items():
+        self._feed_probe(rom, c, now)
+
+  def _keep(self, key, raw, pid, scale, offset):
+    self.pts[key] = round(raw, 2)
+    self.notes.pop(key, None)
+    self.cal.data[pid] = {"scale": round(scale, 6), "offset": round(offset, 4)}
+    self.cal.save()
+    self.rev += 1
+    self.log("calibrated", pid, "from", key, "=", self.pts[key], "->", self.cal.data[pid])
+
+  def _refuse(self, key, why):
+    if self.notes.get(key) != why:
+      self.notes[key] = why
+      self.rev += 1
+      self.log("calibrate:", key, "refused:", why)
+
+  def _feed_dist(self, raw, now):
+    long_mm, short_mm = self.cfg["dist_long_mm"], self.cfg["dist_short_mm"]
+    key = "dist_long" if self.mode == "base" else "dist_short"
+    if key in self.pts or long_mm <= short_mm:
+      return
+    m = self._dist.feed(raw, now)
+    if m is None:
+      return
+    self._dist.reset()
+    if key == "dist_long":
+      if not long_mm * 0.5 <= m <= long_mm * 2:
+        return self._refuse(key, "reads %d, the empty bin is %d" % (m, long_mm))
+      return self._keep(key, m, "distance", 1.0, long_mm - m)
+    first = self.pts.get("dist_long")
+    if first is None:
+      return self._refuse(key, "no empty-bin point this session")
+    if first - m < (long_mm - short_mm) * 0.35:
+      return                     # still looking at the empty bin: keep waiting
+    scale = (long_mm - short_mm) / (first - m)
+    if not 0.5 <= scale <= 2.0:
+      return self._refuse(key, "reads %d empty and %d short: not a usable line" % (first, m))
+    self._keep(key, m, "distance", scale, long_mm - scale * first)
+
+  def _feed_moist(self, pid, v, now):
+    if pid + "_dry" in self.pts and pid + "_wet" in self.pts:
+      return
+    st = self._moist.get(pid)
+    if st is None:
+      st = self._moist[pid] = Steady(0.04, 5000)
+    m = st.feed(v, now)
+    if m is None:
+      return
+    st.reset()
+    if m >= self.cfg["moist_dry_min_v"]:
+      key = pid + "_dry"
+    elif m <= self.cfg["moist_wet_max_v"]:
+      key = pid + "_wet"
+    else:
+      return
+    if key in self.pts:
+      return
+    dry = m if key.endswith("_dry") else self.pts.get(pid + "_dry", self.moist_dry_v)
+    wet = m if key.endswith("_wet") else self.pts.get(pid + "_wet", self.moist_wet_v)
+    if dry - wet < 0.3:
+      return self._refuse(key, "dry %.2f V and wet %.2f V are too close" % (dry, wet))
+    scale = 100.0 / (wet - dry)
+    self._keep(key, m, pid, scale, -scale * dry)
+
+  def _feed_probe(self, rom, c, now):
+    key = "t:" + rom
+    if key in self.pts:
+      return
+    st = self._probe.get(rom)
+    if st is None:
+      st = self._probe[rom] = Steady(0.15, 20000)
+    m = st.feed(c, now)
+    if m is None:
+      return
+    st.reset()
+    ice = self.cfg["ice_c"]
+    if not ice - 3 <= m <= ice + 4:
+      return                     # room temperature: not in the ice water
+    self._keep(key, m, rom, 1.0, ice - m)
+
+  # ---- the screen ------------------------------------------------------
+  def lines(self):
+    """OLED rows (16 characters) while the mode is on."""
+    do = self.cfg.get("do") or []
+    rows = ["CAL: SHORT DIST" if self.mode == "short" else "CALIBRATE"]
+    d = self.now.get("dist")
+    if "dist" in do:
+      for key, label, true in (("dist_long", "EMPTY", self.cfg["dist_long_mm"]),
+                               ("dist_short", "SHORT", self.cfg["dist_short_mm"])):
+        if key in self.pts:
+          rows.append("%s ok %d>%d" % (label, self.pts[key], true))
+        elif key in self.notes:
+          rows.append("%s ?? %s" % (label, "--" if d is None else "%d" % d))
+        elif (key == "dist_long") == (self.mode == "base"):
+          rows.append("%s wait %s" % (label, "--" if d is None else "%d" % d))
+    if "temp" in do and self.now.get("probes"):
+      roms = self.now["probes"]
+      done = sum(1 for r in roms if "t:" + r in self.pts)
+      cold = [c for r, c in roms.items() if c is not None and "t:" + r not in self.pts]
+      rows.append("ICE %d/%d" % (done, len(roms)) + (" %.1fC" % min(cold) if cold else " done"))
+    if "moist" in do:
+      for pid in sorted(self.now.get("moist") or {}):
+        v = self.now["moist"][pid]
+        rows.append("%s D:%s W:%s" % ("M" + pid[-1], "ok" if pid + "_dry" in self.pts else "--",
+                                      "ok" if pid + "_wet" in self.pts else "--")
+                    + ("" if v is None else " %.1f" % v))
+    return [r[:16] for r in rows[:7]]
