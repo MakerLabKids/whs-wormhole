@@ -27,6 +27,12 @@ def run(cm, s, **kw):
 def reply(session, mode, **cfg):
   return {"ok": True, "cal": {"session": session, "mode": mode, "cfg": cfg}}
 
+import os
+CFG = "/tmp/calcfg-test.json"
+try: os.remove(CFG)
+except OSError: pass
+_real = calmode.CalMode
+calmode.CalMode = lambda cal, **kw: _real(cal, cfg_file=CFG, **kw)
 cal = Cal(); cm = calmode.CalMode(cal)
 first = cm.push_fields()
 check(first["calib"]["mode"] == "off" and first["calib"]["data"] == {}, "the first push after a start reports the board's calibration")
@@ -113,4 +119,58 @@ check(not cm.active(), "a reply without the mode switches it off")
 cm.on_reply(reply(12, "base")); faketime.advance(301)
 check(not cm.active(), "five minutes without a Burrow: off by itself")
 check(all(len(l) <= 16 for l in cm.lines()), "every row fits the screen")
+
+# ---- the board's own two buttons -------------------------------------------------
+os.remove(CFG)
+cal3 = Cal(); c3 = calmode.CalMode(cal3)
+c3.on_reply(reply(20, "base", dist_long_mm=180, dist_short_mm=40)); c3.on_reply({"ok": True})
+check(not c3.active(), "the page's session is over")
+cal3 = Cal(); c3 = calmode.CalMode(cal3)       # ...and the board restarts
+check(c3.cfg["dist_long_mm"] == 180 and c3.cfg["dist_short_mm"] == 40, "the page's last numbers survive a restart (for the buttons)")
+c3.button("short")
+run(c3, 6, dist=60)
+check("SHORT: EMPTY 1st" in c3.lines() and "distance" not in cal3.data, "SHORT alone: asks for the empty point first")
+c3.button("cal")
+check(c3.active() and c3.local and c3.session < 0 and c3.lines()[0] == "CALIBRATE", "CAL button: a session on this bin alone")
+c3.on_reply({"ok": True})
+check(c3.active(), "a push reply with no mode does not end the button's session")
+run(c3, 6, dist=195)
+check(abs(cal3.data["distance"]["offset"] + 15) < 0.01, "empty point taken, with the page's 180")
+c3.button("short"); run(c3, 6, dist=52)
+e = cal3.data["distance"]
+check(abs(195 * e["scale"] + e["offset"] - 180) < 0.6 and abs(52 * e["scale"] + e["offset"] - 40) < 0.6, "SHORT button: the line, with the page's 40")
+up = c3.push_fields()["calib"]
+check(up["s"] < 0 and up["pts"]["dist_short"] == 52, "reported like any other session")
+c3.button("cal")
+check(c3.pts == {} and c3.mode == "base", "CAL again: start over")
+c3.button("stop")
+check(not c3.active(), "held 2 s: stop")
+c3.button("cal"); faketime.advance(14 * 60); check(c3.active(), "still on after 14 minutes")
+faketime.advance(2 * 60); check(not c3.active(), "off by itself after 15")
+c3.button("cal")
+c3.on_reply(reply(21, "base"))
+check(c3.active() and not c3.local and c3.session == 21, "the page switching the mode on takes over")
+c3.button("stop"); c3.button("cal")
+check(c3.session == 21 and c3.active(), "the buttons leave the page's session alone")
+
+class FakePin:
+  IN = 0; PULL_UP = 1
+  level = 1
+  def __init__(self, *a): pass
+  def value(self): return FakePin.level
+import machine
+machine.Pin = FakePin
+b = calmode.Button(14)
+def hold(level, ms):
+  out = []
+  FakePin.level = level
+  for _ in range(ms // 20):
+    faketime.sleep_ms(20); r = b.poll()
+    if r: out.append(r)
+  return out
+check(hold(1, 500) == [], "nothing fitted (pin high): nothing happens")
+check(hold(0, 20) == [] and hold(1, 100) == [], "a 20 ms blip is a bounce, not a press")
+check(hold(0, 200) == [] and hold(1, 100) == ["press"], "a push: one press, at release")
+check(hold(0, 2500) == ["hold"] and hold(1, 100) == [], "held 2 s: one hold, and no press after it")
+
 print("%d checks, 0 failed" % n[0])

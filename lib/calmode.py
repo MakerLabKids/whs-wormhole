@@ -19,6 +19,12 @@
 #                           air (0 %), steady below cfg moist_wet_max_v is in
 #                           water (100 %).
 #
+# Two buttons on the board (a pin to GND each) do the same without the page:
+# CAL starts a session on this bin alone (press again to start over, hold
+# 2 s to stop), SHORT is the teacher's short step. They use the numbers the
+# page last sent (kept in calcfg.json), run LOCAL_MS at most, and the page
+# takes over the moment it switches the mode on.
+#
 # The numbers are the teacher's, not this file's: they ride in with the mode.
 # Each point is taken once per session (a new session from the page starts
 # over). A correction that makes no sense is not saved; it is reported, so
@@ -35,8 +41,11 @@
 #     every sensor sweep: calmode.feed(dist=raw_mm, moist={"moist1": volts}, probes={rom_hex: raw_c})
 #     screen while calmode.active(): calmode.lines()
 
+import json
 import time
 
+LOCAL_MS = 15 * 60 * 1000      # a session started on the board's own button lasts this long
+CFG_FILE = "calcfg.json"       # the page's last numbers, for the buttons
 SILENT_MS = 5 * 60 * 1000      # no word from a Burrow this long: the mode ends by itself
 
 DEFAULTS = {
@@ -75,14 +84,48 @@ class Steady:
     return None
 
 
+class Button:
+  """A push button from a pin to GND (internal pull-up). poll() gives
+  "press" on a short push (at release) or "hold" once it has been down 2 s."""
+
+  def __init__(self, pin, hold_ms=2000):
+    import machine
+    self.pin = machine.Pin(pin, machine.Pin.IN, machine.Pin.PULL_UP)
+    self.hold_ms = hold_ms
+    self.down = None
+    self.held = False
+
+  def poll(self):
+    now = time.ticks_ms()
+    if not self.pin.value():
+      if self.down is None:
+        self.down, self.held = now, False
+      elif not self.held and time.ticks_diff(now, self.down) >= self.hold_ms:
+        self.held = True
+        return "hold"
+      return None
+    if self.down is None:
+      return None
+    t, self.down = time.ticks_diff(now, self.down), None
+    return "press" if not self.held and t >= 40 else None      # 40 ms: not a bounce
+
+
 class CalMode:
-  def __init__(self, cal, moist_dry_v=2.22, moist_wet_v=0.91, log=None):
+  def __init__(self, cal, moist_dry_v=2.22, moist_wet_v=0.91, log=None, cfg_file=CFG_FILE):
     self.cal = cal
+    self.cfg_file = cfg_file
+    self.local = False           # True: started on the board's button, not by the page
+    self._local_n = 0
     self.moist_dry_v, self.moist_wet_v = moist_dry_v, moist_wet_v
     self.log = log or (lambda *a: None)
     self.session = 0
     self.mode = "off"
     self.cfg = dict(DEFAULTS)
+    try:
+      with open(cfg_file) as f:
+        self._take_cfg(json.load(f))
+    except Exception:
+      pass
     self.pts = {}                # raw points taken this session
     self.notes = {}              # sensor -> why its point was refused
     self.heard = time.ticks_ms()
@@ -100,7 +143,7 @@ class CalMode:
     c = reply.get("cal") if isinstance(reply, dict) else None
     self.heard = time.ticks_ms()
     if not isinstance(c, dict):
-      if self.mode != "off":
+      if self.mode != "off" and not self.local:
         self._set_mode("off")
       return
     try:
@@ -109,20 +152,59 @@ class CalMode:
       return
     mode = c.get("mode") if c.get("mode") in ("base", "short") else "off"
     if isinstance(c.get("cfg"), dict):
-      for k, v in c["cfg"].items():
-        if k == "do":
-          if isinstance(v, list):
-            self.cfg["do"] = [x for x in v if x in ("dist", "temp", "moist")]
-        elif k in DEFAULTS and isinstance(v, (int, float)) and not isinstance(v, bool):
-          self.cfg[k] = v
+      before = dict(self.cfg)
+      self._take_cfg(c["cfg"])
+      if self.cfg != before:
+        try:
+          with open(self.cfg_file, "w") as f:
+            json.dump(self.cfg, f)
+        except Exception:
+          pass
+    if mode == "off" and self.local:
+      return                     # the page has nothing on: the button's session carries on
+    self.local = False
     if session != self.session:
-      self.session = session
-      self.pts, self.notes = {}, {}
-      self._moist, self._probe = {}, {}
-      self._dist.reset()
-      self.rev += 1
+      self._new_session(session)
     if mode != self.mode:
       self._set_mode(mode)
+
+  def _take_cfg(self, cfg):
+    for k, v in cfg.items():
+      if k == "do":
+        if isinstance(v, list):
+          self.cfg["do"] = [x for x in v if x in ("dist", "temp", "moist")]
+      elif k in DEFAULTS and isinstance(v, (int, float)) and not isinstance(v, bool):
+        self.cfg[k] = v
+
+  def _new_session(self, session):
+    self.session = session
+    self.pts, self.notes = {}, {}
+    self._moist, self._probe = {}, {}
+    self._dist.reset()
+    self.rev += 1
+
+  # ---- the board's own buttons ------------------------------------------
+  def button(self, which):
+    """"cal": start a session here (again = start over). "short": the short
+    step. "stop": end it. A session the page started is left alone."""
+    if self.mode != "off" and not self.local:
+      return
+    if which == "stop":
+      if self.mode != "off":
+        self.local = False
+        self._set_mode("off")
+      return
+    self.local = True
+    self._local_at = time.ticks_ms()
+    if which == "cal":
+      self._local_n += 1
+      self._new_session(-self._local_n)      # negative: never one of the page's sessions
+      self._set_mode("base")
+    elif which == "short":
+      if self.mode == "off":
+        self._local_n += 1
+        self._new_session(-self._local_n)
+      self._set_mode("short")
 
   def _set_mode(self, mode):
     self.log("calibrate mode:", mode, "(session %d)" % self.session)
@@ -139,8 +221,14 @@ class CalMode:
     return d
 
   def active(self):
-    if self.mode != "off" and time.ticks_diff(time.ticks_ms(), self.heard) > SILENT_MS:
-      self._set_mode("off")      # the Burrow went away mid-session
+    if self.mode != "off":
+      now = time.ticks_ms()
+      if self.local:
+        if time.ticks_diff(now, self._local_at) > LOCAL_MS:
+          self.local = False
+          self._set_mode("off")
+      elif time.ticks_diff(now, self.heard) > SILENT_MS:
+        self._set_mode("off")    # the Burrow went away mid-session
     return self.mode != "off"
 
   # ---- the readings ----------------------------------------------------
@@ -189,7 +277,7 @@ class CalMode:
       return self._keep(key, m, "distance", 1.0, long_mm - m)
     first = self.pts.get("dist_long")
     if first is None:
-      return self._refuse(key, "no empty-bin point this session")
+      return self._refuse(key, "no empty-bin point this session")   # screen: EMPTY first
     if first - m < (long_mm - short_mm) * 0.35:
       return                     # still looking at the empty bin: keep waiting
     scale = (long_mm - short_mm) / (first - m)
@@ -249,6 +337,8 @@ class CalMode:
                                ("dist_short", "SHORT", self.cfg["dist_short_mm"])):
         if key in self.pts:
           rows.append("%s ok %d>%d" % (label, self.pts[key], true))
+        elif key == "dist_short" and "dist_long" not in self.pts and self.mode == "short":
+          rows.append("SHORT: EMPTY 1st")
         elif key in self.notes:
           rows.append("%s ?? %s" % (label, "--" if d is None else "%d" % d))
         elif (key == "dist_long") == (self.mode == "base"):
