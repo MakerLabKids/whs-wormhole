@@ -120,7 +120,10 @@
       Diode from <code>e25</code> to <code>f25</code>, across the gap, <b>stripe on the right</b>.
       Orange jumper <code>j1</code> to <code>j25</code> (5V).
       <br><small>A transistor printed <b>P2N2222A</b> has its legs the other way round: turn its flat face to the right.</small></li>
-    <li><b>Fan.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.</li>
+    <li><b>Fan.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.
+      <br><small><b>Fan not spinning?</b> Three things, in this order. A fan only runs <b>one way round</b>: red on the right, black on the left (backwards does no harm, it just sits still).
+      The black jumper <code>b18</code> to <code>b23</code> is easy to forget: without it the transistor has no ground and nothing happens.
+      And a transistor printed <b>P2N2222A</b> has to face the other way.</small></li>
     <li><b>Soil thermometer</b> (DS18B20). 4.7k resistor (yellow violet red gold) from <code>j12</code> to the right red rail. Yellow lead to <code>i12</code>, red to the right red rail, black to the right blue rail.</li>
     <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the right red rail, black to the right blue rail.</li>
     <li><b>Distance sensor</b> (VL53L0X). SDA to the <b>left blue</b> rail, SCL to the <b>left red</b> rail. VIN to the right red rail, GND to the right blue rail.</li>
