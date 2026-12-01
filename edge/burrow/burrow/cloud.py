@@ -248,9 +248,12 @@ class Cloud:
         except Exception as e:
             log("update: could not write the request:", e)
 
-    def cal_for(self):
-        """Calibrate mode for the Bins right now ({session, mode, cfg}), or None."""
+    def cal_for(self, uid=None):
+        """Calibrate mode for a Bin right now ({session, mode, cfg}), or None. With a `uids`
+        list from the website only those Bins get it: a Bin in service must never calibrate."""
         c = self.cal
+        if c and uid is not None and isinstance(c.get("uids"), list) and uid not in c["uids"]:
+            return None
         try:
             if not c or int(c.get("until") or 0) <= util.now():
                 return None

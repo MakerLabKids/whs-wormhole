@@ -127,10 +127,10 @@ class Service:
         p = self.cloud.show_path(sha)
         return p if os.path.exists(p) else None
 
-    def cal_for(self):
-        """Calibrate mode for the Bins, while a teacher has it on (rides on the /ingest reply)."""
+    def cal_for(self, uid=None):
+        """Calibrate mode for a Bin, while a teacher has it on (rides on the /ingest reply)."""
         try:
-            return self.cloud.cal_for()
+            return self.cloud.cal_for(uid)
         except Exception:
             return None
 

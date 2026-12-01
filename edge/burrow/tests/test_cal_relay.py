@@ -35,6 +35,14 @@ class CalRelayTest(unittest.TestCase):
         for uid in (UID, "other"):                      # every Bin of this Burrow, not one
             st, r = http("POST", self.svc.url + "/ingest", bin_payload(uid=uid))
             self.assertEqual(r["cal"], {"session": 4, "mode": "base", "cfg": {"dist_long_mm": 180, "dist_short_mm": 45}})
+        # only the bins the teacher chose
+        self.fs.cal = dict(self.fs.cal, uids=["other"])
+        self.svc._cal_tick()
+        st, r = http("POST", self.svc.url + "/ingest", bin_payload())
+        self.assertNotIn("cal", r, "a bin that is not listed never calibrates")
+        st, r = http("POST", self.svc.url + "/ingest", bin_payload(uid="other"))
+        self.assertEqual(r["cal"]["mode"], "base")
+        self.fs.cal = dict(self.fs.cal, uids=[UID, "other"])
         # the teacher's next step
         self.fs.cal = dict(self.fs.cal, mode="short")
         self.svc._cal_tick()                            # the 10 s exchange while the mode is on

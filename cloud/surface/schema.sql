@@ -242,3 +242,27 @@ CREATE TABLE IF NOT EXISTS pico_targets (
   set_by  TEXT,
   set_at  INTEGER
 );
+
+-- Calibrate mode (the teacher's Calibrate page): one row with the teacher's numbers and whether
+-- the mode is on, and what each bin last reported about its calibration (its cal.json, the raw
+-- points it took, anything it refused). See src/cal.js and lib/calmode.py.
+CREATE TABLE IF NOT EXISTS cal_mode (
+  id      INTEGER PRIMARY KEY CHECK (id = 1),
+  session INTEGER NOT NULL DEFAULT 0,
+  mode    TEXT NOT NULL DEFAULT 'off',   -- off | base | short
+  until   INTEGER NOT NULL DEFAULT 0,
+  uids    TEXT,                          -- JSON array of bins, NULL = every bin
+  cfg     TEXT,                          -- JSON, the teacher's numbers
+  set_by  TEXT,
+  set_at  INTEGER
+);
+CREATE TABLE IF NOT EXISTS bin_cal (
+  uid     TEXT PRIMARY KEY,
+  session INTEGER,
+  mode    TEXT,
+  data    TEXT,                          -- JSON, the board's cal.json
+  pts     TEXT,                          -- JSON, raw points taken in the board's last session
+  notes   TEXT,                          -- JSON, points it refused and why
+  edge    TEXT,
+  seen_at INTEGER
+);

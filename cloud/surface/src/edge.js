@@ -8,6 +8,7 @@ import { authEnrolled, enrol } from "./enrol.js";
 import { ackStatements, boardStateStatements, pendingMessages } from "./messages.js";
 import { ackShowStatements, edgeShowFile, pendingShows } from "./shows.js";
 import { edgeCodeFile, pendingCode } from "./picocode.js";
+import { calFor, calStateStatements } from "./cal.js";
 
 const CASTING_CAP = 8 * 1024 * 1024;   // gz bytes per PUT
 const VERIFY_CAP = 40;                 // R2 reads per verify (free Workers: 50 subrequests)
@@ -221,10 +222,13 @@ async function snapshot(request, env, edge) {
   stmts.push(...ackStatements(env, bins, t));
   stmts.push(...boardStateStatements(env, body.messages_state, edge, t));
   stmts.push(...ackShowStatements(env, bins, t));          // the boards' shows_rev
+  stmts.push(...calStateStatements(env, body.cal_state, edge, t));   // the boards' corrections and calibration points
   await env.DB.batch(stmts);
   const reply = { ok: true, messages: await pendingMessages(env), shows: await pendingShows(env), code: await pendingCode(env, bins) };
   const upd = await rolloutFor(env, edge, body.status, t);
   if (upd) reply.update_to = upd;           // this Burrow's turn: download, verify, install, report
+  const cal = await calFor(env);
+  if (cal) reply.cal = cal;                 // a teacher has calibrate mode on: the Burrow hands it to the listed bins
   return json(reply);
 }
 
