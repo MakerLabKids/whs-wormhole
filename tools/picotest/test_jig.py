@@ -51,6 +51,8 @@ sys.modules["ds18x20"] = ds18x20
 
 import jig
 jig.machine.Pin = FakePin
+check_defaults = (jig.TOF_TARGETS_MM, jig.TEMP_READS)
+jig.TOF_TARGETS_MM = (150, 50)                  # the card test; the simple test is further down
 rows = []
 jig.emit = rows.append
 said = []
@@ -121,6 +123,7 @@ def fake_open(bus, chip):
     faketime.sleep_ms(200)
     if not S.acks or (S.dead_after is not None and S.shots > S.dead_after): raise OSError(5)
     if S.flip_at and S.shots == S.flip_at: S.dist = S.flip_to
+    if S.dist is None: return 8190, False
     return S.dist + S.offset, True
   return shot, lambda: S.__dict__ if False else setattr(S, "fast", True)
 jig.tof_open = fake_open
@@ -159,7 +162,7 @@ def plug(dist, offset, flip_to=None, **kw):
   S.dead_after = kw.get("dead_after")
   S.fast = False
   spin(tof, 600)
-  r = rows[-1]
+  r = rows[-1] if rows else None
   if kw.get("stay"): return r
   S.pd = (0, 0); S.acks = False; spin(tof, 600)
   return r
@@ -186,6 +189,28 @@ k = S.shots; S.dist = 97; spin(tof, 800)
 check(S.shots - k >= 4 and scr.t[1] == "105mm" and len(rows) and rows[-1] is r, "left plugged in: live distance, no second row")
 S.pd = (0, 0); S.acks = False; spin(tof, 600)
 check(tof.shot is None and tof.state == "idle" and scr.t[1] == "", "unplugged: live readout stops, ready")
+jig.TOF_TARGETS_MM = check_defaults[0]          # the simple test: no card, no known distance
+check(check_defaults == ((), 1), "the default is the simple test")
+r = plug(212, 0, stay=True)
+check(r["verdict"] == "PASS" and r["stats"][0]["median"] == 212 and "err" not in r["stats"][0] and S.fast,
+      "simple test: measures anything in front of it = PASS, fast readings from the start")
+check(scr.t[0].endswith("PASS") and scr.t[1] == "212mm" and scr.t[2] == "VL53L0X", "display: PASS, the distance, the chip")
+S.dist = 80; spin(tof, 400)
+check(scr.t[1] == "80mm", "then live")
+S.pd = (0, 0); S.acks = False; spin(tof, 600)
+k = len(rows)
+plug(None, 0, stay=True)                        # pointing at the ceiling
+check(len(rows) == k and scr.t[0].endswith("?") and scr.t[2] == "WAVE A HAND" and led.mode == "WARN",
+      "simple test, nothing in range: no verdict yet, asks for a hand")
+S.dist = 200; spin(tof, 400)
+check(len(rows) == k + 1 and rows[-1]["verdict"] == "PASS" and led.mode == "PASS" and scr.t[0].endswith("PASS") and scr.t[1] == "200mm",
+      "a hand in front: PASS, one row")
+spin(tof, 800); check(len(rows) == k + 1, "still one row")
+S.pd = (0, 0); S.acks = False; spin(tof, 600)
+plug(None, 0, stay=True); k = len(rows)
+S.pd = (0, 0); S.acks = False; spin(tof, 600)
+check(len(rows) == k + 1 and rows[-1]["verdict"] == "FAIL" and "film" in rows[-1]["problems"][0],
+      "unplugged without ever measuring: FAIL row, mentions the film")
 S.chip = None
 r = plug(150, 8)
 check(r["verdict"] == "FAIL" and "neither" in r["problems"][0], "wrong chip at 0x29: FAIL")
@@ -203,13 +228,17 @@ W.roms = [REF, A]; spin(temp, 500)
 check(len(rows) == 1 and rows[0]["verdict"] == "PASS" and rows[0]["delta_c"] == 0.25 and rows[0]["rom"] == jig.rom_hex(A),
       "new probe: tested once against the reference, logged by ROM id")
 check(scr.m == ["TEMP #1 PASS", "21.75C +0.25"], "display: temperature and distance from the reference")
-spin(temp, 3000)
+W.temps[A] = 23.0; spin(temp, 3000)
 check(len(rows) == 1 and led.mode == "PASS", "left plugged in: not tested again, LED holds the verdict")
+check(scr.m == ["TEMP #1 PASS", "23.00C +1.50"], "left plugged in: the temperature is live")
+W.temps[A] = 21.75
 W.roms = [REF]; spin(temp, 500)
 check(led.mode == "idle", "unplugged: ready")
 W.roms = [REF, B]; W.parasite = {B}; spin(temp, 500)
 check(rows[-1]["verdict"] == "FAIL" and any("red" in m for m in rows[-1]["problems"]), "open red wire: FAIL")
 check(scr.m == ["TEMP #2 FAIL", "RED WIRE OPEN"], "display names the wire")
+spin(temp, 3000)
+check(scr.m == ["TEMP #2 FAIL", "RED WIRE OPEN"], "a FAIL keeps its reason on the display")
 W.roms = [REF]; spin(temp, 500)
 W.roms = [REF, A]; W.garbled = {A}; spin(temp, 500)
 check(rows[-1]["verdict"] == "FAIL" and "CRC" in rows[-1]["problems"][0], "garbled reads: FAIL")

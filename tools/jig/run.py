@@ -2,8 +2,8 @@
 """Run the sensor jig (tools/jig/jig.py) on the USB Pico, keep every result,
 and work out the batch trend.
 
-    tools/jig/run.py                       hot-swap, both stations
-    tools/jig/run.py --targets 150         one card distance (faster)
+    tools/jig/run.py                       hot-swap, both stations: works or not, then live
+    tools/jig/run.py --targets 150,50      card test at known distances (for calibration)
     tools/jig/run.py --mode bath --bath-c 0 --minutes 5
                                            all temperature probes in ice water
     tools/jig/run.py --summary             summary of every saved result
@@ -46,7 +46,7 @@ def fit_tof(rows):
   for r in rows:
     if r.get("verdict") == "FAIL":
       continue
-    pts = [(s["median"], s["target"]) for s in r.get("stats", []) if "median" in s]
+    pts = [(s["median"], s["target"]) for s in r.get("stats", []) if "err" in s]
     for raw, true in pts:
       per_target.setdefault(true, []).append(raw - true)
     if len(pts) >= 2:
@@ -69,7 +69,7 @@ def fit_tof(rows):
   # What the default leaves behind on each unit.
   left = [abs(raw * out["scale"] + out["offset"] - true)
           for r in rows if r.get("verdict") != "FAIL"
-          for raw, true in [(s["median"], s["target"]) for s in r.get("stats", []) if "median" in s]]
+          for raw, true in [(s["median"], s["target"]) for s in r.get("stats", []) if "err" in s]]
   out["worst_left_mm"] = round(max(left), 1)
   return out
 

@@ -22,7 +22,10 @@
 #     everything else still works, but a sensor with an open SDA/SCL joint
 #     just shows nothing. Optional: XSHUT and GPIO1 to two more pins
 #     (TOF_XSHUT / TOF_GPIO1 below) to test those two joints as well.
-#     Target: a flat white card square to the sensor at TOF_TARGETS_MM.
+#     Simple test (the default): point it at anything within a metre; it
+#     passes if the chip starts and measures, then shows the distance live.
+#     Card test (TOF_TARGETS_MM = (150, 50)): a flat white card square to
+#     the sensor at each distance, errors logged for a batch calibration.
 #     With two distances the jig waits for you to flip the second card in
 #     (LED blinks), and alternates the order per sensor, so it is one flip
 #     per sensor: far-near, then near-far, then far-near...
@@ -56,7 +59,8 @@ TOF_SDA = 0
 TOF_SCL = 1
 TOF_XSHUT = None               # GP number if the socket wires XSHUT, else None
 TOF_GPIO1 = None               # GP number if the socket wires GPIO1, else None
-TOF_TARGETS_MM = (150, 50)     # one distance = faster, two = a line (scale + offset)
+TOF_TARGETS_MM = ()            # () = simple test: does it measure, then live. (150, 50) = card
+                               # test at those distances (run.py --targets 150,50), for calibration
 TOF_SHOTS = 10                 # measurements kept per distance
 TOF_SKIP = 2                   # first shots after init / a flip are thrown away
 TOF_BUDGET_US = 200000         # VL53L0X timing budget, the same as the worm bin
@@ -68,7 +72,7 @@ TOF_LIVE_BUDGET_US = 20000     # VL53L0X budget for the live readout after the t
 OLED_PAIRS = ((0, 1), (4, 5), (2, 3), (20, 21))   # (SDA, SCL) pairs searched for the display
 
 TEMP_PIN = 22
-TEMP_READS = 3                 # conversions per probe (750 ms each)
+TEMP_READS = 1                 # conversions per probe in the test (750 ms each); live after that
 TEMP_TOL_C = 2.0               # allowed distance from the reference probe
 TEMP_RANGE_C = (5.0, 45.0)     # anything outside this on a bench is wrong
 
@@ -262,6 +266,23 @@ def judge_tof(shots, target):
   if abs(med - target) > TOF_MAX_ERR_MM:
     problems.append((FAIL, "reads %d at %d mm (%+d): far outside anything a calibration should fix"
                      % (med, target, med - target)))
+  return st, problems
+
+
+def judge_free(shots):
+  """The simple test, no known distance: does it measure at all?"""
+  good = [mm for mm, ok in shots if ok]
+  st = {"target": None, "n": len(shots), "valid": len(good)}
+  problems = []
+  if not good:
+    problems.append((FAIL, "no valid measurement: protective film still on the lens, or nothing "
+                           "within a metre in front of it"))
+    return st, problems
+  st["median"] = median(good)
+  st["spread"] = max(good) - min(good)
+  if len(good) * 10 < len(shots) * 8:
+    problems.append((WARN, "only %d of %d shots valid (weak return: film on the lens? nothing in front?)"
+                     % (len(good), len(shots))))
   return st, problems
 
 
@@ -459,6 +480,7 @@ class TofStation:
     self.led = led
     self.screen = screen or Screen()
     self.shot = None                       # live readout while a tested sensor stays in
+    self.pending = None                    # simple test: chip is fine, waiting to see a first target
     self.seq = 0
     self.state = "idle"
     self.gone = 0
@@ -496,6 +518,9 @@ class TofStation:
           self.state = "idle"
           self.sig = None
           self.shot = None
+          if self.pending:                 # unplugged without ever measuring anything
+            self.finish(self.pending, [], [(FAIL, "never measured anything: protective film still on "
+                                                  "the lens? (a hand 10-30 cm in front should read)")], False)
           self.led.set("idle")
           self.screen.tof("DIST ready", "", "plug one in")
       else:
@@ -529,7 +554,37 @@ class TofStation:
   def live(self, reading):
     mm, ok = reading
     self.screen.tof(big="%dmm" % mm if ok else "----")
+    if self.pending:
+      seen = self.pending.setdefault("seen", [])
+      if ok:
+        seen.append(mm)
+      else:
+        del seen[:]
+      if len(seen) >= 5:                   # five valid in a row: it measures
+        chip = self.pending
+        self.pending = None
+        self.finish(chip, [{"target": None, "n": 5, "valid": 5, "median": median(seen),
+                            "spread": max(seen) - min(seen)}], [], True)
     return reading
+
+  def finish(self, chip, stats, problems, plugged):
+    chip = chip.get("chip") if isinstance(chip, dict) else chip
+    verdict = worst(problems)
+    text = "#%d  %s" % (self.seq, chip or "?")
+    for st in stats:
+      if "err" in st:
+        text += "   %d mm: %d (%+d, spread %d, %d/%d)" % (
+            st["target"], st["median"], st["err"], st["spread"], st["valid"], st["n"])
+      elif "median" in st:
+        text += "   measures (%d mm, %d/%d valid)" % (st["median"], st["valid"], st["n"])
+    show("TOF", verdict, text, problems)
+    emit({"kind": "tof", "seq": self.seq, "chip": chip, "verdict": verdict, "stats": stats,
+          "problems": [m for _, m in problems]})
+    if plugged:
+      self.screen.tof("DIST #%d %s" % (self.seq, verdict), None,
+                      short(problems) or " ".join("%+d@%d" % (st["err"], st["target"]) for st in stats if "err" in st)
+                      or chip or "")
+      self.led.set(verdict)
 
   def run(self, bus):
     self.seq += 1
@@ -549,12 +604,19 @@ class TofStation:
         raw, fast = tof_open(tof_bus(), chip)
         shot = lambda: self.live(raw())
         led = self.led.pin
-        self.screen.tof(note="%s card %dmm" % (chip[4:], order[0]))
-        stats, more = tof_sequence(shot, order, blink=lambda: led.value(not led.value()),
-                                   busy=lambda: led.value(1),
-                                   flip=lambda t: self.screen.tof(note=">> CARD TO %dmm" % t))
+        if order:
+          self.screen.tof(note="%s card %dmm" % (chip[4:], order[0]))
+          stats, more = tof_sequence(shot, order, blink=lambda: led.value(not led.value()),
+                                     busy=lambda: led.value(1),
+                                     flip=lambda t: self.screen.tof(note=">> CARD TO %dmm" % t))
+          fast()
+        else:
+          fast()
+          for _ in range(TOF_SKIP):
+            shot()
+          st, more = judge_free([shot() for _ in range(TOF_SHOTS)])
+          stats = [st]
         problems += more
-        fast()
         self.shot = shot
     except Exception as e:
       problems.append((FAIL, "lost contact during the test (%s): a joint that only touches" % e))
@@ -563,18 +625,17 @@ class TofStation:
       for st in stats:
         if "err" in st:
           self.batch.setdefault(st["target"], []).append(st["err"])
-    verdict = worst(problems)
-    text = "#%d  %s" % (self.seq, chip or "?")
-    for st in stats:
-      if "median" in st:
-        text += "   %d mm: %d (%+d, spread %d, %d/%d)" % (
-            st["target"], st["median"], st["err"], st["spread"], st["valid"], st["n"])
-    show("TOF", verdict, text, problems)
-    self.screen.tof("DIST #%d %s" % (self.seq, verdict), None,
-                    short(problems) or " ".join("%+d@%d" % (st["err"], st["target"]) for st in stats if "err" in st))
-    emit({"kind": "tof", "seq": self.seq, "chip": chip, "verdict": verdict, "stats": stats,
-          "problems": [m for _, m in problems]})
-    self._done(verdict)
+    self.state = "wait"
+    self.gone = 0
+    if not order and chip and stats and stats[0]["valid"] == 0 and len(problems) == 1:
+      # Simple test with nothing in range (pointing at the ceiling): the chip
+      # is alive, so wait for a first target instead of failing it.
+      self.pending = {"chip": chip}
+      print("TOF  ...  #%d  %s answers, nothing in range yet: hand 10-30 cm in front of it" % (self.seq, chip))
+      self.screen.tof("DIST #%d ?" % self.seq, "----", "WAVE A HAND")
+      self.led.set(WARN)
+      return
+    self.finish(chip, stats, problems, True)
 
 
 # -------------------------------------------------------- temperature --
@@ -642,6 +703,8 @@ class TempStation:
     self.low_t = None
     self.low_told = False
     self.present = {}                      # rom -> scans missed in a row
+    self.conv_t = None                     # live readout: when the running conversion started
+    self.live_ok = False                   # a FAIL keeps its reason on the display
     self.refs = self.scan()
     if not self.pin.value():
       print("TEMPERATURE: GP%d reads low with nothing under test: the jig needs a 4.7k "
@@ -690,12 +753,37 @@ class TempStation:
             self.screen.temp("TEMP ready", "")
     new = [r for r in roms if r not in self.refs and r not in self.present]
     if not new:
+      self.live()
       return
+    self.conv_t = None
     time.sleep_ms(300)                     # let it seat
     roms = self.scan()
     for rom in new:
       if rom in roms:
         self.test(rom)
+
+  def live(self):
+    """The probe under test, re-read about once a second without blocking."""
+    if not self.present or not self.live_ok:
+      self.conv_t = None
+      return
+    now = time.ticks_ms()
+    try:
+      if self.conv_t is None:
+        self.ds.convert_temp()
+        self.conv_t = now
+        return
+      if time.ticks_diff(now, self.conv_t) < 760:
+        return
+      self.conv_t = None
+      c = scratch_c(self.ds.read_scratch(list(self.present)[0]))
+      line = "%.2fC" % c
+      if self.refs:
+        line += " %+.2f" % (c - self.ds.read_temp(self.refs[0]))
+    except Exception:
+      self.conv_t = None
+      line = "BAD DATA joint"
+    self.screen.temp(None, line)
 
   def test(self, rom):
     self.seq += 1
@@ -745,6 +833,7 @@ class TempStation:
     st.update({"kind": "temp", "seq": self.seq, "verdict": verdict, "problems": [m for _, m in problems]})
     emit(st)
     self.present[rom] = 0
+    self.live_ok = verdict != FAIL
     self.led.set(verdict)
 
 
@@ -835,8 +924,9 @@ def main():
     print("DISPLAY: none found (LED and terminal only)")
   if MODE == "bath":
     return bath(led, screen)
-  print("DISTANCE: SDA=GP%d SCL=GP%d, card at %s mm" % (
-      TOF_SDA, TOF_SCL, " then ".join(str(t) for t in TOF_TARGETS_MM)))
+  print("DISTANCE: SDA=GP%d SCL=GP%d, %s" % (TOF_SDA, TOF_SCL,
+        "card at %s mm" % " then ".join(str(t) for t in TOF_TARGETS_MM) if TOF_TARGETS_MM
+        else "simple test: anything within a metre in front of it"))
   shared = screen.pair == (TOF_SDA, TOF_SCL)
   if shared:
     print("DISTANCE: the display shares GP%d/GP%d, so an open SDA/SCL joint cannot be told from an "

@@ -11,6 +11,7 @@ assert ns["MODE"] == "bath" and ns["TOF_TARGETS_MM"] == (175,) and ns["BATH_C"] 
 assert ns["TEMP_PIN"] == 22, "untouched constants stay"
 compile(out, "jig", "exec")
 
+assert run.fit_tof([{"kind": "tof", "verdict": "PASS", "stats": [{"target": None, "median": 212, "spread": 3}]}]) is None, "simple-test rows carry no calibration"
 def unit(seq, raw_far, raw_near, verdict="PASS"):
   return {"kind": "tof", "seq": seq, "verdict": verdict, "problems": ["x"] if verdict != "PASS" else [],
           "stats": [{"target": 150, "median": raw_far, "err": raw_far - 150},
@@ -21,7 +22,7 @@ rows.append(unit(9, 400, 300, "FAIL"))
 fit = run.fit_tof(rows)
 assert abs(fit["scale"] - 0.9) < 0.002 and abs(fit["offset"] + 10) < 0.5, fit
 assert fit["units"] == 5 and fit["worst_left_mm"] < 2.5, fit
-one = run.fit_tof([{"kind": "tof", "verdict": "PASS", "stats": [{"target": 150, "median": 158 + d}]} for d in (0, 1, 2)])
+one = run.fit_tof([{"kind": "tof", "verdict": "PASS", "stats": [{"target": 150, "median": 158 + d, "err": 8 + d}]} for d in (0, 1, 2)])
 assert one["scale"] == 1.0 and one["offset"] == -9.0, one
 assert run.fit_tof([unit(1, 400, 300, "FAIL")]) is None
 

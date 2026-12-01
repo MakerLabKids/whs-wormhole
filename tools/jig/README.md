@@ -2,10 +2,17 @@
 
 One Pico, two sockets. Plug a sensor in, read the LED, unplug, next.
 
-    tools/jig/run.py                 # both stations live, results logged
-    tools/jig/run.py --targets 150   # one card distance instead of two
-    tools/jig/run.py --mode bath --bath-c 0    # all temp probes in ice water, 5 min
-    tools/jig/run.py --summary       # the batch so far, and the default calibration
+    tools/jig/run.py                 # simple test, both stations live, results logged
+    tools/jig/run.py --summary       # pass/fail counts and every failure with its reason
+    tools/jig/run.py --targets 150,50          # card test at known distances (calibration, later)
+    tools/jig/run.py --mode bath --bath-c 0    # all temp probes in ice water (calibration, later)
+
+**Simple test (the default).** Distance: the chip must start and measure something;
+point it at anything within a metre. If nothing is in range the display says
+`WAVE A HAND` and it passes on the first five good readings (unplugged before
+that = FAIL, usually the lens film). Then the distance is live in big digits.
+Temperature: the probe must answer, be powered, read cleanly and sensibly; then
+its temperature is live on the bottom line, next to the distance.
 
 LED: steady on while measuring, then **steady = PASS**, **slow blink = WARN**,
 **fast blink = FAIL**; a blip every 2 s = ready. The terminal names the joint.
@@ -24,7 +31,7 @@ LED: steady on while measuring, then **steady = PASS**, **slow blink = WARN**,
 - With the display on GP0/GP1 (shared with the sensor) an open SDA/SCL joint
   looks like an empty socket: nothing within 3 s = bad joint. With the display
   on GP4/GP5 the jig names the joint (it reads the sensor board's own pullups).
-- Distance target: a flat white card, square to the sensor, at 150 mm; a second
+- Card test only: a flat white card, square to the sensor, at 150 mm; a second
   card that flips in at 50 mm. The order alternates per sensor (far-near, then
   near-far), so it is one flip per sensor. The LED blinks while it waits for the flip.
 - Temperature: leave one known-good probe plugged in **before starting**; it is the

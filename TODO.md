@@ -4,13 +4,12 @@ Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
 ## Sensor jig (2026-12-01) - tools/jig/README.md
-- [ ] Human: build the jig (distance socket on GP0/GP1, temp socket on GP22 + 4.7k, white card at
-      150 mm, flip card at 50 mm), run `tools/jig/run.py` through every distance sensor and probe.
-- [ ] First run on real hardware: tested off-board only (fake sensors). Watch the open-joint
-      diagnosis on a known-good and a deliberately half-plugged sensor before trusting it.
-- [ ] After the batch: `tools/jig/run.py --summary` gives the default "distance" line; decide whether
-      it goes into the fleet flasher's cal.json.
-- [ ] Temp probes: bath run (`--mode bath --bath-c 0`, ice water) for per-probe offsets by ROM id.
+- [ ] Human: run every soldered distance sensor and temp probe through `tools/jig/run.py` (simple
+      test: works or not, both readings live on the display). `--summary` lists the failures.
+- [ ] On hardware so far: display found (shares GP0/GP1), VL53L0X identified, "wave a hand" wait.
+      Not yet seen on hardware: a distance PASS with live digits, any temperature probe.
+- [ ] Later: a calibration script. Seeds are in the jig: the card test (`--targets 150,50`, batch
+      default for cal.json) and the bath (`--mode bath --bath-c 0`, per-probe offsets by ROM id).
 
 ## Geophones on one bin (2026-11-15) - plan in notes/geophone-bench-plan.md
 - [ ] Human: hang one paver from one bungee, measure the stretch (sets the stack's resonance).
