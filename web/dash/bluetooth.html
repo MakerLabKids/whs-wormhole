@@ -16,10 +16,14 @@
   .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
   .bt-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px; }
   .bt-card h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: #94a3b8; }
-  .bt-readings { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
-  .bt-rd { background: #0f172a; border-radius: 8px; padding: 6px 8px; font-size: 13px; }
-  .bt-rd .k { display: block; color: #94a3b8; font-size: 11px; }
-  .bt-rd .v { font-weight: 700; }
+  .bt-readings { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .bt-rd { background: #0f172a; border-radius: 10px; padding: 10px 10px; text-align: center; }
+  .bt-rd .k { display: block; color: #94a3b8; font-size: 11.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .bt-rd .v { display: block; font-weight: 800; font-size: 30px; line-height: 1.15; color: #f8fafc; }
+  .bt-rd .v small { font-size: 14px; font-weight: 600; color: #cbd5e1; }
+  .bt-rd .s { display: block; font-size: 12.5px; color: #cbd5e1; }
+  #who { font-size: 34px; font-weight: 900; line-height: 1.1; color: #f8fafc; margin: 4px 0 2px; overflow-wrap: anywhere; }
+  #ident { font-size: 15px; font-weight: 600; color: #cbd5e1; margin: 0 0 10px; }
   .bt-note { font-size: 12px; color: #94a3b8; margin-top: 8px; }
   .bt-log { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #94a3b8; white-space: pre-wrap; max-height: 160px; overflow: auto; background: #0f172a; border-radius: 8px; padding: 8px; }
   .bt-in { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 5px 7px; font-size: 13px; }
@@ -45,17 +49,20 @@
     <button class="bt-b" id="disconnect" disabled>Disconnect</button>
     <span class="bt-state" id="state">not connected</span>
   </div>
+  <!-- the bin you are talking to, BIG, then its readings: the data comes first -->
+  <div id="who" hidden></div>
+  <div id="ident"></div>
+  <div class="bt-card" style="margin-bottom:12px"><h3>READINGS <span id="age" style="font-weight:normal;letter-spacing:0"></span>
+      <button class="bt-b" id="refresh" disabled style="float:right;padding:3px 8px;font-size:11px">refresh</button></h3>
+    <div class="bt-readings" id="readings"><div class="bt-note">connect first</div></div></div>
   <div class="bt-grid">
-    <div class="bt-card"><h3>READINGS <button class="bt-b" id="refresh" disabled style="float:right;padding:3px 8px;font-size:11px">refresh</button></h3>
-      <div class="bt-readings" id="readings"><div class="bt-note">connect first</div></div>
-      <div class="bt-note" id="ident"></div></div>
     <div class="bt-card"><h3>RENAME THE BOARD</h3>
       <div class="bt-bar"><input class="bt-in" id="newname" maxlength="24" placeholder="new name" style="width:12em"><button class="bt-b" id="rename" disabled>Rename</button></div>
       <div class="bt-note">Needs the PIN. The board restarts as its new name (new Wi-Fi name, new Bluetooth name, new PIN).</div>
       <div class="bt-note" id="renamemsg"></div></div>
   </div>
   <div class="bt-card" style="margin-top:12px"><div id="msgbox"><div class="bt-note">connect first</div></div></div>
-  <div class="bt-card" style="margin-top:12px"><h3>WHAT WENT OVER THE AIR</h3><div class="bt-log" id="log"></div></div>
+  <details class="bt-card" style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;letter-spacing:1px;color:#94a3b8;font-weight:700">WHAT WENT OVER THE AIR (the raw messages)</summary><div class="bt-log" id="log" style="margin-top:8px"></div></details>
 </main>
 <script src="/msg.js"></script>
 <script>
@@ -105,23 +112,55 @@
       cb(ok, j);
     });
   }
+  // The readings, like the bin's own page: a tile only for a part that is reporting, the
+  // important ones first. Asked again every REFRESH_MS while connected (Bluetooth is slow: one
+  // reply is a second or so), never on top of another request.
+  var REFRESH_MS = 5000, lastAt = 0, timer = null;
+  function fanText(f) {
+    f = String(f);
+    if (f.indexOf('ON') === 0) return ['ON', f.length > 2 ? f.slice(3) + ' left' : ''];
+    if (f.indexOf('on in') === 0) return ['off', 'on again in ' + f.slice(6)];
+    if (f === 'no humidity') return ['off', 'waiting for a humidity sensor'];
+    return ['off', f.replace(/^(\S+) if>(\d+)%$/, 'next check in $1, runs over $2% humidity')];
+  }
   function refresh() {
     ask('/data', function (ok, d) {
-      if (!ok) { $('readings').innerHTML = '<div class="bt-note">no reply</div>'; return; }
-      var rows = [['air temp', d.in_temp_c, '°C'], ['air humidity', d.in_hum_pct, '%'], ['air pressure', d.in_press_hpa, ' hPa'], ['room temp', d.out_temp_c, '°C'],
-        ['soil moisture 1', d.moist1_pct, '%'], ['soil moisture 2', d.moist2_pct, '%'], ['surface', d.surface_mm, ' mm'], ['light', d.light_pct, '%'], ['sound', d.sound_pct, '%'],
-        ['soil temp', Array.isArray(d.probe_temps_c) ? d.probe_temps_c.join(' · ') : null, '°C'], ['buffered', d.buffered > 0 ? d.buffered : null, ' rows']];
+      if (!ok) { $('readings').innerHTML = '<div class="bt-note">no reply from the board</div>'; return; }
+      var num = function (v) { return typeof v === 'number' ? Math.round(v * 10) / 10 : v; };
+      var temps = Array.isArray(d.probe_temps_c) ? d.probe_temps_c.filter(function (t) { return t != null; }) : [];
+      var dist = d.surface_now_mm != null ? d.surface_now_mm : d.surface_mm;
+      var fan = d.fan != null ? fanText(d.fan) : null;
+      var rows = [['soil temperature', temps.length ? temps.map(num).join(' · ') : null, '°C'],
+        ['soil moisture' + (d.moist2_pct != null ? ' 1' : ''), d.moist1_pct, '%', d.moist1_v != null ? d.moist1_v + ' V raw' : ''],
+        ['soil moisture 2', d.moist2_pct, '%'], ['bedding level', dist, ' mm', 'lid to surface'],
+        ['fan', fan && fan[0], '', fan && fan[1]],
+        ['bin air', d.in_temp_c, '°C', d.in_hum_pct != null ? num(d.in_hum_pct) + '% humidity' : ''], ['air pressure', d.in_press_hpa, ' hPa'],
+        ['outside air', d.out_temp_c, '°C', d.out_hum_pct != null ? num(d.out_hum_pct) + '% humidity' : ''],
+        ['light', d.light_pct, '%'], ['lux', d.lux, ' lx'], ['sound', d.sound_pct, '%'], ['waiting to send', d.buffered > 0 ? d.buffered : null, ' rows']];
       $('readings').innerHTML = rows.filter(function (r) { return r[1] != null; }).map(function (r) {
-        return '<div class="bt-rd"><span class="k">' + r[0] + '</span><span class="v">' + (typeof r[1] === 'number' ? Math.round(r[1] * 10) / 10 : r[1]) + '<small>' + r[2] + '</small></span></div>';
-      }).join('') || '<div class="bt-note">nothing measured yet</div>';
-      $('ident').textContent = (d.name || '') + (d.ip ? ' · ' + d.ip + (d.mode === 'ap' ? ' (its own hotspot)' : ' on ' + (d.net || 'Wi-Fi')) : '') + (d.id ? ' · ' + d.id : '');
+        return '<div class="bt-rd"><span class="k">' + r[0] + '</span><span class="v">' + num(r[1]) + '<small>' + r[2] + '</small></span>' + (r[3] ? '<span class="s">' + r[3] + '</span>' : '') + '</div>';
+      }).join('') || '<div class="bt-note">No sensor is answering on this board: check the wiring.</div>';
+      var b = d.bin || {};
+      $('who').textContent = b.team || d.name || name; $('who').hidden = false;
+      $('ident').textContent = (b.bin != null ? 'Period ' + b.period + ' · bin ' + b.bin + ' · ' : '') + 'over Bluetooth' +
+        (d.ip ? ' · also at http://' + d.ip + (d.mode === 'ap' ? ' on its own Wi-Fi' : ' on ' + (d.net || 'Wi-Fi')) : '');
+      lastAt = Date.now();
     });
+  }
+  function live(on) {
+    clearInterval(timer); timer = null;
+    if (!on) { $('age').textContent = ''; return; }
+    timer = setInterval(function () {
+      if (!rx) return;
+      $('age').textContent = lastAt ? '· ' + Math.round((Date.now() - lastAt) / 1000) + ' s ago' : '';
+      if (!waiting.length && Date.now() - lastAt >= REFRESH_MS) refresh();
+    }, 1000);
   }
   $('connect').onclick = function () {
     setState('looking…');
     navigator.bluetooth.requestDevice({ filters: [{ services: [UART] }], optionalServices: [UART] }).then(function (d) {
       dev = d; name = d.name || 'bin';
-      d.addEventListener('gattserverdisconnected', function () { rx = null; setState('disconnected from <b>' + name + '</b>', false); });
+      d.addEventListener('gattserverdisconnected', function () { rx = null; live(false); setState('disconnected from <b>' + name + '</b>', false); });
       setState('connecting to <b>' + name + '</b>…');
       return d.gatt.connect();
     }).then(function (server) { return server.getPrimaryService(UART); })
@@ -132,7 +171,7 @@
         return cs[0].startNotifications();
       }).then(function () {
         setState('connected to <b>' + name + '</b>', true);
-        refresh();
+        refresh(); live(true);
         Msg.create($('msgbox'), { send: send, open: false, openLabel: 'Open', failText: 'The board did not answer (older board software?).' });
       }).catch(function (e) { setState('not connected (' + e.message + ')', false); log('! ' + e.message); });
   };
