@@ -80,6 +80,10 @@ FAN_EVERY_MIN = 15    # default 15 minutes
 FAN_RUN_S = 60        # default 60 seconds
 FAN_BOOT_DEMO = False # True: flip it with every power-on screen (short bursts: it only twitches)
 FAN_BOOT_S = 10       # power-on test: full on this many seconds (default 10)
+# A plain timer instead of the humidity check (for a bin with no BME280, or to test the fan):
+# FAN_ON_S seconds on, FAN_OFF_S seconds off, round and round. FAN_ON_S = 0: use the humidity check.
+FAN_ON_S = 0          # default 0 = no timer
+FAN_OFF_S = 8         # default 8 seconds
 
 # How fast the servos slew to a commanded angle, in degrees per second.
 # Motion is ramped and TIME-BASED (not an instant snap) so it looks smooth
@@ -148,6 +152,8 @@ SETTINGS = settings.Settings(globals(), [
     ("FAN_HUMID_PCT", "int", "Fan", "run it when the bin's humidity is over this %", 30, 100),
     ("FAN_EVERY_MIN", "int", "Fan", "check the humidity every this many minutes", 1, 240),
     ("FAN_RUN_S", "int", "Fan", "then run it this many seconds", 5, 3600),
+    ("FAN_ON_S", "int", "Fan", "timer: run this many seconds (0 = use the humidity check)", 0, 3600),
+    ("FAN_OFF_S", "int", "Fan", "timer: then rest this many seconds", 1, 86400),
     ("FAN_BOOT_DEMO", "bool", "Fan", "power-on: flip it with every screen (off: a short run)"),
     ("FAN_BOOT_S", "int", "Fan", "power-on run when the demo is off, seconds", 0, 30),
     ("MOIST_DRY_V", "num", "Soil moisture", "probe dry in air, volts", 0, 3.3),
@@ -487,7 +493,7 @@ class Fan:
   def __init__(self, pin):
     self.pin = pin
     self.until = None              # ticks when a timed run ends
-    self.next = time.ticks_add(time.ticks_ms(), 60000)   # first check a minute in: readings settled
+    self.next = time.ticks_add(time.ticks_ms(), (FAN_BOOT_S + FAN_OFF_S) * 1000 if FAN_ON_S else 60000)   # first check a minute in: readings settled
 
   def run(self, ms, why):
     self.pin.value(1)
@@ -510,16 +516,25 @@ class Fan:
       return "FAN: ON %ds" % max(0, time.ticks_diff(self.until, now) // 1000)
     if self.pin.value():
       return "FAN: ON"
+    s = max(0, time.ticks_diff(self.next, now) // 1000)
+    if FAN_ON_S:
+      return "FAN: on in %s" % ("%dm" % ((s + 59) // 60) if s >= 60 else "%ds" % s)
     if hum is None:
       return "FAN: no humidity"
-    s = max(0, time.ticks_diff(self.next, now) // 1000)
     return "FAN %s if>%d%%" % ("%dm" % ((s + 59) // 60) if s >= 60 else "%ds" % s, FAN_HUMID_PCT)
 
   def poll(self, hum):
     now = time.ticks_ms()
     if self.until is not None and time.ticks_diff(now, self.until) >= 0:
       self.off()
-      picolab.log("Fan off")
+      if not FAN_ON_S:
+        picolab.log("Fan off")
+    if FAN_ON_S:                     # the plain timer: on FAN_ON_S, off FAN_OFF_S, whatever the humidity
+      if self.until is None and time.ticks_diff(now, self.next) >= 0:
+        self.pin.value(1)
+        self.until = time.ticks_add(now, FAN_ON_S * 1000)
+        self.next = time.ticks_add(now, (FAN_ON_S + FAN_OFF_S) * 1000)
+      return
     if time.ticks_diff(now, self.next) >= 0:
       self.next = time.ticks_add(now, FAN_EVERY_MIN * 60000)
       if hum is not None and hum > FAN_HUMID_PCT:
