@@ -109,43 +109,49 @@
   <div class="grid">
     <div class="card wide chips" id="parts"></div>
 
-    <div class="card"><h3>BIN AIR</h3>
-      <div class="val t"><span id="tin">--</span><span class="unit tu"> &deg;C</span></div>
-      <div class="sub"><span id="hin">--</span>% RH inside</div></div>
-    <div class="card"><h3>OUTSIDE AIR</h3>
-      <div class="val t"><span id="tout">--</span><span class="unit tu"> &deg;C</span></div>
-      <div class="sub"><span id="hout">--</span>% RH outside</div></div>
-
-    <div class="card"><h3>MOISTURE 1</h3>
+    <!-- READINGS FIRST. A card shows only while its part is reporting, so the page is the data this
+         bin really has; plug a part in (a BME280, say) and its card appears by itself. -->
+    <div class="card" id="c_probes" hidden><h3>SOIL TEMPERATURE <span id="pcount"></span></h3>
+      <div id="probes" class="probes">--</div></div>
+    <div class="card" id="c_m1" hidden><h3>SOIL MOISTURE<span class="two"> 1</span></h3>
       <div class="val m"><span id="m1">--</span><span class="unit"> %</span></div>
       <div class="sub"><span id="m1v">--</span> V raw</div></div>
-    <div class="card"><h3>MOISTURE 2</h3>
+    <div class="card" id="c_m2" hidden><h3>SOIL MOISTURE 2</h3>
       <div class="val m"><span id="m2">--</span><span class="unit"> %</span></div>
       <div class="sub"><span id="m2v">--</span> V raw</div></div>
-
-    <div class="card"><h3>LIGHT (photo)</h3>
+    <div class="card" id="c_dist" hidden><h3>BEDDING LEVEL</h3>
+      <div class="val d"><span id="dist">--</span><span class="unit"> mm lid to surface</span></div></div>
+    <div class="card" id="c_fan" hidden><h3>FAN</h3>
+      <div class="val"><span id="fanv">--</span></div>
+      <div class="sub" id="fansub"></div></div>
+    <div class="card" id="c_in" hidden><h3>BIN AIR</h3>
+      <div class="val t"><span id="tin">--</span><span class="unit tu"> &deg;C</span></div>
+      <div class="sub"><span id="hin">--</span>% RH inside</div></div>
+    <div class="card" id="c_out" hidden><h3>OUTSIDE AIR</h3>
+      <div class="val t"><span id="tout">--</span><span class="unit tu"> &deg;C</span></div>
+      <div class="sub"><span id="hout">--</span>% RH outside</div></div>
+    <div class="card" id="c_lt" hidden><h3>LIGHT (photo)</h3>
       <div class="val l"><span id="lt">--</span><span class="unit"> %</span></div></div>
-    <div class="card"><h3>LUX (BH1750)</h3>
+    <div class="card" id="c_lux" hidden><h3>LUX (BH1750)</h3>
       <div class="val l"><span id="lux">--</span><span class="unit"> lx</span></div></div>
-    <div class="card"><h3>SOUND</h3>
+    <div class="card" id="c_snd" hidden><h3>SOUND</h3>
       <div class="val s"><span id="snd">--</span><span class="unit"> %</span></div></div>
-    <div class="card"><h3>COMPACTION</h3>
-      <div class="val d"><span id="dist">--</span><span class="unit"> mm to surface</span></div></div>
-
-    <div class="card wide probes"><h3>SOIL PROBES <span id="pcount"></span></h3>
-      <div id="probes">--</div></div>
-
-    <div class="card wide"><h3>BIG SERVO <span id="bigv">90</span>&deg;</h3>
-      <input type="range" min="0" max="180" value="90" id="big"></div>
-    <div class="card wide"><h3>SMALL SERVO <span id="smallv">90</span>&deg;</h3>
-      <input type="range" min="0" max="180" value="90" id="small"></div>
-    <div class="card wide"><h3>RELAY</h3>
-      <button id="relay">OFF</button></div>
+    <div class="card wide" id="c_none" hidden><h3>NO READINGS YET</h3>
+      <div class="sub">No sensor is answering. Check the wiring; the chips above show what the board is looking for.</div></div>
   </div>
 
   <div class="grid">
     <div class="card wide" id="histcard"><h3>LAST 24 HOURS <span id="histnote" style="font-weight:normal;font-size:12px;color:#94a3b8"></span></h3>
       <div id="hist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"></div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card wide"><h3>FAN SWITCH <span style="font-weight:normal;font-size:12px;color:#94a3b8">(by hand)</span></h3>
+      <button id="relay">OFF</button></div>
+    <div class="card wide"><h3>BIG SERVO <span id="bigv">90</span>&deg;</h3>
+      <input type="range" min="0" max="180" value="90" id="big"></div>
+    <div class="card wide"><h3>SMALL SERVO <span id="smallv">90</span>&deg;</h3>
+      <input type="range" min="0" max="180" value="90" id="small"></div>
   </div>
 
   <div class="grid">
@@ -358,7 +364,27 @@ function tick() {
           ? '<div class="fault">probe ' + (i + 1) + ': fault! (check wiring)</div>'
           : '<div>probe ' + (i + 1) + ': ' + dispT(temps[i]) + usym + '</div>';
       }
+      if (temps.length === 1 && temps[0] != null)      // one probe: a big number like the other cards
+        html = '<div class="val t" style="font-size:inherit"><span style="font-size:34px;font-weight:800">' + dispT(temps[0]) + '</span><span class="unit">' + usym + '</span></div>';
       $('probes').innerHTML = html || 'no probes on the wire';
+      // a card is on the page only while its part reports (j has the reading)
+      var has = function (v) { return v !== undefined && v !== null; };
+      var shown = { c_probes: temps.length > 0, c_m1: has(j.moist1_pct), c_m2: has(j.moist2_pct),
+                    c_dist: has(j.surface_now_mm) || has(j.surface_mm), c_fan: has(j.fan),
+                    c_in: has(j.in_temp_c), c_out: has(j.out_temp_c), c_lt: has(j.light_pct),
+                    c_lux: has(j.lux), c_snd: has(j.sound_pct) };
+      var any = false;
+      for (var cid in shown) { $(cid).hidden = !shown[cid]; if (shown[cid] && cid !== 'c_fan') any = true; }
+      $('c_none').hidden = any;
+      var two = document.querySelector('#c_m1 .two'); if (two) two.hidden = !shown.c_m2;
+      if (has(j.fan)) {
+        var f = String(j.fan), on = f.indexOf('ON') === 0;
+        $('fanv').textContent = on ? 'ON' : 'off';
+        $('fansub').textContent = on ? f.replace(/^ON\s*/, '') + (f.length > 2 ? ' left' : '')
+          : f.indexOf('on in') === 0 ? 'on again in ' + f.slice(6)
+          : f === 'no humidity' ? 'waiting for a humidity sensor (BME280)'
+          : f.replace(/^(\S+) if>(\d+)%$/, 'next check in $1: runs if humidity is over $2%');
+      }
 
       if (Date.now() > holdoff) {
         relayOn = j.relay ? 1 : 0; paintRelay();

@@ -577,6 +577,8 @@ def data_fn():
   d["big"] = int(servo_big.angle)
   d["small"] = int(servo_small.angle)
   d["relay"] = relay.value()
+  if fan:
+    d["fan"] = fan.row(d.get("in_hum_pct"))[4:].strip(": ")   # "ON 45s" / "on in 6s" / "12m if>80%" / "no humidity"
   d["cal_ids"] = list(cal.data)
   return d
 
