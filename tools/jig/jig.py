@@ -764,7 +764,7 @@ class TempStation:
 
   def live(self):
     """The probe under test, re-read about once a second without blocking."""
-    if not self.present or not self.live_ok:
+    if (self.present and not self.live_ok) or not (self.present or self.refs):
       self.conv_t = None
       return
     now = time.ticks_ms()
@@ -776,10 +776,13 @@ class TempStation:
       if time.ticks_diff(now, self.conv_t) < 760:
         return
       self.conv_t = None
-      c = scratch_c(self.ds.read_scratch(list(self.present)[0]))
-      line = "%.2fC" % c
-      if self.refs:
-        line += " %+.2f" % (c - self.ds.read_temp(self.refs[0]))
+      if not self.present:                 # only the reference is in: show it
+        line = "ref %.2fC" % self.ds.read_temp(self.refs[0])
+      else:
+        c = scratch_c(self.ds.read_scratch(list(self.present)[0]))
+        line = "%.2fC" % c
+        if self.refs:
+          line += " %+.2f" % (c - self.ds.read_temp(self.refs[0]))
     except Exception:
       self.conv_t = None
       line = "BAD DATA joint"

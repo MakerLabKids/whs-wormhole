@@ -224,6 +224,7 @@ temp = jig.TempStation(led, scr)
 check(temp.refs == [REF], "the probe present at start is the reference")
 spin(temp, 2000)
 check(rows == [], "the reference alone: nothing reported")
+check(scr.m == ["TEMP ready", "ref 21.50C"], "the reference alone: its temperature is live on the display")
 W.roms = [REF, A]; spin(temp, 500)
 check(len(rows) == 1 and rows[0]["verdict"] == "PASS" and rows[0]["delta_c"] == 0.25 and rows[0]["rom"] == jig.rom_hex(A),
       "new probe: tested once against the reference, logged by ROM id")
