@@ -377,3 +377,13 @@ for _ in range(6500):
 assert passes == 4 and d3._show is None, passes        # at 3, 23, 43 and 63 s
 print("mostly data OK")
 
+# ---- interrupt(): a button was pressed, the menu goes up NOW, whatever was playing
+d = fresh(["Dirt Nerds", "x"]); d.shows = [ShowA]
+run(d, 5200)
+assert d._show is not None, "a show is playing"
+d.interrupt(); d.oled.calls = []; d.show(["CAL BY HAND", "> EMPTY 175mm"])
+assert d._show is None and d.oled.title()[0] == "CAL BY HAND", d.oled.calls
+d._card = ("T", ["l"]); d._card_queue = [("U", ["m"])]; d.interrupt(); d.oled.calls = []; d.show(["CAL BY HAND", "> SHORT 50mm"])
+assert d._card is None and d._card_queue == [] and any(c[0] == "> SHORT 50mm" for c in d.oled.calls)
+print("interrupt OK")
+

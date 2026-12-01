@@ -129,7 +129,12 @@ cal3 = Cal(); c3 = calmode.CalMode(cal3)       # ...and the board restarts
 check(c3.cfg["dist_long_mm"] == 180 and c3.cfg["dist_short_mm"] == 40, "the page's last numbers survive a restart (for the buttons)")
 check(not c3.active(), "nothing on")
 c3.button("do")
-check(not c3.active(), "B alone does nothing")
+check(c3.active() and c3.mode == "manual" and c3.lines()[1] == "> EMPTY 180mm" and "distance" not in cal3.data,
+      "B opens the menu too (on its first item), and takes nothing")
+c3.button("do"); run(c3, 3, dist=None); c3.button("mode")
+for _ in range(len(c3.menu()) - 2): c3.button("mode")
+c3.button("do")
+check(not c3.active(), "...and out again by EXIT")
 c3.button("mode")
 check(c3.active() and c3.local and c3.mode == "manual" and c3.session < 0, "A opens the menu: calibrate by hand, this bin alone")
 c3.feed(dist=195, moist={"moist1": 2.3}, probes={"28aa": 21.0})
@@ -193,8 +198,24 @@ def hold(level, ms):
     if r: out.append(r)
   return out
 check(hold(1, 500) == [], "nothing fitted (pin high): nothing happens")
-check(hold(0, 20) == [] and hold(1, 100) == [], "a 20 ms blip is a bounce, not a press")
-check(hold(0, 200) == [] and hold(1, 100) == ["press"], "a push: one press, at release")
-check(hold(0, 2500) == ["hold"] and hold(1, 100) == [], "held 2 s: one hold, and no press after it")
+check(hold(0, 20) == ["press"] and hold(1, 400) == [], "a tap as short as one look at the pin still counts, once")
+out = []
+for _ in range(6):                        # contact bounce: low/high/low within a few ms
+  out += hold(0, 20) + hold(1, 20)
+check(out == ["press"], "bounce is one press: " + str(out))
+hold(1, 400)
+check(hold(0, 2500) == ["press"] and hold(1, 300) == [], "held down: still one press")
+check(hold(0, 100) == ["press"] and hold(1, 300) == [] and hold(0, 100) == ["press"], "two taps a moment apart are two presses")
+# with a real pin the push arrives by interrupt, between two looks at the pin
+class IrqPin(FakePin):
+  IRQ_FALLING = 2
+  def irq(self, trigger=None, handler=None): IrqPin.handler = handler
+machine.Pin = IrqPin
+b2 = calmode.Button(7)
+faketime.advance(1); IrqPin.handler(None)          # pressed AND released while the loop was busy
+faketime.advance(0.4)
+check(b2.poll() == "press" and b2.poll() is None, "a tap that came and went while the loop was busy is still caught")
+IrqPin.handler(None); faketime.advance(0.01); IrqPin.handler(None)
+check(b2.poll() is None, "bounce by interrupt, right after a press: nothing")
 
 print("%d checks, 0 failed" % n[0])

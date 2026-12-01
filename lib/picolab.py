@@ -452,6 +452,17 @@ class Display:
     if not self._show and not self._card and not self._boot:   # a show, a card or the boot sequence keeps the screen
       self._draw()
 
+  def interrupt(self):
+    """Drop whatever is playing (a show, a card, the power-on sequence) so the
+    next show() is on the screen at once: a button was pressed."""
+    self._show = None
+    self._card = None
+    self._card_queue = []
+    self._notice = None
+    self._boot = None
+    self._mq, self._x = False, None
+    self._hold_at = time.ticks_ms()
+
   def notice(self, title, lines):
     """Show a card as soon as nothing is playing (now, if the name or the
     marquee is up; after the current show, card or boot step otherwise)."""

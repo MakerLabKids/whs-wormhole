@@ -840,10 +840,19 @@ try:
     servo_big.step()      # ramp the servos toward their targets every pass
     servo_small.step()
     display.tick()        # the title marquee and the worm shows, between sensor sweeps
+    _pressed = None
     if btn_mode and btn_mode.poll() == "press":
-      cal_mode.button("mode")
+      _pressed = "mode"
     if btn_do and btn_do.poll() == "press":
-      cal_mode.button("do")
+      _pressed = "do"
+    if _pressed:
+      cal_mode.button(_pressed)
+      if cal_mode.active():              # the menu, NOW: whatever was playing is dropped
+        if _cal_parked is None:
+          _cal_parked = (display.shows, display.marquee, display.cards)
+          display.shows = display.marquee = display.cards = None
+        display.interrupt()
+        display.show(cal_mode.lines())
     if not tick.ready():
       continue
 

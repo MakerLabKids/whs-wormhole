@@ -20,8 +20,9 @@
 #                           water (100 %).
 #
 # Two buttons on the board (a pin to GND each) do it by hand, without the
-# page: MODE steps through a menu (EMPTY, SHORT, ICE, M1 DRY, M1 WET, ...,
-# EXIT) and DO IT takes the reading for the item on the screen, right now
+# page: either button opens the menu at once; then MODE steps through it
+# (EMPTY, SHORT, ICE, M1 DRY, M1 WET, ..., EXIT) and DO IT takes the reading
+# for the item on the screen, right now
 # (the middle of the next two seconds). Nothing is taken by itself in this
 # mode. It uses the numbers the page last sent (kept in calcfg.json), ends
 # LOCAL_MS after the last press, and the page takes over the moment it
@@ -93,29 +94,43 @@ def _middle(xs):
 
 
 class Button:
-  """A push button from a pin to GND (internal pull-up). poll() gives
-  "press" on a short push (at release) or "hold" once it has been down 2 s."""
+  """A push button from a pin to GND (internal pull-up). poll() gives "press"
+  once per push. The push is caught by an interrupt the instant the pin goes
+  low, so a quick tap is never missed however busy the main loop is (reading
+  sensors, drawing the screen, a Wi-Fi push); poll() only collects it.
+  DEBOUNCE_MS: contact bounce and a second tap this soon count as one."""
 
-  def __init__(self, pin, hold_ms=2000):
+  DEBOUNCE_MS = 250
+
+  def __init__(self, pin):
     import machine
     self.pin = machine.Pin(pin, machine.Pin.IN, machine.Pin.PULL_UP)
-    self.hold_ms = hold_ms
-    self.down = None
-    self.held = False
+    self._edge = None            # when the pin last went low (set in the interrupt)
+    self._last = None            # the push already reported
+    self._was = 1
+    try:
+      self.pin.irq(trigger=machine.Pin.IRQ_FALLING, handler=self._on)
+      self._irq = True
+    except Exception:
+      self._irq = False          # no interrupts here (the tests): poll() watches the level itself
+
+  def _on(self, pin):
+    self._edge = time.ticks_ms()
 
   def poll(self):
-    now = time.ticks_ms()
-    if not self.pin.value():
-      if self.down is None:
-        self.down, self.held = now, False
-      elif not self.held and time.ticks_diff(now, self.down) >= self.hold_ms:
-        self.held = True
-        return "hold"
+    if not self._irq:
+      v = self.pin.value()
+      if self._was and not v:
+        self._edge = time.ticks_ms()
+      self._was = v
+    e = self._edge
+    if e is None:
       return None
-    if self.down is None:
+    self._edge = None
+    if self._last is not None and time.ticks_diff(e, self._last) < self.DEBOUNCE_MS:
       return None
-    t, self.down = time.ticks_diff(now, self.down), None
-    return "press" if not self.held and t >= 40 else None      # 40 ms: not a bounce
+    self._last = e
+    return "press"
 
 
 class CalMode:
@@ -210,9 +225,7 @@ class CalMode:
     if self.mode != "off" and not self.local:
       return
     self._local_at = time.ticks_ms()
-    if self.mode == "off":
-      if which != "mode":
-        return
+    if self.mode == "off":                     # either button opens the menu
       self.local = True
       self._local_n += 1
       self._new_session(-self._local_n)        # negative: never one of the page's sessions
