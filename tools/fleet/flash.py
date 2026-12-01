@@ -403,6 +403,10 @@ def flash_one(rn, port, fleet, rows, password, dry=False):
             b["teacher_pin"] = str(fleet["teacher_pin"])      # unlocks a locked name on a board; never shown
         put_text(rn, port, "bin.json", json.dumps(b) + "\n", td)
         put_text(rn, port, "name.txt", team + "\n", td)
+        if fleet.get("settings"):
+            # the fleet's own settings (fleet.json "settings"): what these bins are built with, so a
+            # board starts right for its wiring. A team can still change them on the bin's page.
+            put_text(rn, port, "settings.json", json.dumps(fleet["settings"]) + "\n", td)
         code = code_version()
         if code.endswith("+"):
             print("  !! the project has uncommitted changes: this board's code is labelled %s" % code)

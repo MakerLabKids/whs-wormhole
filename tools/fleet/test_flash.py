@@ -94,7 +94,12 @@ class FlashTest(unittest.TestCase):
         # the identity files (and the code version) were pushed, after the wipe and the project files
         pushed = [c for c in rn.calls if len(c) > 3 and c[2] == "fs" and c[3] == "cp"]
         remotes = [c[5] for c in pushed]
-        self.assertEqual(remotes[-4:], [":wifi.json", ":bin.json", ":name.txt", ":ota.json"])
+        self.assertEqual(remotes[-5:], [":wifi.json", ":bin.json", ":name.txt", ":settings.json", ":ota.json"])
+        # the fleet's build settings ride along: moisture straight on GP26, no mic / light / ADC board / lux,
+        # and the BME280s left "fitted" so one shows up the moment it is plugged in
+        st = self.fleet["settings"]
+        self.assertEqual((st["MOIST_PIN"], st["MIC_PIN"], st["LIGHT_PIN"]), (26, None, None))
+        self.assertFalse(any("BME280" in p for p in st["NOT_FITTED"]))
         self.assertIn(":lib/picolab.py", remotes)
         self.assertTrue(any("wipe.py" in " ".join(c) for c in rn.calls))
 
