@@ -98,17 +98,21 @@
   <figure class="bigfig"><img src="wiring/worm-bin-breadboard.svg" alt="The whole worm-bin build on a half-size breadboard: the Pico in rows 1 to 20, the fan's transistor, resistor and diode in rows 20 to 25, and every sensor on leads">
     <figcaption>A hole has a letter and a number: <b>a1</b> is column a, row 1. The Pico's pins sit in columns c and h,
       so its <b>left pin N is in row N</b>. The five holes of a row are joined inside the board, so the two free holes
-      beside a pin (a, b on the left; i, j on the right) are that pin.</figcaption></figure>
+      beside a pin (a, b on the left; i, j on the right) are that pin. The <b>right rails are power</b> (red 3V3, blue GND);
+      the <b>left rails are the data lines</b> every I2C part shares (blue SDA, red SCL).</figcaption></figure>
 
-  <div class="warnbox"><b>Three things that break boards.</b> The <b>fan's 5V</b> (the orange jumper from j1) never goes on
-     a rail: the red rail is 3.3V only. The <b>4.7k resistor</b> goes from the yellow data row to the <b>red</b> rail, never
-     the blue one. Never put anything across the top right corner pins 36-38 or 38-40.</div>
+  <div class="warnbox"><b>Four things that break boards.</b> <b>Power is only on the RIGHT rails.</b> The left rails are
+     the data lines (blue stripe = SDA, red stripe = SCL): a power lead plugged in there stops every sensor on the bus.
+     The <b>fan's 5V</b> (the orange jumper from j1) never goes on any rail. The <b>4.7k resistor</b> goes from the yellow
+     data row to the <b>right red</b> rail, never a blue one. Never put anything across the top right corner pins 36-38 or 38-40.</div>
 
   <h2>Build it in this order</h2>
   <hr class="rule">
   <ol class="steps">
     <li><b>Seat the Pico.</b> USB end at row 1, pins in columns <code>c</code> and <code>h</code>, pin 1 (top left) in <code>c1</code>. Press evenly until it is flat.</li>
-    <li><b>Power rails</b> (right side). Red jumper <code>j5</code> to the red rail (3V3). Black jumper <code>j3</code> to the blue rail (GND).</li>
+    <li><b>Power rails, on the RIGHT.</b> Red jumper <code>j5</code> to the right red rail (3V3). Black jumper <code>j3</code> to the right blue rail (GND).</li>
+    <li><b>Data rails, on the LEFT.</b> Blue jumper <code>a1</code> to the left <b>blue</b> rail: that rail is now <b>SDA</b>. Yellow jumper <code>a2</code> to the left <b>red</b> rail: that rail is now <b>SCL</b>.
+      The left rails carry data, not power, whatever colour their stripe is.</li>
     <li><b>Fan switch, on the board.</b>
       470&nbsp;ohm resistor (yellow violet brown gold) from <code>a20</code> to <code>a24</code>.
       2N2222 transistor in <code>c23</code>, <code>c24</code>, <code>c25</code>, <b>flat face toward the left edge</b> (legs from the top: E, B, C).
@@ -117,13 +121,13 @@
       Orange jumper <code>j1</code> to <code>j25</code> (5V).
       <br><small>A transistor printed <b>P2N2222A</b> has its legs the other way round: turn its flat face to the right.</small></li>
     <li><b>Fan.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.</li>
-    <li><b>Soil thermometer</b> (DS18B20). 4.7k resistor (yellow violet red gold) from <code>j12</code> to the red rail. Yellow lead to <code>i12</code>, red to the red rail, black to the blue rail.</li>
-    <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the red rail, black to the blue rail.</li>
-    <li><b>Distance sensor</b> (VL53L0X). SDA to <code>a1</code>, SCL to <code>a2</code>, VIN to the red rail, GND to the blue rail.</li>
-    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> SDA to <code>b1</code>, SCL to <code>b2</code>, VCC to the red rail, GND to the blue rail.</li>
+    <li><b>Soil thermometer</b> (DS18B20). 4.7k resistor (yellow violet red gold) from <code>j12</code> to the right red rail. Yellow lead to <code>i12</code>, red to the right red rail, black to the right blue rail.</li>
+    <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the right red rail, black to the right blue rail.</li>
+    <li><b>Distance sensor</b> (VL53L0X). SDA to the <b>left blue</b> rail, SCL to the <b>left red</b> rail. VIN to the right red rail, GND to the right blue rail.</li>
+    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> The same: SDA to the left blue rail, SCL to the left red rail, VCC to the right red rail, GND to the right blue rail.</li>
     <li><b>Buttons</b> <span class="tagpill t-opt">OPTIONAL</span> Button A in <code>a8</code> and <code>a10</code>. Button B in <code>a11</code> and <code>a13</code>. No resistors.
       A steps through the calibrate menu on the screen, B means "do it".</li>
-    <li><b>Check before USB.</b> Nothing on the red rail except red leads and the 4.7k. The orange 5V jumper touches only row 1 and row 25. Then plug in: the fan runs for ten seconds.</li>
+    <li><b>Check before USB.</b> Right red rail: only red leads and the 4.7k. Left rails: only SDA and SCL leads, never a red or black power lead. The orange 5V jumper touches only row 1 and row 25. Then plug in: the fan runs for ten seconds.</li>
   </ol>
 
   <h2>Every lead, by pin</h2>
@@ -131,30 +135,32 @@
   <div class="tablewrap"><table class="pins">
     <thead><tr><th>Part</th><th>Lead</th><th>Hole</th><th>That is Pico</th></tr></thead>
     <tbody>
-      <tr><td rowspan="2">Power rails</td><td>red jumper</td><td>j5 to red rail</td><td>pin 36, 3V3</td></tr>
-      <tr><td>black jumper</td><td>j3 to blue rail</td><td>pin 38, GND</td></tr>
-      <tr><td rowspan="4">Distance sensor <span class="tagpill t-all">EVERY BIN</span></td><td>SDA</td><td>a1</td><td>pin 1, GP0</td></tr>
-      <tr><td>SCL</td><td>a2</td><td>pin 2, GP1</td></tr>
-      <tr><td>VIN</td><td>red rail</td><td>3V3</td></tr>
-      <tr><td>GND</td><td>blue rail</td><td>GND</td></tr>
+      <tr><td rowspan="2">Power rails (right)</td><td>red jumper</td><td>j5 to right red rail</td><td>pin 36, 3V3</td></tr>
+      <tr><td>black jumper</td><td>j3 to right blue rail</td><td>pin 38, GND</td></tr>
+      <tr><td rowspan="2">Data rails (left)</td><td>blue jumper</td><td>a1 to left blue rail</td><td>pin 1, GP0, SDA</td></tr>
+      <tr><td>yellow jumper</td><td>a2 to left red rail</td><td>pin 2, GP1, SCL</td></tr>
+      <tr><td rowspan="4">Distance sensor <span class="tagpill t-all">EVERY BIN</span></td><td>SDA</td><td>left blue rail</td><td>GP0</td></tr>
+      <tr><td>SCL</td><td>left red rail</td><td>GP1</td></tr>
+      <tr><td>VIN</td><td>right red rail</td><td>3V3</td></tr>
+      <tr><td>GND</td><td>right blue rail</td><td>GND</td></tr>
       <tr><td rowspan="4">Soil thermometer <span class="tagpill t-all">EVERY BIN</span></td><td>yellow (data)</td><td>i12</td><td>pin 29, GP22</td></tr>
-      <tr><td>4.7k resistor</td><td>j12 to red rail</td><td>data pulled up to 3V3</td></tr>
-      <tr><td>red</td><td>red rail</td><td>3V3</td></tr>
-      <tr><td>black</td><td>blue rail</td><td>GND</td></tr>
+      <tr><td>4.7k resistor</td><td>j12 to right red rail</td><td>data pulled up to 3V3</td></tr>
+      <tr><td>red</td><td>right red rail</td><td>3V3</td></tr>
+      <tr><td>black</td><td>right blue rail</td><td>GND</td></tr>
       <tr><td rowspan="3">Soil moisture <span class="tagpill t-all">EVERY BIN</span></td><td>yellow (AOUT)</td><td>j10</td><td>pin 31, GP26</td></tr>
-      <tr><td>red</td><td>red rail</td><td>3V3</td></tr>
-      <tr><td>black</td><td>blue rail</td><td>GND</td></tr>
+      <tr><td>red</td><td>right red rail</td><td>3V3</td></tr>
+      <tr><td>black</td><td>right blue rail</td><td>GND</td></tr>
       <tr><td rowspan="6">Fan <span class="tagpill t-all">EVERY BIN</span></td><td>470 ohm resistor</td><td>a20 to a24</td><td>pin 20, GP15, to the transistor's middle leg</td></tr>
       <tr><td>2N2222 transistor</td><td>c23, c24, c25</td><td>E, B, C: flat face left</td></tr>
       <tr><td>black jumper</td><td>b18 to b23</td><td>pin 18, GND, to leg E</td></tr>
       <tr><td>diode</td><td>e25 to f25</td><td>stripe on the right</td></tr>
       <tr><td>orange jumper</td><td>j1 to j25</td><td>pin 40, VBUS, 5V</td></tr>
       <tr><td>fan red / fan black</td><td>i25 / b25</td><td>5V / leg C</td></tr>
-      <tr><td rowspan="2">OLED screen <span class="tagpill t-some">SOME BINS</span></td><td>SDA / SCL</td><td>b1 / b2</td><td>pins 1 and 2, shared with the distance sensor</td></tr>
-      <tr><td>VCC / GND</td><td>red rail / blue rail</td><td>3V3 / GND</td></tr>
+      <tr><td rowspan="2">OLED screen <span class="tagpill t-some">SOME BINS</span></td><td>SDA / SCL</td><td>left blue rail / left red rail</td><td>GP0 / GP1, shared with the distance sensor</td></tr>
+      <tr><td>VCC / GND</td><td>right red rail / right blue rail</td><td>3V3 / GND</td></tr>
       <tr><td rowspan="2">Buttons <span class="tagpill t-opt">OPTIONAL</span></td><td>button A</td><td>a8 and a10</td><td>pin 8 GND, pin 10 GP7</td></tr>
       <tr><td>button B</td><td>a11 and a13</td><td>pin 11 GP8, pin 13 GND</td></tr>
-      <tr><td>BME280 air sensor <span class="tagpill t-later">LATER</span></td><td colspan="3">Not today. It takes the same four leads as the OLED (SDA, SCL, 3V3, GND).</td></tr>
+      <tr><td>BME280 air sensor <span class="tagpill t-later">LATER</span></td><td colspan="3">Not today. It takes the same four leads as the OLED: the two left rails for data, the two right rails for power.</td></tr>
     </tbody>
   </table></div>
 

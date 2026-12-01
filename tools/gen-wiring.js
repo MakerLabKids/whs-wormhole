@@ -985,28 +985,32 @@ projects["worm-bin-breadboard"] = () => {
   // --- everything else is on leads. Top: the two I2C parts (and the BME280's place, later).
   const box = (x, y, w, h, title, accent, dashed) => deviceBox(x, y, w, h, title, "", accent, dashed);
   const pinLabel = (x, y, t) => text(x, y, t, { size: 9, color: C.ink, anchor: "middle", bold: true });
+  // The LEFT rails carry the I2C bus, not power: blue rail = SDA (GP0), red rail = SCL (GP1).
+  s += lead([H("a", 1), R("Lm", 1)], W.sda) + plug(H("a", 1), W.sda) + plug(R("Lm", 1), W.sda);
+  s += lead([H("a", 2), [366, ry(2) + 7], R("Lp", 2)], W.scl) + plug(H("a", 2), W.scl) + plug(R("Lp", 2), W.scl);
   // distance sensor
-  s += box(252, 88, 168, 78, "VL53L0X distance", C.orange);
-  const dS = { VIN: 276, GND: 312, SCL: 384, SDA: 400 }, dB = 166;     // x of each lead on the box's bottom edge
-  for (const k of Object.keys(dS)) s += pinLabel(dS[k] + (k === "SCL" ? -8 : k === "SDA" ? 8 : 0), dB - 8, k);
-  s += lead([[dS.SDA, dB], H("a", 1)], W.sda) + plug(H("a", 1), W.sda);
-  s += lead([[dS.SCL, dB], [dS.SCL, ry(2)], H("a", 2)], W.scl) + plug(H("a", 2), W.scl);
+  s += box(118, 88, 168, 78, "VL53L0X distance", C.orange);
+  const dS = { SCL: 150, SDA: 170, VIN: 230, GND: 262 }, dB = 166;     // x of each lead on the box's bottom edge
+  for (const k of Object.keys(dS)) s += pinLabel(dS[k] + (k === "SCL" ? -6 : k === "SDA" ? 6 : 0), dB - 8, k);
+  s += lead([[dS.SDA, dB], [dS.SDA, ry(5)], R("Lm", 5)], W.sda) + plug(R("Lm", 5), W.sda);
+  s += lead([[dS.SCL, dB], [dS.SCL, ry(6)], R("Lp", 6)], W.scl) + plug(R("Lp", 6), W.scl);
   s += lead([[dS.VIN, dB], [dS.VIN, 204], [RAILX.Rp, 204], R("Rp", 1)], W.pwr) + plug(R("Rp", 1), W.pwr);
   s += lead([[dS.GND, dB], [dS.GND, 213], [RAILX.Rm, 213], R("Rm", 1)], W.gnd) + plug(R("Rm", 1), W.gnd);
   // OLED
   s += box(440, 88, 150, 78, "OLED screen", C.blue);
   const oS = { SDA: 456, SCL: 488, VCC: 528, GND: 566 };
   for (const k of Object.keys(oS)) s += pinLabel(oS[k], dB - 8, k);
-  s += lead([[oS.SDA, dB], [oS.SDA, 186], [COLX.b, 186], H("b", 1)], W.sda) + plug(H("b", 1), W.sda);
-  s += lead([[oS.SCL, dB], [oS.SCL, 195], [364, 195], [364, ry(2) + 10], [COLX.b - 12, ry(2) + 10], H("b", 2)], W.scl) + plug(H("b", 2), W.scl);
+  s += lead([[oS.SDA, dB], [oS.SDA, 186], [210, 186], [210, ry(3)], R("Lm", 3)], W.sda) + plug(R("Lm", 3), W.sda);
+  s += lead([[oS.SCL, dB], [oS.SCL, 195], [190, 195], [190, ry(4)], R("Lp", 4)], W.scl) + plug(R("Lp", 4), W.scl);
   s += lead([[oS.VCC, dB], [oS.VCC, 177], [656, 177], [656, ry(2)], R("Rp", 2)], W.pwr) + plug(R("Rp", 2), W.pwr);
   s += lead([[oS.GND, dB], [oS.GND, 186], [706, 186], [706, ry(2)], R("Rm", 2)], W.gnd) + plug(R("Rm", 2), W.gnd);
   s += `<rect x="440" y="62" width="76" height="18" rx="9" fill="${C.blue}"/>` + text(478, 75, "SOME BINS", { size: 10, color: "#FFFFFF", anchor: "middle", bold: true });
-  s += `<rect x="252" y="62" width="76" height="18" rx="9" fill="${C.orange}"/>` + text(290, 75, "EVERY BIN", { size: 10, color: "#FFFFFF", anchor: "middle", bold: true });
+  s += `<rect x="118" y="62" width="76" height="18" rx="9" fill="${C.orange}"/>` + text(156, 75, "EVERY BIN", { size: 10, color: "#FFFFFF", anchor: "middle", bold: true });
   // BME280: its place, later
   s += `<g opacity="0.55">` + box(612, 88, 150, 78, "BME280 air sensor", C.gray, true)
     + text(687, 122, "LATER, not on build day", { size: 10, color: C.gray, anchor: "middle", bold: true })
-    + text(687, 138, "same four leads as the OLED", { size: 9.5, color: C.gray, anchor: "middle" }) + `</g>`;
+    + text(687, 138, "same four leads as the OLED", { size: 9.5, color: C.gray, anchor: "middle" })
+    + text(687, 152, "(plenty of room on the rails)", { size: 9.5, color: C.gray, anchor: "middle" }) + `</g>`;
 
   // --- right: the two soil probes
   const RX = 800;
@@ -1061,21 +1065,29 @@ projects["worm-bin-breadboard"] = () => {
   s += text(726, ry(11) + 14, "(yellow violet red gold)", { size: 9.5, color: C.gray });
   s += text(726, ry(20), "5V jumper: j1 to j25", { size: 10.5, color: W.vbus, bold: true });
   s += text(726, ry(20) + 13, "(5V never goes on a rail)", { size: 9.5, color: C.gray });
-  s += text(340, ry(30) + 22, "left rails: not used", { size: 9.5, color: C.gray, anchor: "middle", italic: true });
+  s += `<rect x="118" y="${ry(30) + 30}" width="176" height="56" rx="7" fill="#EFF6FF" stroke="${W.sda}" stroke-width="1.5"/>`;
+  s += text(206, ry(30) + 47, "LEFT rails are DATA", { size: 11, color: C.navy, anchor: "middle", bold: true });
+  s += text(206, ry(30) + 62, "blue stripe = SDA", { size: 10.5, color: W.sda, anchor: "middle", bold: true });
+  s += text(206, ry(30) + 77, "red stripe = SCL (not power!)", { size: 10.5, color: "#B45309", anchor: "middle", bold: true });
+  s += `<line x1="294" y1="${ry(30) + 40}" x2="${RAILX.Lp}" y2="${ry(30) + 10}" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+  s += text(140, ry(1) + 4, "a1 to the blue rail = SDA", { size: 10.5, color: W.sda, anchor: "end", bold: true });
+  s += text(140, ry(2) + 4, "a2 to the red rail = SCL", { size: 10.5, color: "#B45309", anchor: "end", bold: true });
 
   // --- where every lead goes
   const lx = 1010, ly = 100;
   const rows = [
     ["h", "On the board first"],
-    [W.pwr, "j5 to the red rail (3V3)"],
-    [W.gnd, "j3 to the blue rail (GND)"],
+    [W.pwr, "j5 to the RIGHT red rail (3V3)"],
+    [W.gnd, "j3 to the RIGHT blue rail (GND)"],
+    [W.sda, "a1 to the LEFT blue rail (SDA)"],
+    [W.scl, "a2 to the LEFT red rail (SCL)"],
     [W.vbus, "j1 to j25 (5V for the fan)"],
     ["", "470 ohm a20-a24  ·  2N2222 c23-c25"],
     [W.gnd, "b18 to b23  ·  diode e25-f25"],
     ["", "4.7k from j12 to the red rail"],
     ["h", "Distance sensor"],
-    [W.sda, "SDA to a1"], [W.scl, "SCL to a2"],
-    [W.pwr, "VIN to the red rail"], [W.gnd, "GND to the blue rail"],
+    [W.sda, "SDA to the LEFT blue rail"], [W.scl, "SCL to the LEFT red rail"],
+    [W.pwr, "VIN to the right red rail"], [W.gnd, "GND to the right blue rail"],
     ["h", "Soil thermometer"],
     [W.probe, "yellow to i12"], [W.pwr, "red to the red rail"], [W.gnd, "black to the blue rail"],
     ["h", "Soil moisture"],
@@ -1083,8 +1095,8 @@ projects["worm-bin-breadboard"] = () => {
     ["h", "Fan"],
     [W.pwr, "red to i25"], [W.gnd, "black to b25"],
     ["h", "OLED screen (some bins)"],
-    [W.sda, "SDA to b1"], [W.scl, "SCL to b2"],
-    [W.pwr, "VCC to the red rail"], [W.gnd, "GND to the blue rail"],
+    [W.sda, "SDA to the LEFT blue rail"], [W.scl, "SCL to the LEFT red rail"],
+    [W.pwr, "VCC to the right red rail"], [W.gnd, "GND to the right blue rail"],
   ];
   let leg = "", yy = ly;
   const panelH = rows.reduce((h, r) => h + (r[0] === "h" ? 26 : 19), 0) + 22;
@@ -1099,7 +1111,7 @@ projects["worm-bin-breadboard"] = () => {
     yy += 19;
   }
   const head = text(40, 36, "worm bin on the breadboard", { size: 22, color: C.navy, bold: true })
-    + text(40, 55, "half-size board (30 rows)  ·  a hole is a letter and a row: a1 is column a, row 1  ·  left pin N is in row N  ·  sensors hang on their own leads", { size: 12.5, color: C.gray });
+    + text(40, 55, "half-size board (30 rows)  ·  a1 = column a, row 1  ·  left pin N is in row N  ·  RIGHT rails are power (3V3, GND), LEFT rails are data (SDA, SCL)", { size: 12.5, color: C.gray });
   const foot = text(40, 946, "Maker Lab Kids  ·  Pico 2 W  ·  the five holes of a row (a-e, or f-j) are joined inside the board; the rails run the whole length", { size: 10.5, color: C.gray })
     + text(1290, 946, "MakerLabKids.com", { size: 10.5, color: C.blue, anchor: "end", bold: true });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 960" font-family="Arial, Helvetica, sans-serif">`
