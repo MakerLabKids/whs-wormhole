@@ -19,11 +19,13 @@
 #                           air (0 %), steady below cfg moist_wet_max_v is in
 #                           water (100 %).
 #
-# Two buttons on the board (a pin to GND each) do the same without the page:
-# CAL starts a session on this bin alone (press again to start over, hold
-# 2 s to stop), SHORT is the teacher's short step. They use the numbers the
-# page last sent (kept in calcfg.json), run LOCAL_MS at most, and the page
-# takes over the moment it switches the mode on.
+# Two buttons on the board (a pin to GND each) do it by hand, without the
+# page: MODE steps through a menu (EMPTY, SHORT, ICE, M1 DRY, M1 WET, ...,
+# EXIT) and DO IT takes the reading for the item on the screen, right now
+# (the middle of the next two seconds). Nothing is taken by itself in this
+# mode. It uses the numbers the page last sent (kept in calcfg.json), ends
+# LOCAL_MS after the last press, and the page takes over the moment it
+# switches the mode on.
 #
 # The numbers are the teacher's, not this file's: they ride in with the mode.
 # Each point is taken once per session (a new session from the page starts
@@ -44,7 +46,8 @@
 import json
 import time
 
-LOCAL_MS = 15 * 60 * 1000      # a session started on the board's own button lasts this long
+LOCAL_MS = 5 * 60 * 1000       # the buttons' menu closes this long after the last press
+TAKE_MS = 2000                 # DO IT: the middle reading of the next this-many ms
 CFG_FILE = "calcfg.json"       # the page's last numbers, for the buttons
 SILENT_MS = 5 * 60 * 1000      # no word from a Burrow this long: the mode ends by itself
 
@@ -84,6 +87,11 @@ class Steady:
     return None
 
 
+def _middle(xs):
+  s = sorted(xs)
+  return s[len(s) // 2]
+
+
 class Button:
   """A push button from a pin to GND (internal pull-up). poll() gives
   "press" on a short push (at release) or "hold" once it has been down 2 s."""
@@ -114,8 +122,12 @@ class CalMode:
   def __init__(self, cal, moist_dry_v=2.22, moist_wet_v=0.91, log=None, cfg_file=CFG_FILE):
     self.cal = cal
     self.cfg_file = cfg_file
-    self.local = False           # True: started on the board's button, not by the page
+    self.local = False           # True: the buttons' menu ("manual"), not the page
     self._local_n = 0
+    self._local_at = 0
+    self.item = 0                # where the menu is
+    self._take = None            # DO IT in progress: [item, started, samples]
+    self.said = ""               # the last DO IT's result, for the screen
     self.moist_dry_v, self.moist_wet_v = moist_dry_v, moist_wet_v
     self.log = log or (lambda *a: None)
     self.session = 0
@@ -150,7 +162,7 @@ class CalMode:
       session = int(c.get("session") or 0)
     except (TypeError, ValueError):
       return
-    mode = c.get("mode") if c.get("mode") in ("base", "short") else "off"
+    mode = c.get("mode") if c.get("mode") in ("base", "short") else "off"   # "manual" is the buttons', never the page's
     if isinstance(c.get("cfg"), dict):
       before = dict(self.cfg)
       self._take_cfg(c["cfg"])
@@ -184,27 +196,79 @@ class CalMode:
     self.rev += 1
 
   # ---- the board's own buttons ------------------------------------------
+  def menu(self):
+    """The menu's items: (key, label). Moisture 2 only if it is reading."""
+    items = [("dist_long", "EMPTY %dmm" % self.cfg["dist_long_mm"]), ("dist_short", "SHORT %dmm" % self.cfg["dist_short_mm"]),
+             ("ice", "ICE %sC" % self.cfg["ice_c"]), ("moist1_dry", "M1 DRY (air)"), ("moist1_wet", "M1 WET (water)")]
+    if "moist2" in (self.now.get("moist") or {}):
+      items += [("moist2_dry", "M2 DRY (air)"), ("moist2_wet", "M2 WET (water)")]
+    return items + [("exit", "EXIT")]
+
   def button(self, which):
-    """"cal": start a session here (again = start over). "short": the short
-    step. "stop": end it. A session the page started is left alone."""
+    """"mode": open the menu, then the next item. "do": take the reading for
+    the item showing (or leave, on EXIT). A session the page runs is left alone."""
     if self.mode != "off" and not self.local:
       return
-    if which == "stop":
-      if self.mode != "off":
-        self.local = False
-        self._set_mode("off")
-      return
-    self.local = True
     self._local_at = time.ticks_ms()
-    if which == "cal":
+    if self.mode == "off":
+      if which != "mode":
+        return
+      self.local = True
       self._local_n += 1
-      self._new_session(-self._local_n)      # negative: never one of the page's sessions
-      self._set_mode("base")
-    elif which == "short":
-      if self.mode == "off":
-        self._local_n += 1
-        self._new_session(-self._local_n)
-      self._set_mode("short")
+      self._new_session(-self._local_n)        # negative: never one of the page's sessions
+      self.item, self._take, self.said = 0, None, ""
+      return self._set_mode("manual")
+    if which == "mode":
+      self.item = (self.item + 1) % len(self.menu())
+      self._take = None
+      self.said = ""
+    elif which == "do":
+      key = self.menu()[self.item % len(self.menu())][0]
+      if key == "exit":
+        self.local = False
+        return self._set_mode("off")
+      self._take = [key, time.ticks_ms(), []]
+      self.said = "hold still..."
+
+  def _manual(self, dist, moist, probes, now):
+    """DO IT: collect the item's reading for TAKE_MS, then use the middle one."""
+    t = self._take
+    if not t:
+      return
+    key = t[0]
+    if key.startswith("dist"):
+      v = dist
+    elif key == "ice":
+      v = dict((r, c) for r, c in probes.items() if c is not None) or None
+    else:
+      v = moist.get(key[:6])
+    if v is not None:
+      t[2].append(v)
+    if time.ticks_diff(now, t[1]) < TAKE_MS:
+      return
+    self._take = None
+    got = t[2]
+    if len(got) < 3:
+      self.said = "no reading!"
+      return self._refuse(key, "no reading from the sensor")
+    if key == "ice":
+      ice, n = self.cfg["ice_c"], 0
+      for rom in got[-1]:
+        m = _middle([g[rom] for g in got if rom in g])
+        if ice - 3 <= m <= ice + 4:
+          self._keep("t:" + rom, m, rom, 1.0, ice - m)
+          n += 1
+      self.said = "saved %d probe%s" % (n, "" if n == 1 else "s") if n else "no probe is cold"
+      if not n:
+        self._refuse(key, "no probe reads near %s C" % ice)
+      return
+    m = _middle(got)
+    why = self._take_dist(key, m) if key.startswith("dist") else self._take_moist(key[:6], key, m)
+    if why:
+      self.said = why[:16]
+      self._refuse(key, why)
+    else:
+      self.said = "saved %s" % (("%d" % m) if key.startswith("dist") else ("%.2fV" % m))
 
   def _set_mode(self, mode):
     self.log("calibrate mode:", mode, "(session %d)" % self.session)
@@ -226,7 +290,7 @@ class CalMode:
       if self.local:
         if time.ticks_diff(now, self._local_at) > LOCAL_MS:
           self.local = False
-          self._set_mode("off")
+          self._set_mode("off")    # nobody pressed anything for a while
       elif time.ticks_diff(now, self.heard) > SILENT_MS:
         self._set_mode("off")    # the Burrow went away mid-session
     return self.mode != "off"
@@ -239,6 +303,8 @@ class CalMode:
     now = time.ticks_ms()
     do = self.cfg.get("do") or []
     self.now = {"dist": dist, "moist": moist or {}, "probes": probes or {}}
+    if self.mode == "manual":
+      return self._manual(dist, moist or {}, probes or {}, now)
     if "dist" in do:
       self._feed_dist(dist, now)
     if "moist" in do:
@@ -262,6 +328,25 @@ class CalMode:
       self.rev += 1
       self.log("calibrate:", key, "refused:", why)
 
+  def _take_dist(self, key, m):
+    """Use m as the empty or the short distance. Returns why not, or None."""
+    long_mm, short_mm = self.cfg["dist_long_mm"], self.cfg["dist_short_mm"]
+    if key == "dist_long":
+      if not long_mm * 0.5 <= m <= long_mm * 2:
+        return "reads %d, the empty bin is %d" % (m, long_mm)
+      self._keep(key, m, "distance", 1.0, long_mm - m)
+      return None
+    first = self.pts.get("dist_long")
+    if first is None:
+      return "EMPTY first"
+    if first - m < (long_mm - short_mm) * 0.35:
+      return "reads %d: like the empty bin (%d)" % (m, first)
+    scale = (long_mm - short_mm) / (first - m)
+    if not 0.5 <= scale <= 2.0:
+      return "reads %d empty and %d short: not a usable line" % (first, m)
+    self._keep(key, m, "distance", scale, long_mm - scale * first)
+    return None
+
   def _feed_dist(self, raw, now):
     long_mm, short_mm = self.cfg["dist_long_mm"], self.cfg["dist_short_mm"]
     key = "dist_long" if self.mode == "base" else "dist_short"
@@ -271,19 +356,21 @@ class CalMode:
     if m is None:
       return
     self._dist.reset()
-    if key == "dist_long":
-      if not long_mm * 0.5 <= m <= long_mm * 2:
-        return self._refuse(key, "reads %d, the empty bin is %d" % (m, long_mm))
-      return self._keep(key, m, "distance", 1.0, long_mm - m)
     first = self.pts.get("dist_long")
-    if first is None:
-      return self._refuse(key, "no empty-bin point this session")   # screen: EMPTY first
-    if first - m < (long_mm - short_mm) * 0.35:
+    if key == "dist_short" and first is not None and first - m < (long_mm - short_mm) * 0.35:
       return                     # still looking at the empty bin: keep waiting
-    scale = (long_mm - short_mm) / (first - m)
-    if not 0.5 <= scale <= 2.0:
-      return self._refuse(key, "reads %d empty and %d short: not a usable line" % (first, m))
-    self._keep(key, m, "distance", scale, long_mm - scale * first)
+    why = self._take_dist(key, m)
+    if why:
+      self._refuse(key, "no empty-bin point this session" if why == "EMPTY first" else why)
+
+  def _take_moist(self, pid, key, m):
+    dry = m if key.endswith("_dry") else self.pts.get(pid + "_dry", self.moist_dry_v)
+    wet = m if key.endswith("_wet") else self.pts.get(pid + "_wet", self.moist_wet_v)
+    if dry - wet < 0.3:
+      return "dry %.2f V and wet %.2f V are too close" % (dry, wet)
+    scale = 100.0 / (wet - dry)
+    self._keep(key, m, pid, scale, -scale * dry)
+    return None
 
   def _feed_moist(self, pid, v, now):
     if pid + "_dry" in self.pts and pid + "_wet" in self.pts:
@@ -303,12 +390,9 @@ class CalMode:
       return
     if key in self.pts:
       return
-    dry = m if key.endswith("_dry") else self.pts.get(pid + "_dry", self.moist_dry_v)
-    wet = m if key.endswith("_wet") else self.pts.get(pid + "_wet", self.moist_wet_v)
-    if dry - wet < 0.3:
-      return self._refuse(key, "dry %.2f V and wet %.2f V are too close" % (dry, wet))
-    scale = 100.0 / (wet - dry)
-    self._keep(key, m, pid, scale, -scale * dry)
+    why = self._take_moist(pid, key, m)
+    if why:
+      self._refuse(key, why)
 
   def _feed_probe(self, rom, c, now):
     key = "t:" + rom
@@ -330,8 +414,21 @@ class CalMode:
   def lines(self):
     """OLED rows (16 characters) while the mode is on."""
     do = self.cfg.get("do") or []
-    rows = ["CAL: SHORT DIST" if self.mode == "short" else "CALIBRATE"]
     d = self.now.get("dist")
+    if self.mode == "manual":
+      key, label = self.menu()[self.item % len(self.menu())]
+      if key.startswith("dist"):
+        live = "now --" if d is None else "now %d mm" % d
+      elif key == "ice":
+        cs = [c for c in (self.now.get("probes") or {}).values() if c is not None]
+        live = "now " + " ".join("%.1f" % c for c in cs[:3]) if cs else "now --"
+      elif key == "exit":
+        live = ""
+      else:
+        v = (self.now.get("moist") or {}).get(key[:6])
+        live = "now --" if v is None else "now %.2f V" % v
+      return [r[:16] for r in ("CAL BY HAND", "> " + label, live, self.said, "", "A:next  B:do it")]
+    rows = ["CAL: SHORT DIST" if self.mode == "short" else "CALIBRATE"]
     if "dist" in do:
       for key, label, true in (("dist_long", "EMPTY", self.cfg["dist_long_mm"]),
                                ("dist_short", "SHORT", self.cfg["dist_short_mm"])):

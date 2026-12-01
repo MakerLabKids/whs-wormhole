@@ -62,9 +62,9 @@ LIGHT_PIN = 28        # GL5528 photoresistor divider; native ADC pin (default GP
 SERVO_BIG_PIN = 16    # MG995; own 5V supply, grounds joined (default GP16)
 SERVO_SMALL_PIN = 17  # SG90; VBUS power is fine (default GP17)
 RELAY_PIN = 15        # relay module IN (default GP15)
-# Calibrate buttons, each from its pin to GND (no resistor; nothing fitted = nothing happens).
-CAL_BTN_PIN = 14      # CAL: calibrate this bin now (again = start over, hold 2 s = stop)
-SHORT_BTN_PIN = 13    # SHORT: "the short distance target is in now"
+# Calibrate by hand: two buttons, each from its pin to GND (no resistor; nothing fitted = nothing happens).
+BTN_MODE_PIN = 14     # A: open the calibrate menu, then step to the next item (..., EXIT)
+BTN_DO_PIN = 13       # B: do it: take the reading for the item on the screen
 # THE FAN hangs off the relay pin above through a 2N2222 transistor switch (a pin gives a few
 # mA, the fan wants 200: see the README and docs/wiring/fan.svg).
 # Every FAN_EVERY_MIN minutes, if the bin's humidity (the inside BME280) is over
@@ -157,8 +157,8 @@ SETTINGS = settings.Settings(globals(), [
     ("SERVO_BIG_PIN", "pin", "Pins", "big servo signal"),
     ("SERVO_SMALL_PIN", "pin", "Pins", "small servo signal"),
     ("RELAY_PIN", "pin", "Pins", "fan switch (or relay) signal"),
-    ("CAL_BTN_PIN", "pin", "Pins", "calibrate button (to GND)"),
-    ("SHORT_BTN_PIN", "pin", "Pins", "short-distance button (to GND)"),
+    ("BTN_MODE_PIN", "pin", "Pins", "calibrate button A: next item (to GND)"),
+    ("BTN_DO_PIN", "pin", "Pins", "calibrate button B: do it (to GND)"),
     ("SERVO_DPS", "int", "Servos", "servo speed, degrees per second", 10, 2000),
     ("ELEVATION_M", "int", "Air", "height above sea level, metres (0 = no correction)", -500, 5000),
     ("MARQUEE", "text", "Screen", "the line that scrolls past (empty = none)", 0, 120),
@@ -686,14 +686,14 @@ if WORM_SHOWS:
     _extra_hooks.append(shows_sync.push_fields)
   except Exception as e:
     picolab.log("website shows skipped:", e)
-cal_mode = cal_btn = short_btn = None
+cal_mode = btn_mode = btn_do = None
 try:
   import calmode                     # calibrate mode, switched on from the teacher's page (lib/calmode.py)
   cal_mode = calmode.CalMode(cal, moist_dry_v=MOIST_DRY_V, moist_wet_v=MOIST_WET_V, log=picolab.log)
   _reply_hooks.append(cal_mode.on_reply)
   _extra_hooks.append(cal_mode.push_fields)
-  cal_btn = calmode.Button(CAL_BTN_PIN) if CAL_BTN_PIN is not None else None
-  short_btn = calmode.Button(SHORT_BTN_PIN) if SHORT_BTN_PIN is not None else None
+  btn_mode = calmode.Button(BTN_MODE_PIN)
+  btn_do = calmode.Button(BTN_DO_PIN)
 except Exception as e:
   picolab.log("calibrate mode skipped:", e)
 code_ota = None
@@ -802,12 +802,10 @@ try:
     servo_big.step()      # ramp the servos toward their targets every pass
     servo_small.step()
     display.tick()        # the title marquee and the worm shows, between sensor sweeps
-    if cal_btn:
-      b = cal_btn.poll()
-      if b:
-        cal_mode.button("cal" if b == "press" else "stop")
-    if short_btn and short_btn.poll() == "press":
-      cal_mode.button("short")
+    if btn_mode and btn_mode.poll() == "press":
+      cal_mode.button("mode")
+    if btn_do and btn_do.poll() == "press":
+      cal_mode.button("do")
     if not tick.ready():
       continue
 
