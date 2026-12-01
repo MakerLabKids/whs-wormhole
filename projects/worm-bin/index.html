@@ -6,7 +6,9 @@
 <style>
   body { font-family: -apple-system, Segoe UI, sans-serif; text-align: center;
          background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
-  h1 { font-size: 20px; margin: 4px 0 10px 0; color: #a3e635; }
+  h1 { font-size: 34px; font-weight: 900; line-height: 1.1; margin: 2px 54px 4px 54px; color: #f8fafc; overflow-wrap: anywhere; }
+  #kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: #a3e635; margin-top: 4px; }
+  #where { font-size: 15px; font-weight: 600; color: #cbd5e1; margin: 0 0 12px 0; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
           gap: 10px; max-width: 720px; margin: 0 auto; }
   .card { background: #1e293b; padding: 12px 8px; border-radius: 14px;
@@ -28,7 +30,7 @@
   button { background: #334155; color: #f8fafc; border: 0; border-radius: 10px;
            padding: 10px 18px; font-size: 15px; font-weight: 700; }
   button.on { background: #14532d; color: #86efac; }
-  #status { margin-top: 10px; font-size: 13px; color: #64748b; }
+  #status { margin-top: 12px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
   #status.err { color: #f87171; }
   #gear { position: fixed; top: 10px; right: 12px; z-index: 6; font-size: 20px;
           padding: 6px 12px; background: #334155; }
@@ -59,7 +61,9 @@
 </head>
 <body>
   <button id="gear">&#9776;</button>
-  <h1>WORM BIN COMMAND CENTER</h1>
+  <div id="kicker">WORM BIN</div>
+  <h1 id="who">connecting...</h1>
+  <div id="where"></div>
 
   <div id="drawer">
     <div class="card"><h3>UNITS</h3>
@@ -395,6 +399,10 @@ function tick() {
       var where = j.mode === 'ap' ? 'own hotspot ' + j.ssid
                 : (j.net || j.ssid) + (j.mode === 'joined+ap' ? ' + hotspot' : '');
       var edge = j.edge ? ' · reporting to ' + j.edge : (j.mode !== 'ap' && 'edge' in j ? ' · no Burrow reachable' : '');
+      // the board you are talking to, BIG, with where it is underneath
+      var nm = (j.bin && j.bin.team) || j.name || j.ssid || 'Worm bin';
+      $('who').textContent = nm; document.title = nm;
+      $('where').textContent = (j.bin && j.bin.bin != null ? 'Period ' + j.bin.period + ' \u00b7 bin ' + j.bin.bin + ' \u00b7 ' : '') + where + edge.replace(' \u00b7 ', ' \u00b7 ');
       setStatus(who + 'live on ' + where + edge, false);
     })
     .catch(function () {
