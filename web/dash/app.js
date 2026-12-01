@@ -970,7 +970,7 @@
   }
 
   /* ---- view: admin (Surface, teacher/admin) --------------------------- */
-  var TABS = [['edges', 'Devices'], ['sessions', "Who's looking"], ['visits', 'Visits'], ['teams', 'Teams'], ['castings', 'Castings'], ['stats', 'Stats'], ['password', 'My password']];
+  var TABS = [['edges', 'Devices'], ['sessions', "Who's looking"], ['visits', 'Visits'], ['cal', 'Calibrate'], ['teams', 'Teams'], ['castings', 'Castings'], ['stats', 'Stats'], ['password', 'My password']];
 
   /* ---- Devices: the Burrows and their Opals, as machines (not the worm data) ----------
      One card per Burrow from its status brief: the same object a Burrow serves at
@@ -1238,6 +1238,7 @@
     else if (tab === 'teams') teamsTab(body);
 
     else if (tab === 'password') passwordTab(body);
+    else if (tab === 'cal') calTab(body, every);
 
     else if (tab === 'castings') {
       var today = new Date(), day = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
@@ -1261,6 +1262,127 @@
     else body.innerHTML = '<div class="empty">unknown tab</div>';
 
     return { destroy: function () { timers.forEach(clearInterval); } };
+  }
+
+  /* ---- Calibrate: the teacher switches calibrate mode on for chosen bins; each bin takes its
+     points by itself (lib/calmode.py) and reports back. Settings on top (the numbers every bin
+     uses), then the mode, then one row per bin with what it measured; a value far from the
+     other bins' is marked, so a sensor that starts out odd stands out. */
+  var CAL_FIELDS = [['dist_long_mm', 'Empty bin: lid to floor, mm'], ['dist_short_mm', 'Short target: lid to target, mm'],
+    ['ice_c', 'Ice water is really, °C'], ['moist_dry_min_v', 'Moisture: dry in air is at least, V'],
+    ['moist_wet_max_v', 'Moisture: in water is at most, V'], ['minutes', 'Mode switches off after, minutes']];
+  var CAL_PARTS = [['dist', 'distance'], ['temp', 'soil temperature (ice water)'], ['moist', 'moisture (dry air / water)']];
+  function calMedian(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; }
+  /* what one bin's cal.json says, as numbers that compare across bins */
+  function calFacts(c, cfg) {
+    var f = { probes: [] }, d = (c && c.data) || {};
+    var dist = d.distance;
+    if (dist && dist.scale) {       // how far off the raw sensor reads at each distance
+      f.empty = (cfg.dist_long_mm - dist.offset) / dist.scale - cfg.dist_long_mm;
+      if (Math.abs(dist.scale - 1) > 1e-6) f.short = (cfg.dist_short_mm - dist.offset) / dist.scale - cfg.dist_short_mm;
+    }
+    ['moist1', 'moist2'].forEach(function (id) {
+      var m = d[id]; if (m && m.scale) f[id] = { dry: -m.offset / m.scale, wet: (100 - m.offset) / m.scale };
+    });
+    Object.keys(d).forEach(function (k) { if (/^[0-9a-f]{16}$/.test(k)) f.probes.push(d[k].offset); });
+    return f;
+  }
+  function calTab(body, every) {
+    var chosen = {}, last = null, busy = false, tickN = 0;
+    body.innerHTML = '<h3>Calibrate the bins</h3><div id="calmode"></div><div id="calset"></div><div id="calbins"></div>';
+    function act(payload) {
+      if (busy) return; busy = true;
+      api('/api/admin/cal', { method: 'POST', body: payload }).then(function (j) {
+        busy = false; draw(j, true);
+        if (payload.action === 'config' && $('#calsaved', body)) $('#calsaved', body).textContent = 'Saved.';
+      })
+        .catch(function (e) { busy = false; $('#calmsg', body).textContent = e.message; });
+    }
+    function sgn(v, digits) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(digits); }
+    function draw(j, force) {
+      var m = j.mode, on = m.mode !== 'off', cfg = m.cfg, left = Math.max(0, m.until - j.now);
+      var modeKey = m.mode + '/' + m.session;
+      if (force || !last || last !== modeKey) {
+        last = modeKey;
+        if (on && m.uids) { chosen = {}; m.uids.forEach(function (u) { chosen[u] = true; }); }
+        /* the mode */
+        $('#calmode', body).innerHTML = on
+          ? '<div class="notice info"><b>Calibrate mode is ON</b> (' + (m.mode === 'short' ? 'SHORT DISTANCE step' : 'general step') + ', run ' + m.session + ', ' +
+            (m.uids ? m.uids.length + ' bins' : 'every bin') + ', <span id="calleft"></span> left). Bins show CALIBRATE on their screens within a minute.<br>' +
+            (m.mode === 'base'
+              ? 'Now: empty bins, lids on. Temperature probes in the ice water, moisture probes dry in air and then in water, if those are ticked. ' +
+                'When every bin shows its empty distance below, put the short target in each bin and press: <button class="btn o" id="calshort">Short target is in: take the short distance</button>'
+              : 'Now: the short target is in each bin, lid on. Each bin takes it once it reads steady. <button class="btn ghost" id="calbase">Back to the general step</button>') +
+            ' <button class="btn r" id="calstop">Stop</button> <span id="calmsg" class="muted"></span></div>'
+          : '<div class="notice"><b>Calibrate mode is off.</b> Tick the bins below, tick what to calibrate, then start. ' +
+            'Only ticked bins take part: a bin in use would take its bedding for the empty distance.<br>' +
+            CAL_PARTS.map(function (p) { return '<label style="margin-right:14px"><input type="checkbox" class="caldo" value="' + p[0] + '"' + (cfg.do.indexOf(p[0]) >= 0 ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') +
+            '<br><button class="btn g" id="calstart">Start calibrate mode for the ticked bins</button> <span id="calmsg" class="muted"></span></div>';
+        if ($('#calshort', body)) $('#calshort', body).onclick = function () { act({ action: 'short' }); };
+        if ($('#calbase', body)) $('#calbase', body).onclick = function () { act({ action: 'base' }); };
+        if ($('#calstop', body)) $('#calstop', body).onclick = function () { act({ action: 'stop' }); };
+        if ($('#calstart', body)) $('#calstart', body).onclick = function () {
+          var uids = Object.keys(chosen).filter(function (u) { return chosen[u]; });
+          var parts = Array.prototype.filter.call(body.querySelectorAll('.caldo'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+          if (!uids.length) { $('#calmsg', body).textContent = 'Tick at least one bin below.'; return; }
+          if (!parts.length) { $('#calmsg', body).textContent = 'Tick what to calibrate.'; return; }
+          act({ action: 'start', uids: uids, do: parts });
+        };
+        /* the numbers */
+        $('#calset', body).innerHTML = '<details' + (on ? '' : ' open') + '><summary><b>The numbers every bin uses</b></summary><form id="calf" style="max-width:420px">' +
+          CAL_FIELDS.map(function (f) { return '<div class="field"><label for="cal_' + f[0] + '">' + f[1] + '</label><input id="cal_' + f[0] + '" type="number" step="any" value="' + esc(cfg[f[0]]) + '"' + (on ? ' disabled' : '') + '></div>'; }).join('') +
+          (on ? '<p class="muted">Stop calibrate mode to change these.</p>' : '<button class="btn" type="submit">Save the numbers</button> <span id="calsaved" class="muted"></span>') + '</form></details>';
+        if (!on) $('#calf', body).onsubmit = function (e) {
+          e.preventDefault();
+          var c = {}; CAL_FIELDS.forEach(function (f) { c[f[0]] = Number($('#cal_' + f[0], body).value); });
+          act({ action: 'config', cfg: c });
+        };
+      }
+      if ($('#calleft', body)) $('#calleft', body).textContent = Math.floor(left / 60) + ' min ' + (left % 60) + ' s';
+      /* the bins */
+      var facts = j.bins.map(function (b) { return calFacts(b.cal, cfg); });
+      function med(get) { var v = []; facts.forEach(function (f) { var x = get(f); if (isNum(x)) v.push(x); }); return v.length >= 3 ? calMedian(v) : null; }
+      var mEmpty = med(function (f) { return f.empty; }), mShort = med(function (f) { return f.short; });
+      var allProbes = []; facts.forEach(function (f) { allProbes = allProbes.concat(f.probes); });
+      var mProbe = allProbes.length >= 3 ? calMedian(allProbes) : null;
+      var mDry = med(function (f) { return f.moist1 && f.moist1.dry; }), mWet = med(function (f) { return f.moist1 && f.moist1.wet; });
+      function cell(v, mid, tol, text) { return isNum(v) ? '<span' + (mid !== null && Math.abs(v - mid) > tol ? ' class="calodd" title="far from the other bins (their middle is ' + mid.toFixed(1) + ')"' : '') + '>' + text + '</span>' : '<span class="muted">–</span>'; }
+      var periods = {}; j.bins.forEach(function (b) { if (isNum(b.period)) periods[b.period] = true; });
+      var html = '<h3>Bins</h3><p class="muted">How far off each raw sensor reads. <span class="calodd">Marked</span> = far from the other bins: check that sensor. ' +
+        (on ? '' : 'Tick: <button class="btn ghost sm" data-pick="all">all</button> <button class="btn ghost sm" data-pick="none">none</button> ' +
+          Object.keys(periods).sort().map(function (p) { return '<button class="btn ghost sm" data-pick="p' + p + '">period ' + p + '</button>'; }).join(' ')) + '</p>' +
+        '<div class="tablewrap"><table><thead><tr><th></th><th>bin</th><th>team</th><th>period</th><th>room</th><th>heard</th><th>in this run</th>' +
+        '<th>distance: empty</th><th>distance: short</th><th>soil probes</th><th>moisture 1</th><th>moisture 2</th><th>refused</th></tr></thead><tbody>' +
+        j.bins.map(function (b, i) {
+          var f = facts[i], c = b.cal, inRun = on && c && c.session === m.session;
+          var pts = (inRun && c.pts) || {}, notes = (inRun && c.notes) || {};
+          var done = [];
+          if (inRun) { if ('dist_long' in pts) done.push('empty'); if ('dist_short' in pts) done.push('short'); Object.keys(pts).forEach(function (k) { if (k.indexOf('t:') === 0) done.push('ice'); else if (/_dry$/.test(k)) done.push('dry'); else if (/_wet$/.test(k)) done.push('wet'); }); }
+          function moist(x, md, mw) { return x ? cell(x.dry, md, 0.25, 'dry ' + x.dry.toFixed(2) + ' V') + ' ' + cell(x.wet, mw, 0.25, 'wet ' + x.wet.toFixed(2) + ' V') : '<span class="muted">–</span>'; }
+          return '<tr><td><input type="checkbox" class="calpick" data-uid="' + esc(b.uid) + '"' + (chosen[b.uid] ? ' checked' : '') + (on ? ' disabled' : '') + '></td>' +
+            '<td>' + esc(b.bin == null ? '' : b.bin) + '</td><td>' + esc(b.team || b.name || b.uid) + '</td><td>' + esc(b.period == null ? '' : b.period) + '</td><td>' + esc(b.room == null ? '' : b.room) + '</td>' +
+            '<td>' + (b.last_seen ? ago(b.last_seen) : 'never') + '</td>' +
+            '<td>' + (on ? (inRun ? (done.length ? esc(done.join(', ')) : 'waiting') : (!m.uids || m.uids.indexOf(b.uid) >= 0 ? '<span class="muted">not yet heard</span>' : '<span class="muted">not ticked</span>')) : '') + '</td>' +
+            '<td>' + cell(f.empty, mEmpty, 15, isNum(f.empty) ? sgn(f.empty, 0) + ' mm' : '') + '</td>' +
+            '<td>' + cell(f.short, mShort, 15, isNum(f.short) ? sgn(f.short, 0) + ' mm' : '') + '</td>' +
+            '<td>' + (f.probes.length ? f.probes.map(function (o) { return cell(-o, mProbe === null ? null : -mProbe, 0.5, sgn(-o, 2) + ' °C'); }).join(' ') : '<span class="muted">–</span>') + '</td>' +
+            '<td>' + moist(f.moist1, mDry, mWet) + '</td><td>' + moist(f.moist2, mDry, mWet) + '</td>' +
+            '<td>' + esc(Object.keys(notes).map(function (k) { return notes[k]; }).join('; ')) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (j.bins.length ? '' : '<div class="empty">No bins have reported yet.</div>');
+      $('#calbins', body).innerHTML = html;
+      Array.prototype.forEach.call(body.querySelectorAll('.calpick'), function (c) { c.onchange = function () { chosen[c.dataset.uid] = c.checked; }; });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-pick]'), function (bt) {
+        bt.onclick = function () {
+          var k = bt.dataset.pick;
+          j.bins.forEach(function (b) { chosen[b.uid] = k === 'all' ? true : k === 'none' ? false : String(b.period) === k.slice(1); });
+          draw(j);
+        };
+      });
+    }
+    every(5000, function () {
+      if (busy || (last && last.indexOf('off') === 0 && tickN++ % 4)) return;      // every 5 s while the mode is on, 20 s otherwise
+      api('/api/admin/cal').then(function (j) { draw(j); }).catch(function (e) { $('#calbins', body).innerHTML = '<div class="notice err">' + esc(e.message) + '</div>'; });
+    });
   }
 
   /* change your own password: the current one, then the new one twice (no pasting into the second) */

@@ -3,6 +3,24 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Calibrate mode (2026-12-01) - built and tested off-hardware, NOT deployed anywhere
+What: teacher's Calibrate tab (/admin/cal) sets the numbers, picks the bins and what to calibrate,
+starts the mode; bins take their points by themselves (empty distance, ice water, moisture dry/wet),
+the short distance on the teacher's "short" step; results per bin on the page, odd sensors marked.
+Two buttons on a bin do it by hand: A = next item (holes 8-10: GND + GP7), B = do it (holes 11-13:
+GP8 + GND). Code: lib/calmode.py, edge/burrow (cloud.py/service.py/server.py), cloud/surface/src/cal.js,
+web/dash/app.js (calTab).
+- [ ] Human: Surface: `npx wrangler d1 execute wormhole --remote --file schema.sql` (adds cal_mode,
+      bin_cal), then `npx wrangler deploy`.
+- [ ] Burrows: roll out the commit (admin page, Devices). An old Burrow ignores the mode: harmless.
+- [ ] Picos: the fleet flasher / a Pico release picks up lib/calmode.py from package.json.
+- [ ] First run on a real bin with Claude watching: page -> Burrow -> bin delay, the screen rows,
+      the buttons, a real flaky distance sensor (steady = within 4 mm for 5 s may be too strict).
+- [ ] Not built: pressure / air temperature / humidity / light ("all boards on one table" compare).
+- [ ] cloud/surface test/alerts.test.js "a re-sent batch is stored and alerted once" fails today on
+      this morning's code too (59cf648): [5,3] vs [5,2]. Passed at 16:44 local, failed from 16:50:
+      looks clock-dependent. Not looked into.
+
 ## Sensor jig (2026-12-01) - tools/jig/README.md
 - [ ] Human: run every soldered distance sensor and temp probe through `tools/jig/run.py` (simple
       test: works or not, both readings live on the display). `--summary` lists the failures.

@@ -325,3 +325,6 @@ textarea { width: 100%; min-height: 120px; }
 .device details.bins summary { cursor: pointer; font-size: 13px; color: var(--ink, #e2e8f0); }
 .device details.bins .tablewrap { margin-top: 6px; }
 .device details.bins td .lamp { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+/* Calibrate page: a value far from the other bins' */
+.calodd { background: var(--alarm-tint); border-bottom: 2px solid var(--alarm); padding: 0 3px; border-radius: 3px; font-weight: 700; }

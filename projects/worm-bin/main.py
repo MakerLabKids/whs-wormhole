@@ -62,9 +62,12 @@ LIGHT_PIN = 28        # GL5528 photoresistor divider; native ADC pin (default GP
 SERVO_BIG_PIN = 16    # MG995; own 5V supply, grounds joined (default GP16)
 SERVO_SMALL_PIN = 17  # SG90; VBUS power is fine (default GP17)
 RELAY_PIN = 15        # relay module IN (default GP15)
-# Calibrate by hand: two buttons, each from its pin to GND (no resistor; nothing fitted = nothing happens).
-BTN_MODE_PIN = 14     # A: open the calibrate menu, then step to the next item (..., EXIT)
-BTN_DO_PIN = 13       # B: do it: take the reading for the item on the screen
+# Calibrate by hand: two buttons, each from its pin to GND (no resistor; nothing fitted = nothing
+# happens). Chosen for two-pin buttons that span three holes: each sits with one leg on a GND pin.
+#   A: holes 8 (GND) and 10 (GP7)      B: holes 11 (GP8) and 13 (GND)     (side by side, left edge)
+# NEVER bridge holes 36-38 or 38-40 (3V3 / VBUS to GND: a short), and 28-30 is a reset button.
+BTN_MODE_PIN = 7      # A: open the calibrate menu, then step to the next item (..., EXIT)
+BTN_DO_PIN = 8        # B: do it: take the reading for the item on the screen
 # THE FAN hangs off the relay pin above through a 2N2222 transistor switch (a pin gives a few
 # mA, the fan wants 200: see the README and docs/wiring/fan.svg).
 # Every FAN_EVERY_MIN minutes, if the bin's humidity (the inside BME280) is over
