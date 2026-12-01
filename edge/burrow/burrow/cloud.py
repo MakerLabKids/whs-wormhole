@@ -49,6 +49,12 @@ class Cloud:
         # [{path, sha256, size}]}}, files fetched once into code_dir and handed over the same way.
         self.code = {}
         self.code_dir = os.path.join(cfg.get("data_dir", "/tmp"), "code-cache")
+        # Calibrate mode, switched on by a teacher on the website: {session, mode, until, cfg}
+        # from the last snapshot reply, for every Bin of this Burrow. It rides on each /ingest
+        # reply until `until` (our clock), so a Burrow that loses the Surface still ends it.
+        self.cal = None
+        self.cal_state_fn = None        # set by the service: () -> {uid: {..., at}} (what each Bin reported)
+        self._cal_seen = {}             # uid -> the "at" the Surface already has
 
     @staticmethod
     def _read(path):
@@ -117,6 +123,11 @@ class Cloud:
             state = self.msg_state_fn()
             if state:
                 body["messages_state"] = state      # what each Bin says is on its screen
+        cal_sent = {}
+        if self.cal_state_fn:
+            cal_sent = {uid: st for uid, st in self.cal_state_fn().items() if self._cal_seen.get(uid) != st.get("at")}
+            if cal_sent:
+                body["cal_state"] = cal_sent        # each Bin's corrections and calibration points
         if util.now() - self._roster_sent > 3600:
             body["roster"] = [{"uid": uid, "name": e.get("name"), "team": e.get("team"),
                                "period": e.get("period"), "bin": e.get("bin"), "room": e.get("home_room")}
@@ -125,6 +136,11 @@ class Cloud:
         if body.get("roster") is not None:
             self._roster_sent = util.now()
         self.state["snapshots"] += 1
+        if isinstance(j, dict):
+            for uid, st in cal_sent.items():
+                self._cal_seen[uid] = st.get("at")
+            c = j.get("cal")
+            self.cal = c if isinstance(c, dict) and c.get("mode") in ("base", "short") else None
         if isinstance(j, dict) and isinstance(j.get("update_to"), dict):
             self._request_update(j["update_to"])
         if isinstance(j, dict) and isinstance(j.get("messages"), list):
@@ -231,6 +247,16 @@ class Cloud:
             log("update: asked to move to %s; handing it to the updater" % build)
         except Exception as e:
             log("update: could not write the request:", e)
+
+    def cal_for(self):
+        """Calibrate mode for the Bins right now ({session, mode, cfg}), or None."""
+        c = self.cal
+        try:
+            if not c or int(c.get("until") or 0) <= util.now():
+                return None
+        except (TypeError, ValueError):
+            return None
+        return {"session": c.get("session"), "mode": c["mode"], "cfg": c.get("cfg") if isinstance(c.get("cfg"), dict) else {}}
 
     def messages_for(self, uid):
         """Pending website messages for one Bin (each with uid, slot, seq, pin...)."""

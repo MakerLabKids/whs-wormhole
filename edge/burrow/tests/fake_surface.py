@@ -21,6 +21,7 @@ class FakeSurface:
         self.code = []                  # [{uid, version, files: [{path, sha256, size}]}] in the reply
         self.code_files = {}            # sha256 -> bytes, served at /v1/edge/code/<sha>
         self.update_to = None           # an update instruction in the snapshot reply
+        self.cal = None                 # calibrate mode in the snapshot reply: {session, mode, until, cfg}
         self.events = []
         self.reject_events = False
         self.calls = []
@@ -75,6 +76,8 @@ class FakeSurface:
                         rep = {"ok": True, "messages": list(outer.messages), "shows": list(outer.shows), "code": list(outer.code)}
                         if outer.update_to:
                             rep["update_to"] = outer.update_to
+                        if outer.cal:
+                            rep["cal"] = outer.cal
                         return self._send(200, rep)
                     if self.path == "/v1/edge/events":
                         if outer.reject_events:

@@ -201,6 +201,9 @@ class Handler(BaseHTTPRequestHandler):
         shows = self.svc.shows_for(row["uid"], d.get("shows_rev"))
         if shows:
             reply["shows"] = shows         # the Bin fetches the files from us (GET /shows/<sha>.pbm), then reports shows_rev
+        cal = self.svc.cal_for()
+        if cal:
+            reply["cal"] = cal             # calibrate mode is on (the teacher's page): the Bin takes its points by itself
         code = self.svc.code_for(row["uid"], d.get("code"))
         if code:
             reply["code"] = code           # a code update: the Bin fetches GET /code/<sha>, switches over, reports code

@@ -38,6 +38,8 @@ class Service:
         self.opal = OpalLink(cfg)
         self.msg_state = {}      # uid -> {"rev", "slots", "at"}: what each Bin last reported is on its screen
         self.cloud.msg_state_fn = lambda: self.msg_state
+        self.cal_state = {}      # uid -> what each Bin last reported about its calibration (+ "at")
+        self.cloud.cal_state_fn = lambda: dict(self.cal_state)
         self.events = Events(cfg, send=self.cloud.send_events)
         self.quietwatch = QuietWatch(cfg, self.now, self.peers.state, self.cloud.state, self.events)
         self.live_key = Cloud._read(cfg["cloud"].get("live_key_file"))
@@ -87,6 +89,13 @@ class Service:
             msgs = d.pop("msgs")
             if isinstance(msgs, list):
                 self.msg_state[uid] = {"rev": d.get("msg_rev"), "slots": msgs[:8], "at": util.now()}
+        if "calib" in d:
+            # the Bin's corrections (cal.json) and calibration points: for the teacher's
+            # Calibrate page (the snapshot), not stored with the readings
+            calib = d.pop("calib")
+            if isinstance(calib, dict):
+                self.cal_state[uid] = {"s": calib.get("s"), "mode": calib.get("mode"), "data": calib.get("data"),
+                                       "pts": calib.get("pts"), "notes": calib.get("notes"), "at": time.time()}
         row = {"ts": util.now(), "clk": self.clk(), "uid": uid, "name": d.get("name"),
                "room": self.cfg["room"], "edge": self.cfg["edge"], "src": src, "d": d}
         self.store.append(row)
@@ -117,6 +126,22 @@ class Service:
         """A cached show file's path, or None."""
         p = self.cloud.show_path(sha)
         return p if os.path.exists(p) else None
+
+    def cal_for(self):
+        """Calibrate mode for the Bins, while a teacher has it on (rides on the /ingest reply)."""
+        try:
+            return self.cloud.cal_for()
+        except Exception:
+            return None
+
+    def _cal_tick(self):
+        """While calibrate mode is on, trade snapshots with the Surface every 10 s (not every
+        minute): the teacher's next step reaches the Bins quickly, and the page sees their points."""
+        if self.cloud.enabled() and self.cloud.cal_for():
+            try:
+                self.cloud.snapshot()
+            except Exception as e:
+                log("cal: snapshot failed:", e)
 
     def messages_for(self, uid):
         """Website messages waiting for this Bin (from the Surface, via the
@@ -341,6 +366,7 @@ class Service:
         self._loop("peers", int(c["replicate_every_s"]), self.peers.replicate_all, first_delay=15)
         self._loop("cloud", int(c["cloud"]["every_s"]), self._cloud_pass, first_delay=20)
         self._loop("quiet", 10, self.quietwatch.tick, first_delay=30)
+        self._loop("cal", 10, self._cal_tick, first_delay=45)
         self._loop("peerwatch", 20, self.peers.watch, first_delay=25)
         self._loop("sweep", int(c["sweep"]["every_s"]), self.sweep.run, first_delay=60)
         self._loop("reclaim", 3600, self.store.reclaim, first_delay=300)
