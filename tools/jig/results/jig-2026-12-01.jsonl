@@ -1,0 +1,2 @@
+{"chip": "VL53L0X", "verdict": "PASS", "stats": [{"median": 407, "valid": 5, "spread": 55, "n": 5, "target": null}], "problems": [], "seq": 1, "kind": "tof", "at": "2026-12-01T14:49:34"}
+{"clone": false, "rom": "2850d3ca00000002", "bits": 12, "reads": 1, "spread_c": 0.0, "kind": "temp", "problems": [], "verdict": "PASS", "temp_c": 25.62, "seq": 1, "crc_errors": 0, "at": "2026-12-01T14:51:25"}

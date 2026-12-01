@@ -6,8 +6,8 @@ record of what got done.
 ## Sensor jig (2026-12-01) - tools/jig/README.md
 - [ ] Human: run every soldered distance sensor and temp probe through `tools/jig/run.py` (simple
       test: works or not, both readings live on the display). `--summary` lists the failures.
-- [ ] On hardware so far: display found (shares GP0/GP1), VL53L0X identified, "wave a hand" wait.
-      Not yet seen on hardware: a distance PASS with live digits, any temperature probe.
+- [x] On hardware 2026-12-01: display found (shares GP0/GP1), VL53L0X "wave a hand" then PASS,
+      DS18B20 PASS on GP22 (25.62 C). Not yet seen on hardware: any FAIL path.
 - [ ] Later: a calibration script. Seeds are in the jig: the card test (`--targets 150,50`, batch
       default for cal.json) and the bath (`--mode bath --bath-c 0`, per-probe offsets by ROM id).
 
