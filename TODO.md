@@ -3,6 +3,16 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Build day wiring (2026-12-01) - docs/build.html
+- [ ] Human: check the breadboard drawing against a real board before class (half-size, 30 rows,
+      Pico in rows 1-20): docs/wiring/worm-bin-breadboard.svg. Not built on a real breadboard by anyone yet.
+- [ ] Decide: the fan only runs on the inside BME280's humidity (>80 %, checked every 15 min). No
+      BME280 = power-on test only; the screen then says "FAN: no humidity".
+- [ ] Decide: build-day boards have no ADS1115, mic, light, lux or BME280. With the default settings
+      the moisture probe on GP26 is NOT read (MOIST_PIN is None), SOUND and LIGHT rows show noise,
+      and the truth light blinks trouble for the missing parts. Needs MOIST_PIN = 26, MIC_PIN and
+      LIGHT_PIN none, and the missing parts ticked off, per board (Settings card) or in the flasher.
+
 ## Calibrate mode (2026-12-01) - built and tested off-hardware, NOT deployed anywhere
 What: teacher's Calibrate tab (/admin/cal) sets the numbers, picks the bins and what to calibrate,
 starts the mode; bins take their points by themselves (empty distance, ice water, moisture dry/wet),

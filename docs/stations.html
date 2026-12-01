@@ -360,6 +360,25 @@
     </div>
   </section>
 
+  <section class="sensor move" id="buttons">
+    <figure><img src="wiring/buttons.svg" alt="Two calibrate buttons beside the Pico: A across pins 8 and 10, B across pins 11 and 13" loading="lazy">
+      <figcaption>Optional. Each button has one leg on a GND pin (the square pads), so there are no extra wires and no resistors.</figcaption></figure>
+    <div>
+      <h3>Calibrate buttons <span class="part">2 push buttons, optional</span></h3>
+      <p class="what">calibrate a worm bin by hand, with no phone and no teacher's page</p>
+      <p>Two small push buttons whose legs are three holes apart plug in right beside the Pico:
+         <b>button A</b> in the holes of <b>pin 8 (GND) and pin 10 (GP7)</b>, <b>button B</b> in the holes of
+         <b>pin 11 (GP8) and pin 13 (GND)</b>. The Pico pulls each pin up by itself; pressing the button
+         connects it to GND.</p>
+      <p class="multi"><b>Using them:</b> <b>A</b> opens <b>CAL BY HAND</b> on the screen and steps to the next item
+         (EMPTY, SHORT, ICE, DRY, WET, EXIT). <b>B</b> means <b>do it</b>: the bin takes the reading for the item
+         showing, over the next two seconds. The menu closes by itself after five quiet minutes.</p>
+      <p class="multi" style="border-left:4px solid var(--orange)"><b>Careful where they go:</b> never bridge pins
+         36-38 or 38-40 (3V3 or 5V straight to GND, a short circuit). Pins 28-30 would make a reset button.</p>
+      <p class="links"><a class="rd" href="build.html">Build day wiring</a></p>
+    </div>
+  </section>
+
   <h2>The big one: the worm-bin monitor</h2>
   <hr class="rule o">
   <div class="big" id="worm-bin">
@@ -369,7 +388,8 @@
        with a full control dashboard (units, calibration, and a wiring/pinout guide built into the menu).
        This is where a real worm-bin <a class="term" href="glossary.html#access-point-vs-station">station</a> lives.</p>
     <p><a class="ext" href="https://viper-ide.org/?install=github:MakerLabKids/whs-wormhole/projects/worm-bin/package.json"><b>Install the worm-bin monitor</b></a>
-       &nbsp;·&nbsp; <a class="ext" href="https://github.com/MakerLabKids/whs-wormhole/tree/main/projects/worm-bin">full wiring &amp; details</a></p>
+       &nbsp;·&nbsp; <a class="ext" href="https://github.com/MakerLabKids/whs-wormhole/tree/main/projects/worm-bin">full wiring &amp; details</a>
+       &nbsp;·&nbsp; <a href="build.html"><b>Build day wiring: everything on one breadboard</b></a></p>
   </div>
 </div>
 <footer>&copy; 2026 Maker Lab Kids LLC · MakerLabKids.com · Learn. Make. Share.</footer>

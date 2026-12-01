@@ -501,6 +501,20 @@ class Fan:
     self.pin.value(0)
     self.until = None
 
+  def row(self, hum):
+    """One screen row (16 characters): running and for how long, else when the
+    next check is and what would start it. No humidity reading (no BME280 inside
+    the bin) means the check can never start it: say so."""
+    now = time.ticks_ms()
+    if self.until is not None:
+      return "FAN: ON %ds" % max(0, time.ticks_diff(self.until, now) // 1000)
+    if self.pin.value():
+      return "FAN: ON"
+    if hum is None:
+      return "FAN: no humidity"
+    s = max(0, time.ticks_diff(self.next, now) // 1000)
+    return "FAN %s if>%d%%" % ("%dm" % ((s + 59) // 60) if s >= 60 else "%ds" % s, FAN_HUMID_PCT)
+
   def poll(self, hum):
     now = time.ticks_ms()
     if self.until is not None and time.ticks_diff(now, self.until) >= 0:
@@ -854,7 +868,10 @@ try:
       _cal_parked = None
     # One screen if everything reporting fits; otherwise page through what
     # exists, advancing only when the current page's dwell has elapsed.
-    pages = screen_pages(screen_rows(d))
+    rows = screen_rows(d)
+    if fan:
+      rows.append((fan.row(d.get("in_hum_pct")), "sensor"))   # when it runs next, and on what
+    pages = screen_pages(rows)
     now = time.ticks_ms()
     if page >= len(pages):
       page = 0

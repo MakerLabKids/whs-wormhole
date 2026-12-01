@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build day wiring · Wormhole</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="guide.css">
+<style>
+  .big { background: var(--navy); color: #FFF; border-radius: 12px; padding: 18px 22px; margin: 6px 0 18px 0;
+         scroll-margin-top: 60px; }
+  .big h3 { color: #FFF; } .big p { color: #D6E3EE; margin: 6px 0; }
+  .big a { color: #9FD0F0; }
+  .big .ext::after { color: #9FD0F0; }
+
+  /* one section per sensor: wiring picture on the left, the story on the right */
+  .sensor { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start;
+            background: var(--light); border-radius: 12px; padding: 16px 18px; margin: 12px 0;
+            box-shadow: 0 2px 8px rgba(27,58,92,0.10); border-left: 6px solid var(--blue);
+            scroll-margin-top: 60px; }
+  .sensor.heat { border-left-color: var(--orange); } .sensor.water { border-left-color: var(--blue); }
+  .sensor.light { border-left-color: var(--yellow); } .sensor.move { border-left-color: var(--green); }
+  .sensor.dist { border-left-color: #7E2AA8; } .sensor.sound { border-left-color: #C0387E; }
+  .sensor figure { margin: 0; }
+  .sensor figure img { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #FFF; }
+  .sensor figcaption { color: var(--gray); font-size: 12.5px; margin-top: 6px; }
+  .sensor h3 { margin: 0 0 3px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sensor .part { font-size: 12px; font-weight: 700; background: var(--navy); color: #FFF;
+                  border-radius: 20px; padding: 2px 10px; letter-spacing: 0.3px; }
+  .sensor .what { color: var(--gray); font-size: 13.5px; margin: 0 0 8px 0; }
+  .sensor p { font-size: 14px; margin: 0 0 8px 0; }
+  .sensor .multi { background: #FFF; border: 1px solid var(--line); border-radius: 8px;
+                   padding: 8px 11px; font-size: 13px; color: var(--ink); }
+  .sensor .multi b { color: var(--navy); }
+  .sensor .links { margin-top: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .sensor .links .rd { font-weight: bold; font-size: 13.5px; }
+  .sensor.screen { border-left-color: var(--navy); }
+  /* what the screen itself shows: two pixel-exact captures side by side */
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 10px 0; }
+  .shots figure { margin: 0; }
+  .shots figure img { background: #1E293B; border-radius: 12px; }
+  @media (max-width: 640px) { .sensor { grid-template-columns: 1fr; } .shots { grid-template-columns: 1fr; } }
+
+  /* click a wiring diagram to blow it up full-screen */
+  .sensor figure img { cursor: zoom-in; }
+  #lightbox { display: none; position: fixed; inset: 0; z-index: 200; padding: 16px;
+              background: rgba(15,23,42,0.93); cursor: zoom-out;
+              align-items: center; justify-content: center; }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 96vw; max-height: 92vh; width: auto; height: auto; background: #fff;
+                  border-radius: 10px; box-shadow: 0 12px 48px rgba(0,0,0,0.55); }
+  #lightbox .x { position: fixed; top: 10px; right: 20px; color: #fff; font-size: 40px;
+                 font-weight: bold; line-height: 1; text-decoration: none; cursor: pointer; }
+  #lightbox .hint { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center;
+                    color: #cbd5e1; font-size: 13px; }
+</style>
+<style>
+  .bigfig { margin: 14px 0 6px; }
+  .bigfig img { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #FFF; display: block; }
+  .bigfig figcaption { font-size: 13.5px; color: var(--muted, #6B7280); margin-top: 6px; }
+  .steps { counter-reset: st; list-style: none; padding: 0; margin: 14px 0; }
+  .steps > li { counter-increment: st; position: relative; padding: 10px 12px 10px 52px; margin: 8px 0; background: #FFF; border: 1px solid var(--line); border-radius: 10px; }
+  .steps > li::before { content: counter(st); position: absolute; left: 12px; top: 10px; width: 28px; height: 28px; border-radius: 50%; background: #1B3A5C; color: #FFF; font-weight: bold; text-align: center; line-height: 28px; }
+  .steps code { white-space: nowrap; }
+  .tagpill { display: inline-block; font-size: 11.5px; font-weight: bold; color: #FFF; border-radius: 9px; padding: 1px 9px; vertical-align: 2px; }
+  .t-all { background: #E8762C; } .t-some { background: #2E7DBC; } .t-opt { background: #1B3A5C; } .t-later { background: #6B7280; }
+  table.pins { border-collapse: collapse; width: 100%; font-size: 14.5px; background: #FFF; }
+  table.pins th, table.pins td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  table.pins th { background: #1B3A5C; color: #FFF; }
+  .warnbox { border-left: 4px solid #C62828; background: #FEF2F2; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  @media print { nav.topnav, footer, .noprint { display: none !important; } .bigfig { page-break-inside: avoid; } h2 { page-break-after: avoid; } }
+</style>
+</head>
+<body>
+<nav class="topnav"><div class="inner">
+  <a class="brand" href="index.html">🪱 Wormhole</a>
+  <div class="links">
+    <a class="nl" href="index.html">Home</a><a class="nl" href="start.html">Start Here</a>
+    <a class="nl" href="sessions.html">Sessions</a><a class="nl on" href="stations.html">Sensors</a>
+    <a class="nl" href="research.html">Ideas</a><a class="nl" href="demos/mission-control.html">Demos</a>
+    <a class="nl" href="glossary.html">Glossary</a><a class="nl" href="cheatsheet.html">Code</a>
+    <a class="nl" href="reset.html">Fix a Board</a><a class="nl" href="tools.html">Board Tools</a>
+  </div>
+</div></nav>
+
+<div class="wrap">
+  <h1>Build day: wire the worm bin</h1>
+  <p class="lead">Everything that goes on the board, on one page. The Pico sits on a small breadboard; the only parts
+     on the board itself are the fan's transistor, two resistors and a diode. Every sensor hangs on its own leads.</p>
+  <p class="lead" style="font-size:14px">
+     <span class="tagpill t-all">EVERY BIN</span> distance sensor, soil thermometer, soil moisture probe, fan &nbsp;
+     <span class="tagpill t-some">SOME BINS</span> OLED screen &nbsp;
+     <span class="tagpill t-opt">OPTIONAL</span> two calibrate buttons &nbsp;
+     <span class="tagpill t-later">LATER</span> BME280 air sensor (shown, not wired today)</p>
+  <p class="noprint"><a href="#" onclick="window.print();return false"><b>Print this page</b></a> &nbsp;·&nbsp; click any diagram to enlarge it</p>
+
+  <h2>The breadboard</h2>
+  <hr class="rule">
+  <figure class="bigfig"><img src="wiring/worm-bin-breadboard.svg" alt="The whole worm-bin build on a half-size breadboard: the Pico in rows 1 to 20, the fan's transistor, resistor and diode in rows 20 to 25, and every sensor on leads">
+    <figcaption>A hole has a letter and a number: <b>a1</b> is column a, row 1. The Pico's pins sit in columns c and h,
+      so its <b>left pin N is in row N</b>. The five holes of a row are joined inside the board, so the two free holes
+      beside a pin (a, b on the left; i, j on the right) are that pin.</figcaption></figure>
+
+  <div class="warnbox"><b>Three things that break boards.</b> The <b>fan's 5V</b> (the orange jumper from j1) never goes on
+     a rail: the red rail is 3.3V only. The <b>4.7k resistor</b> goes from the yellow data row to the <b>red</b> rail, never
+     the blue one. Never put anything across the top right corner pins 36-38 or 38-40.</div>
+
+  <h2>Build it in this order</h2>
+  <hr class="rule">
+  <ol class="steps">
+    <li><b>Seat the Pico.</b> USB end at row 1, pins in columns <code>c</code> and <code>h</code>, pin 1 (top left) in <code>c1</code>. Press evenly until it is flat.</li>
+    <li><b>Power rails</b> (right side). Red jumper <code>j5</code> to the red rail (3V3). Black jumper <code>j3</code> to the blue rail (GND).</li>
+    <li><b>Fan switch, on the board.</b>
+      470&nbsp;ohm resistor (yellow violet brown gold) from <code>a20</code> to <code>a24</code>.
+      2N2222 transistor in <code>c23</code>, <code>c24</code>, <code>c25</code>, <b>flat face toward the left edge</b> (legs from the top: E, B, C).
+      Black jumper <code>b18</code> to <code>b23</code>.
+      Diode from <code>e25</code> to <code>f25</code>, across the gap, <b>stripe on the right</b>.
+      Orange jumper <code>j1</code> to <code>j25</code> (5V).
+      <br><small>A transistor printed <b>P2N2222A</b> has its legs the other way round: turn its flat face to the right.</small></li>
+    <li><b>Fan.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.</li>
+    <li><b>Soil thermometer</b> (DS18B20). 4.7k resistor (yellow violet red gold) from <code>j12</code> to the red rail. Yellow lead to <code>i12</code>, red to the red rail, black to the blue rail.</li>
+    <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the red rail, black to the blue rail.</li>
+    <li><b>Distance sensor</b> (VL53L0X). SDA to <code>a1</code>, SCL to <code>a2</code>, VIN to the red rail, GND to the blue rail.</li>
+    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> SDA to <code>b1</code>, SCL to <code>b2</code>, VCC to the red rail, GND to the blue rail.</li>
+    <li><b>Buttons</b> <span class="tagpill t-opt">OPTIONAL</span> Button A in <code>a8</code> and <code>a10</code>. Button B in <code>a11</code> and <code>a13</code>. No resistors.
+      A steps through the calibrate menu on the screen, B means "do it".</li>
+    <li><b>Check before USB.</b> Nothing on the red rail except red leads and the 4.7k. The orange 5V jumper touches only row 1 and row 25. Then plug in: the fan runs for ten seconds.</li>
+  </ol>
+
+  <h2>Every lead, by pin</h2>
+  <hr class="rule">
+  <div class="tablewrap"><table class="pins">
+    <thead><tr><th>Part</th><th>Lead</th><th>Hole</th><th>That is Pico</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="2">Power rails</td><td>red jumper</td><td>j5 to red rail</td><td>pin 36, 3V3</td></tr>
+      <tr><td>black jumper</td><td>j3 to blue rail</td><td>pin 38, GND</td></tr>
+      <tr><td rowspan="4">Distance sensor <span class="tagpill t-all">EVERY BIN</span></td><td>SDA</td><td>a1</td><td>pin 1, GP0</td></tr>
+      <tr><td>SCL</td><td>a2</td><td>pin 2, GP1</td></tr>
+      <tr><td>VIN</td><td>red rail</td><td>3V3</td></tr>
+      <tr><td>GND</td><td>blue rail</td><td>GND</td></tr>
+      <tr><td rowspan="4">Soil thermometer <span class="tagpill t-all">EVERY BIN</span></td><td>yellow (data)</td><td>i12</td><td>pin 29, GP22</td></tr>
+      <tr><td>4.7k resistor</td><td>j12 to red rail</td><td>data pulled up to 3V3</td></tr>
+      <tr><td>red</td><td>red rail</td><td>3V3</td></tr>
+      <tr><td>black</td><td>blue rail</td><td>GND</td></tr>
+      <tr><td rowspan="3">Soil moisture <span class="tagpill t-all">EVERY BIN</span></td><td>yellow (AOUT)</td><td>j10</td><td>pin 31, GP26</td></tr>
+      <tr><td>red</td><td>red rail</td><td>3V3</td></tr>
+      <tr><td>black</td><td>blue rail</td><td>GND</td></tr>
+      <tr><td rowspan="6">Fan <span class="tagpill t-all">EVERY BIN</span></td><td>470 ohm resistor</td><td>a20 to a24</td><td>pin 20, GP15, to the transistor's middle leg</td></tr>
+      <tr><td>2N2222 transistor</td><td>c23, c24, c25</td><td>E, B, C: flat face left</td></tr>
+      <tr><td>black jumper</td><td>b18 to b23</td><td>pin 18, GND, to leg E</td></tr>
+      <tr><td>diode</td><td>e25 to f25</td><td>stripe on the right</td></tr>
+      <tr><td>orange jumper</td><td>j1 to j25</td><td>pin 40, VBUS, 5V</td></tr>
+      <tr><td>fan red / fan black</td><td>i25 / b25</td><td>5V / leg C</td></tr>
+      <tr><td rowspan="2">OLED screen <span class="tagpill t-some">SOME BINS</span></td><td>SDA / SCL</td><td>b1 / b2</td><td>pins 1 and 2, shared with the distance sensor</td></tr>
+      <tr><td>VCC / GND</td><td>red rail / blue rail</td><td>3V3 / GND</td></tr>
+      <tr><td rowspan="2">Buttons <span class="tagpill t-opt">OPTIONAL</span></td><td>button A</td><td>a8 and a10</td><td>pin 8 GND, pin 10 GP7</td></tr>
+      <tr><td>button B</td><td>a11 and a13</td><td>pin 11 GP8, pin 13 GND</td></tr>
+      <tr><td>BME280 air sensor <span class="tagpill t-later">LATER</span></td><td colspan="3">Not today. It takes the same four leads as the OLED (SDA, SCL, 3V3, GND).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>The same build as a map</h2>
+  <hr class="rule">
+  <figure class="bigfig"><img src="wiring/worm-bin-build.svg" alt="Every worm-bin part and the Pico pin it goes to" loading="lazy">
+    <figcaption>No breadboard here, just which Pico pin each part ends up on. The numbers outside the board are the physical pins.</figcaption></figure>
+
+  <h2>One part at a time</h2>
+  <hr class="rule">
+  <p>Each part has its own bigger drawing and its own section on the <a href="stations.html">Sensors page</a>.</p>
+  <section class="sensor" id="b-distance"><figure><img src="wiring/distance-station.svg" alt="VL53L0X wiring" loading="lazy"></figure>
+    <div><h3>Distance sensor <span class="part">VL53L0X</span></h3><p class="what">measures from the lid down to the bedding</p>
+      <p>Four leads. SDA and SCL are shared with the screen. <a href="stations.html#distance-station">More on the Sensors page.</a></p></div></section>
+  <section class="sensor" id="b-temp"><figure><img src="wiring/soil-temperature.svg" alt="DS18B20 wiring" loading="lazy"></figure>
+    <div><h3>Soil thermometer <span class="part">DS18B20</span></h3><p class="what">the temperature inside the bedding</p>
+      <p>Three leads and one 4.7k resistor from yellow to red. Without the resistor it reads nothing. <a href="stations.html#soil-temperature">More.</a></p></div></section>
+  <section class="sensor" id="b-moist"><figure><img src="wiring/soil-moisture.svg" alt="Soil moisture wiring" loading="lazy"></figure>
+    <div><h3>Soil moisture <span class="part">capacitive probe</span></h3><p class="what">how wet the bedding is</p>
+      <p>Three leads, the yellow one straight into GP26. Push it in only up to the line: the electronics at the top stay dry. <a href="stations.html#soil-moisture">More.</a></p></div></section>
+  <section class="sensor" id="b-fan"><figure><img src="wiring/fan.svg" alt="Fan wiring" loading="lazy"></figure>
+    <div><h3>Fan <span class="part">5V fan + 2N2222</span></h3><p class="what">blows air through the bin when it is too damp</p>
+      <p>The transistor is the switch: a Pico pin cannot run a fan by itself. <a href="stations.html#fan">More.</a></p></div></section>
+  <section class="sensor" id="b-display"><figure><img src="wiring/display.svg" alt="OLED wiring" loading="lazy"></figure>
+    <div><h3>OLED screen <span class="part">some bins</span></h3><p class="what">shows the readings on the bin itself</p>
+      <p>Same SDA and SCL as the distance sensor. <a href="stations.html#display">More.</a></p></div></section>
+  <section class="sensor" id="b-buttons"><figure><img src="wiring/buttons.svg" alt="Calibrate buttons wiring" loading="lazy"></figure>
+    <div><h3>Calibrate buttons <span class="part">optional</span></h3><p class="what">calibrate a bin by hand</p>
+      <p>Two push buttons, each with one leg on a GND pin, no resistors. A steps through EMPTY, SHORT, ICE, DRY, WET, EXIT; B takes the reading. <a href="stations.html#buttons">More.</a></p></div></section>
+  <section class="sensor" id="b-bme"><figure><img src="wiring/bme280.svg" alt="BME280 wiring" loading="lazy"></figure>
+    <div><h3>Air sensor <span class="part">BME280, later</span></h3><p class="what">temperature, humidity and pressure of the air in the bin</p>
+      <p>Not wired today. When it goes in it shares SDA, SCL and the rails. The fan decides when to run from this sensor's humidity. <a href="stations.html#bme280">More.</a></p></div></section>
+</div>
+
+<footer>&copy; 2026 Maker Lab Kids LLC · MakerLabKids.com · Learn. Make. Share.</footer>
+
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged wiring diagram">
+  <a class="x" aria-label="Close">&times;</a>
+  <img alt="Wiring diagram, enlarged">
+  <div class="hint">click anywhere or press Esc to close</div>
+</div>
+<script>
+(function () {
+  var lb = document.getElementById('lightbox');
+  var big = lb.querySelector('img');
+  function open(src, alt) {
+    big.src = src; big.alt = alt || 'Wiring diagram, enlarged';
+    lb.classList.add('open');
+  }
+  function close() { lb.classList.remove('open'); big.removeAttribute('src'); }
+  var imgs = document.querySelectorAll('.sensor figure img, .bigfig img');
+  for (var i = 0; i < imgs.length; i++) {
+    imgs[i].addEventListener('click', function () { open(this.src, this.alt); });
+  }
+  lb.addEventListener('click', close);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>
