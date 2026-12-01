@@ -2093,15 +2093,22 @@ class WebApp:
           self.sta.active(False)
         except Exception:
           pass
+      # ORDER MATTERS (MicroPython 1.29, seen on a real board 2026-12-01): naming the hotspot
+      # restarts it at 192.168.4.1, so the name goes first and the address LAST, once it is up.
+      # The other way round the screen said .48 while the page answered on .1.
       self.ap = network.WLAN(network.AP_IF)
-      self.ap.active(True)
-      ip = self.ap_ip()
-      self.ap.ifconfig((ip, "255.255.255.0", ip, ip))
       self.ap.config(essid=self.ssid, security=0)
+      self.ap.active(True)
       for _ in range(50):
         if self.ap.active():
           break
         time.sleep(0.1)
+      ip = self.ap_ip()
+      self.ap.ifconfig((ip, "255.255.255.0", ip, ip))
+      got = self.ap.ifconfig()[0]
+      if got != ip:                 # never show an address the page is not on
+        log("hotspot address is", got, "not", ip)
+        ip = got
       self.ip = ip
       self._ap_hold_since = None
       log("hotspot '" + self.ssid + "' open at http://" + ip)
@@ -2521,9 +2528,11 @@ class WebApp:
           try:
             self.ap.active(False)
             time.sleep(0.5)
+            self.ap.config(essid=self.ssid, security=0)   # name first, address last (see _open_ap)
             self.ap.active(True)
-            self.ap.ifconfig(("192.168.4.1", "255.255.255.0", "192.168.4.1", "192.168.4.1"))
-            self.ap.config(essid=self.ssid, security=0)
+            time.sleep(0.5)
+            ip = self.ap_ip()
+            self.ap.ifconfig((ip, "255.255.255.0", ip, ip))
           except Exception:
             pass
         else:

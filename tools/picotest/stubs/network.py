@@ -14,6 +14,8 @@ class WLAN:
             if other is not None and other is not self and other._active:
                 raise OSError("rp2: AP and STA cannot both be active")
         self._active = bool(v)
+        if v and self.kind == AP_IF and not getattr(self, "static", False):
+            self.ifcfg = ("192.168.4.1", "255.255.255.0", "192.168.4.1", "192.168.4.1")
         if not v: self._ssid = None; self.static = False
     def scan(self):
         if not self._active: raise OSError("scan on inactive interface")
@@ -35,7 +37,12 @@ class WLAN:
             return (WORLD["ip"], "255.255.255.0", "192.168.81.1", "192.168.81.1")
         return self.ifcfg
     def config(self, *a, **k):
-        if "essid" in k: self._essid = k["essid"]
+        if "essid" in k:
+            self._essid = k["essid"]
+            # like the real chip under MicroPython 1.29: naming the hotspot restarts it at its
+            # default address, so an address set BEFORE the name is lost (seen 2026-12-01)
+            if self.kind == AP_IF:
+                self.ifcfg = ("192.168.4.1", "255.255.255.0", "192.168.4.1", self.ifcfg[3])
     def status(self, what=None):
         if what == "rssi": return -61
         if what == "stations": return list(WORLD["stations"]) if (self.kind == AP_IF and self._active) else []
