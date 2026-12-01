@@ -18,8 +18,12 @@ LED: steady on while measuring, then **steady = PASS**, **slow blink = WARN**,
 | optional | XSHUT, GPIO1 | any two free pins, `--xshut N --gpio1 N` |
 | Soil temperature (DS18B20) | red, black, data | 3V3, GND, GP22 **+ 4.7k GP22 to 3V3** |
 
-- Nothing else on GP0/GP1 (no OLED): the jig tells an open joint from a dead
-  chip by the sensor board's own pullups.
+- Display (SSD1306): found on GP0/GP1, GP4/GP5, GP2/GP3 or GP20/GP21. It shows
+  the verdict with a short reason per station, and the distance live in big
+  digits while a tested sensor stays plugged in (fastest VL53L0X budget, 20 ms).
+- With the display on GP0/GP1 (shared with the sensor) an open SDA/SCL joint
+  looks like an empty socket: nothing within 3 s = bad joint. With the display
+  on GP4/GP5 the jig names the joint (it reads the sensor board's own pullups).
 - Distance target: a flat white card, square to the sensor, at 150 mm; a second
   card that flips in at 50 mm. The order alternates per sensor (far-near, then
   near-far), so it is one flip per sensor. The LED blinks while it waits for the flip.

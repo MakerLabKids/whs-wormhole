@@ -119,10 +119,10 @@ def fake_open(bus, chip):
   def shot():
     S.shots += 1
     faketime.sleep_ms(200)
-    if S.dead_after is not None and S.shots > S.dead_after: raise OSError(5)
+    if not S.acks or (S.dead_after is not None and S.shots > S.dead_after): raise OSError(5)
     if S.flip_at and S.shots == S.flip_at: S.dist = S.flip_to
     return S.dist + S.offset, True
-  return shot
+  return shot, lambda: S.__dict__ if False else setattr(S, "fast", True)
 jig.tof_open = fake_open
 S.flip_at = None; S.flip_to = None
 
@@ -131,8 +131,12 @@ def spin(station, ms):
   while t < ms:
     station.poll(); faketime.sleep_ms(80); t += 80
 
+check(jig.short([(jig.WARN, "still moving"), (jig.FAIL, "running on parasite power: red")]) == "RED WIRE OPEN",
+      "the display gets the worst problem in 16 characters")
+check(all(len(t) <= 16 for _, t in jig._SHORT), "every short message fits a display line")
 led = jig.Led()
-tof = jig.TofStation(led)
+scr = jig.Screen()                              # no display attached: records what it would show
+tof = jig.TofStation(led, scr)
 check(tof.sense, "empty socket at start: line sensing on")
 spin(tof, 3000)
 check(rows == [] and led.mode == "idle", "empty socket: nothing reported")
@@ -141,19 +145,22 @@ S.pd = (1, 0)                                   # board in, SCL joint open
 spin(tof, 1000)
 check(rows == [], "a half-seated board is given 1.5 s before a verdict")
 spin(tof, 1500)
+check(scr.t[0] == "DIST #1 FAIL" and scr.t[2] == "SCL JOINT OPEN", "display names the joint")
 check(len(rows) == 1 and rows[0]["verdict"] == "FAIL" and "SCL joint" in rows[0]["problems"][0] and led.mode == "FAIL",
       "open SCL joint: FAIL row and fast blink")
 spin(tof, 3000)
 check(len(rows) == 1, "one row per plug-in, however long it sits there")
 S.pd = (0, 0); spin(tof, 600)
-check(led.mode == "idle", "unplugged: ready again")
+check(led.mode == "idle" and scr.t == ["DIST ready", "", "plug one in"], "unplugged: ready again")
 
 def plug(dist, offset, flip_to=None, **kw):
   S.pd = (1, 1); S.acks = True; S.dist = dist; S.offset = offset; S.shots = 0
   S.flip_at = 20 if flip_to is not None else None; S.flip_to = flip_to
   S.dead_after = kw.get("dead_after")
+  S.fast = False
   spin(tof, 600)
   r = rows[-1]
+  if kw.get("stay"): return r
   S.pd = (0, 0); S.acks = False; spin(tof, 600)
   return r
 
@@ -172,6 +179,13 @@ check(r["verdict"] == "WARN" and "odd one out" in r["problems"][0], "a unit 26 m
 check(35 not in tof.batch[150] or tof.batch[150].count(35) == 1, "batch memory kept")
 r = plug(150 if tof.seq % 2 == 0 else 50, 8, dead_after=5)
 check(r["verdict"] == "FAIL" and "lost contact" in r["problems"][0], "drops off the bus mid-test: FAIL, loose joint")
+r = plug(150 if tof.seq % 2 == 0 else 50, 8, flip_to=50 if tof.seq % 2 == 0 else 150, stay=True)
+check(S.fast and tof.shot is not None and scr.t[0].endswith("PASS") and scr.t[2] == "+8@%d +8@%d" % tuple(s["target"] for s in r["stats"]),
+      "after the test: verdict and both errors on the display, chip switched to fast readings")
+k = S.shots; S.dist = 97; spin(tof, 800)
+check(S.shots - k >= 4 and scr.t[1] == "105mm" and len(rows) and rows[-1] is r, "left plugged in: live distance, no second row")
+S.pd = (0, 0); S.acks = False; spin(tof, 600)
+check(tof.shot is None and tof.state == "idle" and scr.t[1] == "", "unplugged: live readout stops, ready")
 S.chip = None
 r = plug(150, 8)
 check(r["verdict"] == "FAIL" and "neither" in r["problems"][0], "wrong chip at 0x29: FAIL")
@@ -181,19 +195,21 @@ check(r["verdict"] == "FAIL" and "neither" in r["problems"][0], "wrong chip at 0
 REF = bytes([0x28, 0xAA, 0, 0, 0, 0, 0, 1]); A = bytes([0x28, 0xBB, 0, 0, 0, 0, 0, 2]); B = bytes([0x28, 0xCC, 0, 0, 0, 0, 0, 3])
 W.roms = [REF]; W.temps = {REF: 21.5, A: 21.75, B: 85.0}
 del rows[:]
-temp = jig.TempStation(led)
+temp = jig.TempStation(led, scr)
 check(temp.refs == [REF], "the probe present at start is the reference")
 spin(temp, 2000)
 check(rows == [], "the reference alone: nothing reported")
 W.roms = [REF, A]; spin(temp, 500)
 check(len(rows) == 1 and rows[0]["verdict"] == "PASS" and rows[0]["delta_c"] == 0.25 and rows[0]["rom"] == jig.rom_hex(A),
       "new probe: tested once against the reference, logged by ROM id")
+check(scr.m == ["TEMP #1 PASS", "21.75C +0.25"], "display: temperature and distance from the reference")
 spin(temp, 3000)
 check(len(rows) == 1 and led.mode == "PASS", "left plugged in: not tested again, LED holds the verdict")
 W.roms = [REF]; spin(temp, 500)
 check(led.mode == "idle", "unplugged: ready")
 W.roms = [REF, B]; W.parasite = {B}; spin(temp, 500)
 check(rows[-1]["verdict"] == "FAIL" and any("red" in m for m in rows[-1]["problems"]), "open red wire: FAIL")
+check(scr.m == ["TEMP #2 FAIL", "RED WIRE OPEN"], "display names the wire")
 W.roms = [REF]; spin(temp, 500)
 W.roms = [REF, A]; W.garbled = {A}; spin(temp, 500)
 check(rows[-1]["verdict"] == "FAIL" and "CRC" in rows[-1]["problems"][0], "garbled reads: FAIL")
