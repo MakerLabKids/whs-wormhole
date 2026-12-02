@@ -1013,20 +1013,22 @@ projects["worm-bin-breadboard"] = () => {
   s += lead([H("a", 2), [366, ry(2) + 7], R("Lp", 2)], W.scl) + plug(H("a", 2), W.scl) + plug(R("Lp", 2), W.scl);
   // distance sensor
   s += box(118, 88, 168, 78, "VL53L0X distance", C.orange);
-  const dS = { SCL: 150, SDA: 170, VIN: 230, GND: 262 }, dB = 166;     // x of each lead on the box's bottom edge
-  for (const k of Object.keys(dS)) s += pinLabel(dS[k] + (k === "SCL" ? -6 : k === "SDA" ? 6 : 0), dB - 8, k);
+  // the header order printed on the real parts: distance sensor VIN GND SCL SDA, screen GND VCC SCL SDA.
+  // Power and ground are the other way round on the two, so the drawing shows each as it is.
+  const dS = { VIN: 142, GND: 182, SCL: 222, SDA: 262 }, dB = 166;     // x of each lead on the box's bottom edge
+  for (const k of Object.keys(dS)) s += pinLabel(dS[k], dB - 8, k);
   s += lead([[dS.SDA, dB], [dS.SDA, ry(5)], R("Lm", 5)], W.sda) + plug(R("Lm", 5), W.sda);
   s += lead([[dS.SCL, dB], [dS.SCL, ry(6)], R("Lp", 6)], W.scl) + plug(R("Lp", 6), W.scl);
   s += lead([[dS.VIN, dB], [dS.VIN, 204], [RAILX.Rp, 204], R("Rp", 1)], W.pwr) + plug(R("Rp", 1), W.pwr);
   s += lead([[dS.GND, dB], [dS.GND, 213], [RAILX.Rm, 213], R("Rm", 1)], W.gnd) + plug(R("Rm", 1), W.gnd);
   // OLED
   s += box(440, 88, 150, 78, "OLED screen", C.blue);
-  const oS = { SDA: 456, SCL: 488, VCC: 528, GND: 566 };
+  const oS = { GND: 458, VCC: 494, SCL: 532, SDA: 570 };
   for (const k of Object.keys(oS)) s += pinLabel(oS[k], dB - 8, k);
-  s += lead([[oS.SDA, dB], [oS.SDA, 186], [210, 186], [210, ry(3)], R("Lm", 3)], W.sda) + plug(R("Lm", 3), W.sda);
+  s += lead([[oS.SDA, dB], [oS.SDA, 188], [210, 188], [210, ry(3)], R("Lm", 3)], W.sda) + plug(R("Lm", 3), W.sda);
   s += lead([[oS.SCL, dB], [oS.SCL, 195], [190, 195], [190, ry(4)], R("Lp", 4)], W.scl) + plug(R("Lp", 4), W.scl);
-  s += lead([[oS.VCC, dB], [oS.VCC, 177], [656, 177], [656, ry(2)], R("Rp", 2)], W.pwr) + plug(R("Rp", 2), W.pwr);
-  s += lead([[oS.GND, dB], [oS.GND, 186], [706, 186], [706, ry(2)], R("Rm", 2)], W.gnd) + plug(R("Rm", 2), W.gnd);
+  s += lead([[oS.VCC, dB], [oS.VCC, 174], [656, 174], [656, ry(2)], R("Rp", 2)], W.pwr) + plug(R("Rp", 2), W.pwr);
+  s += lead([[oS.GND, dB], [oS.GND, 181], [706, 181], [706, ry(2)], R("Rm", 2)], W.gnd) + plug(R("Rm", 2), W.gnd);
   s += `<rect x="440" y="62" width="76" height="18" rx="9" fill="${C.blue}"/>` + text(478, 75, "SOME BINS", { size: 10, color: "#FFFFFF", anchor: "middle", bold: true });
   s += `<rect x="118" y="62" width="76" height="18" rx="9" fill="${C.orange}"/>` + text(156, 75, "EVERY BIN", { size: 10, color: "#FFFFFF", anchor: "middle", bold: true });
   // BME280: its place, later

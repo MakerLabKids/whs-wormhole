@@ -106,6 +106,13 @@
      the data lines (blue stripe = SDA, red stripe = SCL): a power lead plugged in there stops every sensor on the bus.
      The <b>fan's 5V</b> (the long red wire from j1 to j25) never goes on any rail. The <b>4.7k resistor</b> goes from the yellow
      data row to the <b>right red</b> rail, never a blue one. Never put anything across the top right corner pins 36-38 or 38-40.</div>
+  <div class="warnbox"><b>The screen and the distance sensor have power and ground the other way round.</b> Read the
+     labels printed on each part, never copy one from the other. The screen's pins are <b>GND, VCC, SCL, SDA</b>. The
+     distance sensor's are <b>VIN, GND, SCL, SDA</b>. Red always goes to the pin marked VCC or VIN, black to GND.
+     Swapped, the part gets power backwards and can burn out.</div>
+  <div class="warnbox"><b>Thread the wires through the lid first.</b> Every sensor's wires go through their hole in the
+     worm bin lid <b>before</b> the sensor is plugged onto them: the hole is a snug fit and the sensor will not pass through.
+     Do it before you test the sensor. The screen is the one exception: it sits on top of the lid.</div>
   <div class="warnbox"><b>Soil temperature shows -- and moisture says 100%?</b> The two soil sensors are in each
      other's places. Both have three leads and look alike on the board. The <b>temperature probe's yellow lead goes
      in row 12</b> (GP22, the row with the 4.7k resistor); the <b>moisture sensor's yellow lead goes in row 10</b>
@@ -137,14 +144,14 @@
   <h2>Then the parts, one at a time</h2>
   <hr class="rule">
   <p>The screen goes on first, so every part after it can be seen working the moment it is added. For each part:
-     <b>unplug the USB cable, plug the part in, plug the USB back in, and look for its row on the screen.</b>
+     <b>unplug the USB cable, thread the part's wires through the lid (not the screen's), plug the part in, plug the USB back in, and look for its row on the screen.</b>
      Do not go on to the next part until the row shows a sensible number.</p>
   <ol class="steps" style="counter-reset: st 6">
-    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> SDA to the left blue rail, SCL to the left red rail, VCC to the right red rail, GND to the right blue rail.
+    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> Its pins read <b>GND, VCC, SCL, SDA</b>. GND to the right blue rail, VCC to the right red rail, SCL to the left red rail, SDA to the left blue rail.
       <br><small><b>You should see:</b> the school logo for a few seconds, then the bin's name with rows <code>SOIL: --</code>, <code>MOIST</code>, <code>DIST: --</code> and <code>FAN</code>. The dashes are right: those parts are not on yet. That four-row screen stays for ten seconds each time the bin is plugged in; after it, the screen lists only the parts that answer.
       (MOIST can show a number with nothing connected, because an empty pin drifts. It only means something once the probe is in.)
       A bin with no screen: join the bin's own Wi-Fi with a phone and open its page for the same readings.</small></li>
-    <li><b>Distance sensor</b> (VL53L0X). SDA to the <b>left blue</b> rail, SCL to the <b>left red</b> rail. VIN to the right red rail, GND to the right blue rail.
+    <li><b>Distance sensor</b> (VL53L0X). Its pins read <b>VIN, GND, SCL, SDA</b>: power and ground are the other way round from the screen. VIN to the right red rail, GND to the right blue rail, SCL to the <b>left red</b> rail, SDA to the <b>left blue</b> rail.
       <br><small><b>You should see:</b> <code>DIST</code> with a number in mm that changes as you move a hand over the sensor. <code>DIST: too far</code> means it works and sees nothing in range.</small></li>
     <li><b>Soil thermometer</b> (DS18B20). Yellow lead to <code>i12</code>, the row with the 4.7k resistor from step 2. Red to the right red rail, black to the right blue rail.
       <br><small><b>You should see:</b> <code>SOIL</code> at about room temperature, rising when you hold the metal tip in your hand.</small></li>
