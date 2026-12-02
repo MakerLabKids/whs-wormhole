@@ -106,11 +106,10 @@
      the data lines (blue stripe = SDA, red stripe = SCL): a power lead plugged in there stops every sensor on the bus.
      The <b>fan's 5V</b> (the orange jumper from j1) never goes on any rail. The <b>4.7k resistor</b> goes from the yellow
      data row to the <b>right red</b> rail, never a blue one. Never put anything across the top right corner pins 36-38 or 38-40.</div>
-  <div class="warnbox"><b>A sensor reads nothing, or moisture says 100%?</b> Look at the red and blue lines printed along
-     the rails. On most of these boards each line has a <b>gap in the middle</b>: the rail is two separate halves, and
-     only the half the jumper from the Pico goes into has power. Put every red and black lead in the <b>same half as
-     the jumpers from j5 and j3</b> (the top half, beside the Pico), or bridge the gap with a short wire. A lead in the
-     dead half looks plugged in and does nothing. The same goes for the left rails (SDA and SCL).</div>
+  <div class="warnbox"><b>Soil temperature shows -- and moisture says 100%?</b> The two soil sensors are in each
+     other's places. Both have three leads and look alike on the board. The <b>temperature probe's yellow lead goes
+     in row 12</b> (GP22, the row with the 4.7k resistor); the <b>moisture sensor's yellow lead goes in row 10</b>
+     (GP26, no resistor). Swap the two yellow leads and both readings appear within a few seconds.</div>
 
   <h2>Build it in this order</h2>
   <hr class="rule">
