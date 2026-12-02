@@ -215,7 +215,9 @@ b2 = calmode.Button(7)
 faketime.advance(1); IrqPin.handler(None)          # pressed AND released while the loop was busy
 faketime.advance(0.4)
 check(b2.poll() == "press" and b2.poll() is None, "a tap that came and went while the loop was busy is still caught")
-IrqPin.handler(None); faketime.advance(0.01); IrqPin.handler(None)
-check(b2.poll() is None, "bounce by interrupt, right after a press: nothing")
+faketime.advance(1); IrqPin.handler(None); faketime.advance(0.01); IrqPin.handler(None)   # one push, bouncing
+check(b2.poll() == "press", "a bouncing push by interrupt...")
+faketime.advance(0.02); IrqPin.handler(None)
+check(b2.poll() is None, "...is one press")
 
 print("%d checks, 0 failed" % n[0])
