@@ -350,7 +350,18 @@ def compaction():
     if raw is not None and dev.status == 11 and 0 < raw < 8190:
       last[0], last[1] = raw, now_ms
     elif time.ticks_diff(now_ms, last[1]) > 2000:
+      if raw is not None and raw >= 8190:
+        # the chip answers, there is just nothing in range (a sensor lying on the desk, pointing at
+        # the room). That is a reading, not a fault: no re-initialising (it stalls the screen).
+        if not DIST_FAR[0]:
+          picolab.log("VL53L0X: nothing in range")
+        DIST_FAR[0] = True
+        last[0] = None
+        smooth.reset()
+        return None
       raise OSError("VL53L0X no measurement (%s, status %d)" % (raw, dev.status))
+    if DIST_FAR[0] and last[0] is not None:
+      DIST_FAR[0] = False
     if last[0] is None:
       return None          # warming up: the first result or two after init is junk
     raw = last[0]
@@ -386,7 +397,7 @@ def probe_bus():
     import ds18x20
 
     ds = ds18x20.DS18X20(onewire.OneWire(Pin(PROBE_PIN)))
-    roms = ds.scan()
+    roms = picolab.probe_scan(ds)
     if not roms:
       raise OSError("no DS18B20 found on GP22")
     ds.convert_temp()
@@ -409,7 +420,7 @@ def probe_bus():
       if dev["roms"] and all(t is None for t in temps):
         raise OSError("all probes lost")
       try:
-        roms = dev["ds"].scan()
+        roms = picolab.probe_scan(dev["ds"])
         if roms:
           dev["roms"] = roms
       except Exception:
@@ -597,6 +608,9 @@ def data_fn():
 ROWS_PER_SCREEN = 6
 
 
+DIST_FAR = [False]     # the distance sensor answers but sees nothing in range
+
+
 def fmt(val, pattern="%s"):
   return "--" if val is None else pattern % val
 
@@ -643,6 +657,8 @@ def screen_rows(d):
     rows.append(("SOUND: %s" % fmt(d["sound_pct"], "%.0f%%"), "sensor"))
   if d.get("surface_now_mm") is not None:
     rows.append(("DIST: %s" % fmt(d["surface_now_mm"], "%d mm"), "sensor"))
+  elif DIST_FAR[0]:
+    rows.append(("DIST: too far", "sensor"))
   big, small, rly = d.get("big", 90), d.get("small", 90), d.get("relay", 0)
   if rly or big != 90 or small != 90:
     rows.append(("SRV: %d/%d%s" % (big, small, " RLY" if rly else ""), "sensor"))   # RLY = relay on

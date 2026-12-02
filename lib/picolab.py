@@ -794,6 +794,23 @@ class Sensor:
     return self.data
 
 
+def probe_scan(ds, most=16):
+  """The DS18B20s on a 1-Wire bus, like ds.scan(), but never slow. With no probe and no pull-up
+  the pin floats, and the stock search walks 256 phantom devices (4.8 s each time, the screen
+  frozen meanwhile). Here the search stops at the first answer whose checksum is wrong."""
+  ow = ds.ow
+  roms, rom, diff = [], False, 65
+  for _ in range(most):
+    rom, diff = ow._search_rom(rom, diff)
+    if not rom or ow.crc8(rom):
+      break
+    if rom[0] in (0x10, 0x22, 0x28):
+      roms.append(rom)
+    if diff == 0:
+      break
+  return roms
+
+
 class Placements:
   """Labels + positions for probes, persisted on the board.
 

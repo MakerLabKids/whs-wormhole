@@ -54,7 +54,7 @@ def connect():
 
   ow = onewire.OneWire(Pin(PROBE_PIN))
   ds = ds18x20.DS18X20(ow)
-  roms = ds.scan()
+  roms = picolab.probe_scan(ds)
   if not roms:
     raise OSError("no DS18B20 found on GP22")
   # First conversion is blocking once, so the first reading is real.
@@ -85,7 +85,7 @@ def read(dev):
     # Rescan the wire so probes added mid-run join in (the blink
     # pattern grows by one) and unplugged ones drop off.
     try:
-      roms = dev["ds"].scan()
+      roms = picolab.probe_scan(dev["ds"])
       if roms:
         dev["roms"] = roms
     except Exception:
