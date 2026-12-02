@@ -9,7 +9,10 @@ record of what got done.
       ground jumper, fan plugged in backwards, moisture lead beside its pin (all three now on the page).
 - [x] Hotspot address: fixed (c116f95), the page loads at 192.168.4.<bin>; confirmed by phone on bin 48.
 - [x] Flasher writes the build settings (MOIST_PIN 26, no mic/light, ADS1115 + lux not fitted).
-- [ ] Humus Heroes still carries test settings: FAN_ON_S 2 / FAN_OFF_S 8 and NOT_CONNECTED_S 6.
+- [x] All 50 boards flashed 2026-12-01 as Bin 30 to Bin 80 (no 38: the bench board), picolab 0.2.3, class
+  settings in settings.base.json. No team names, class or room on any board.
+- [ ] Names for the 50 bins: set later (the bin's own page, or roster.csv plus a reflash). Period and room
+  are blank in the roster and on the boards until then.
 - [ ] Decide for the fleet: fan rule with no BME280 (humidity rule = power-on test only, or a timer in
       fleet.json "settings"), and NOT_CONNECTED_S (20 s of help cards after every show when no Burrow).
 - [ ] Not seen yet: a BME280 plugged in live (card + screen row + fan rule should appear by themselves).
