@@ -20,9 +20,9 @@
 #                           water (100 %).
 #
 # Two buttons on the board (a pin to GND each) do it by hand, without the
-# page: either button opens the menu at once; then MODE steps through it
-# (EMPTY, SHORT, ICE, M1 DRY, M1 WET, ..., EXIT) and DO IT takes the reading
-# for the item on the screen, right now
+# page: BOTH held 3 s open the menu; then A steps through it (EMPTY, SHORT,
+# ICE, M1 DRY, M1 WET, ..., EXIT) and B takes the reading for the item on the
+# screen, right now
 # (the middle of the next two seconds). Nothing is taken by itself in this
 # mode. It uses the numbers the page last sent (kept in calcfg.json), ends
 # LOCAL_MS after the last press, and the page takes over the moment it
@@ -94,43 +94,100 @@ def _middle(xs):
 
 
 class Button:
-  """A push button from a pin to GND (internal pull-up). poll() gives "press"
-  once per push. The push is caught by an interrupt the instant the pin goes
-  low, so a quick tap is never missed however busy the main loop is (reading
-  sensors, drawing the screen, a Wi-Fi push); poll() only collects it.
-  DEBOUNCE_MS: contact bounce and a second tap this soon count as one."""
+  """A push button from a pin to GND (internal pull-up). An interrupt notes
+  the instant it goes down and the instant it comes up, so a quick tap is
+  never missed however busy the main loop is; take() hands over one finished
+  tap as (down, up) tick times. Bounce (a "tap" shorter than MIN_MS) is dropped."""
 
-  DEBOUNCE_MS = 250
+  MIN_MS = 25
 
   def __init__(self, pin):
     import machine
     self.pin = machine.Pin(pin, machine.Pin.IN, machine.Pin.PULL_UP)
-    self._edge = None            # when the pin last went low (set in the interrupt)
-    self._last = None            # the push already reported
-    self._was = 1
+    self._down = None            # when it went down (it is still down)
+    self._tap = None             # the last finished tap: (down, up)
     try:
-      self.pin.irq(trigger=machine.Pin.IRQ_FALLING, handler=self._on)
+      self.pin.irq(trigger=machine.Pin.IRQ_FALLING | machine.Pin.IRQ_RISING, handler=self._on)
       self._irq = True
     except Exception:
-      self._irq = False          # no interrupts here (the tests): poll() watches the level itself
+      self._irq = False          # no interrupts here (the tests): take() watches the level itself
 
   def _on(self, pin):
-    self._edge = time.ticks_ms()
+    now = time.ticks_ms()
+    if not self.pin.value():
+      if self._down is None:
+        self._down = now
+    elif self._down is not None:
+      if time.ticks_diff(now, self._down) >= self.MIN_MS:
+        self._tap = (self._down, now)
+      self._down = None          # shorter than MIN_MS: contact bounce (going down or coming up), not a tap
+
+  def is_down(self):
+    return not self.pin.value()
+
+  def take(self):
+    if not self._irq:
+      self._on(self.pin)
+    elif self._down is not None and self.pin.value() and time.ticks_diff(time.ticks_ms(), self._down) >= self.MIN_MS:
+      self._on(self.pin)         # the release was lost in a bounce: it is up now
+    t, self._tap = self._tap, None
+    return t
+
+  def clear(self):
+    self._tap = None
+    self._down = None if self.pin.value() else self._down
+
+
+class Buttons:
+  """The bin's two buttons. poll() gives "a" or "b" for a tap (when the
+  button is let go), or "both" once when the two have been held together
+  HOLD_MS. A tap never fires from a two-button hold: not while it builds up,
+  and not from letting go afterwards (nothing counts until both are up and
+  QUIET_MS has passed), so entering the calibrate menu cannot also step it."""
+
+  HOLD_MS = 3000
+  QUIET_MS = 500
+
+  def __init__(self, pin_a, pin_b):
+    self.a, self.b = Button(pin_a), Button(pin_b)
+    self._both_at = None         # when both were first seen down
+    self._fired = False
+    self._chord = False          # a two-button hold is (or was just) going on
+    self._quiet_until = None
 
   def poll(self):
-    if not self._irq:
-      v = self.pin.value()
-      if self._was and not v:
-        self._edge = time.ticks_ms()
-      self._was = v
-    e = self._edge
-    if e is None:
+    now = time.ticks_ms()
+    da, db = self.a.is_down(), self.b.is_down()
+    if da and db:
+      self._chord = True
+      self._quiet_until = None
+      if self._both_at is None:
+        self._both_at = now
+      elif not self._fired and time.ticks_diff(now, self._both_at) >= self.HOLD_MS:
+        self._fired = True
+        return "both"
       return None
-    self._edge = None
-    if self._last is not None and time.ticks_diff(e, self._last) < self.DEBOUNCE_MS:
+    self._both_at = None
+    if self._chord:
+      self.a.take(); self.b.take()               # whatever the hold left behind is thrown away
+      if da or db:
+        self._quiet_until = None                 # one finger still down
+        return None
+      if self._quiet_until is None:
+        self._quiet_until = time.ticks_add(now, self.QUIET_MS)
+        return None
+      if time.ticks_diff(now, self._quiet_until) < 0:
+        return None
+      self._chord = self._fired = False
+      self._quiet_until = None
+      self.a.clear(); self.b.clear()
       return None
-    self._last = e
-    return "press"
+    ta, tb = self.a.take(), self.b.take()
+    if ta and tb:
+      return None                                # both tapped together, too briefly for a hold: nothing
+    if ta and db or tb and da:
+      return None                                # the other one is still down: the start of a hold
+    return "a" if ta else ("b" if tb else None)
 
 
 class CalMode:
@@ -220,17 +277,27 @@ class CalMode:
     return items + [("exit", "EXIT")]
 
   def button(self, which):
-    """"mode": open the menu, then the next item. "do": take the reading for
-    the item showing (or leave, on EXIT). A session the page runs is left alone."""
+    """"open": the menu (both buttons held). "mode": the next item. "do": take
+    the reading for the item showing (or leave, on EXIT). "exit": leave. A
+    session the page runs is left alone."""
     if self.mode != "off" and not self.local:
       return
     self._local_at = time.ticks_ms()
-    if self.mode == "off":                     # either button opens the menu
+    if which == "exit":
+      if self.mode != "off":
+        self.local = False
+        self._set_mode("off")
+      return
+    if self.mode == "off":
+      if which != "open":
+        return
       self.local = True
       self._local_n += 1
       self._new_session(-self._local_n)        # negative: never one of the page's sessions
       self.item, self._take, self.said = 0, None, ""
       return self._set_mode("manual")
+    if which == "open":
+      return
     if which == "mode":
       self.item = (self.item + 1) % len(self.menu())
       self._take = None
@@ -440,7 +507,7 @@ class CalMode:
       else:
         v = (self.now.get("moist") or {}).get(key[:6])
         live = "now --" if v is None else "now %.2f V" % v
-      return [r[:16] for r in ("CAL BY HAND", "> " + label, live, self.said, "", "A:next  B:do it")]
+      return [r[:16] for r in ("CAL BY HAND", "> " + label, live, self.said, "", "A:next  B:do it")]   # both 3 s: out
     rows = ["CAL: SHORT DIST" if self.mode == "short" else "CALIBRATE"]
     if "dist" in do:
       for key, label, true in (("dist_long", "EMPTY", self.cfg["dist_long_mm"]),

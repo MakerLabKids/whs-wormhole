@@ -387,3 +387,18 @@ d._card = ("T", ["l"]); d._card_queue = [("U", ["m"])]; d.interrupt(); d.oled.ca
 assert d._card is None and d._card_queue == [] and any(c[0] == "> SHORT 50mm" for c in d.oled.calls)
 print("interrupt OK")
 
+# ---- next_show(): button B while cycling plays the next show now, then the usual schedule
+d = fresh(["Dirt Nerds", "x"]); d.MOSTLY_DATA = True; d.HOLD_MS = 20000; d.shows = [ShowA, ShowB]
+run(d, 3000); assert d._show is None
+assert d.next_show() and d._show is not None and d._show.name == "A"
+run(d, 1500); assert d._show is None, "it ends by itself"
+t = 0
+while d._show is None and t < 25000: run(d, 100); t += 100
+assert 19000 <= t <= 21000 and d._show.name == "B", (t, d._show)     # 20 s of readings, then the one after
+d0 = fresh(["x", "y"]); assert d0.next_show() is False               # no shows: nothing
+# flash(): a short card, then back to the readings
+d = fresh(["Dirt Nerds", "SOIL: 21C"]); d.flash("READINGS ONLY", ["", "B: shows again"])
+assert d._card and d._card[0] == "READINGS ONLY"
+run(d, 1600); assert d._card is None
+print("next show + flash OK")
+

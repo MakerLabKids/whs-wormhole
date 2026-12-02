@@ -463,6 +463,21 @@ class Display:
     self._mq, self._x = False, None
     self._hold_at = time.ticks_ms()
 
+  def next_show(self):
+    """Play the next show now (a button asked for it); the usual schedule
+    carries on after it. False when there are no shows."""
+    if not self.shows or not self.oled:
+      return False
+    self.interrupt()
+    self._start_show(self.shows[self._show_idx % len(self.shows)], time.ticks_ms())
+    self._show_idx += 1
+    return True
+
+  def flash(self, title, lines, ms=1500):
+    """A short card right now (what a button press just did), then the screen as it was."""
+    if self.oled:
+      self._put_card((title, lines, ms), time.ticks_ms())
+
   def notice(self, title, lines):
     """Show a card as soon as nothing is playing (now, if the name or the
     marquee is up; after the current show, card or boot step otherwise)."""

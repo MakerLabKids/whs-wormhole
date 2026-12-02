@@ -62,12 +62,15 @@ LIGHT_PIN = 28        # GL5528 photoresistor divider; native ADC pin (default GP
 SERVO_BIG_PIN = 16    # MG995; own 5V supply, grounds joined (default GP16)
 SERVO_SMALL_PIN = 17  # SG90; VBUS power is fine (default GP17)
 RELAY_PIN = 15        # relay module IN (default GP15)
-# Calibrate by hand: two buttons, each from its pin to GND (no resistor; nothing fitted = nothing
-# happens). Chosen for two-pin buttons that span three holes: each sits with one leg on a GND pin.
+# Two buttons, each from its pin to GND (no resistor; nothing fitted = nothing happens). Chosen for
+# two-pin buttons that span three holes: each sits with one leg on a GND pin.
 #   A: holes 8 (GND) and 10 (GP7)      B: holes 11 (GP8) and 13 (GND)     (side by side, left edge)
 # NEVER bridge holes 36-38 or 38-40 (3V3 / VBUS to GND: a short), and 28-30 is a reset button.
-BTN_MODE_PIN = 7      # A: open the calibrate menu, then step to the next item (..., EXIT)
-BTN_DO_PIN = 8        # B: do it: take the reading for the item on the screen
+#   A            the screen stays on the readings (no shows, no cards)
+#   B            the usual cycle again; pressed while cycling: the next show, now
+#   A + B, 3 s   the calibrate menu (then A = next item, B = do it; both 3 s again or EXIT = out)
+BTN_MODE_PIN = 7      # A
+BTN_DO_PIN = 8        # B
 # THE FAN hangs off the relay pin above through a 2N2222 transistor switch (a pin gives a few
 # mA, the fan wants 200: see the README and docs/wiring/fan.svg).
 # Every FAN_EVERY_MIN minutes, if the bin's humidity (the inside BME280) is over
@@ -167,8 +170,8 @@ SETTINGS = settings.Settings(globals(), [
     ("SERVO_BIG_PIN", "pin", "Pins", "big servo signal"),
     ("SERVO_SMALL_PIN", "pin", "Pins", "small servo signal"),
     ("RELAY_PIN", "pin", "Pins", "fan switch (or relay) signal"),
-    ("BTN_MODE_PIN", "pin", "Pins", "calibrate button A: next item (to GND)"),
-    ("BTN_DO_PIN", "pin", "Pins", "calibrate button B: do it (to GND)"),
+    ("BTN_MODE_PIN", "pin", "Pins", "button A: readings only / next item (to GND)"),
+    ("BTN_DO_PIN", "pin", "Pins", "button B: shows / do it (to GND)"),
     ("SERVO_DPS", "int", "Servos", "servo speed, degrees per second", 10, 2000),
     ("ELEVATION_M", "int", "Air", "height above sea level, metres (0 = no correction)", -500, 5000),
     ("MARQUEE", "text", "Screen", "the line that scrolls past (empty = none)", 0, 120),
@@ -724,14 +727,13 @@ if WORM_SHOWS:
     _extra_hooks.append(shows_sync.push_fields)
   except Exception as e:
     picolab.log("website shows skipped:", e)
-cal_mode = btn_mode = btn_do = None
+cal_mode = buttons = None
 try:
   import calmode                     # calibrate mode, switched on from the teacher's page (lib/calmode.py)
   cal_mode = calmode.CalMode(cal, moist_dry_v=MOIST_DRY_V, moist_wet_v=MOIST_WET_V, log=picolab.log)
   _reply_hooks.append(cal_mode.on_reply)
   _extra_hooks.append(cal_mode.push_fields)
-  btn_mode = calmode.Button(BTN_MODE_PIN)
-  btn_do = calmode.Button(BTN_DO_PIN)
+  buttons = calmode.Buttons(BTN_MODE_PIN, BTN_DO_PIN)
 except Exception as e:
   picolab.log("calibrate mode skipped:", e)
 code_ota = None
@@ -824,7 +826,8 @@ app.announce("Worm Bin Command Center Active!")
 # by itself.) This is what stops the "address already in use" headache.
 _loop_t0 = time.ticks_ms()
 _settings_ok = False
-_cal_parked = None                # the shows, put aside while calibrate mode has the screen
+_parked = None                    # the shows, marquee and cards, put aside while the screen is readings-only or the calibrate menu
+data_only = False                 # button A: the screen stays on the readings
 try:
   while True:
     if not _settings_ok and time.ticks_diff(time.ticks_ms(), _loop_t0) > 60000:
@@ -840,19 +843,37 @@ try:
     servo_big.step()      # ramp the servos toward their targets every pass
     servo_small.step()
     display.tick()        # the title marquee and the worm shows, between sensor sweeps
-    _pressed = None
-    if btn_mode and btn_mode.poll() == "press":
-      _pressed = "mode"
-    if btn_do and btn_do.poll() == "press":
-      _pressed = "do"
-    if _pressed:
-      cal_mode.button(_pressed)
-      if cal_mode.active():              # the menu, NOW: whatever was playing is dropped
-        if _cal_parked is None:
-          _cal_parked = (display.shows, display.marquee, display.cards)
-          display.shows = display.marquee = display.cards = None
+    ev = buttons.poll() if buttons else None
+    if ev:
+      in_cal = cal_mode.active()
+      if ev == "both":                     # held 3 s: the calibrate menu, or out of it
+        cal_mode.button("exit" if in_cal else "open")
+      elif in_cal:
+        cal_mode.button("mode" if ev == "a" else "do")
+      elif ev == "a":                      # the readings, and nothing else
+        data_only = True
+      elif data_only:                      # B: the usual cycle again
+        data_only = False
+      else:                                # B while cycling: the next show, now
+        display.next_show()
+        ev = None
+      if ev:
         display.interrupt()
-        display.show(cal_mode.lines())
+        if cal_mode.active() or data_only:
+          if _parked is None:              # no shows, marquee or cards over it
+            _parked = (display.shows, display.marquee, display.cards)
+            display.shows = display.marquee = display.cards = None
+        elif _parked is not None:
+          display.shows, display.marquee, display.cards = _parked
+          _parked = None
+        if cal_mode.active():
+          display.show(cal_mode.lines())
+        elif in_cal:
+          display.flash("CALIBRATE", ["", "closed"])
+        elif ev == "a":
+          display.flash("READINGS ONLY", ["", "B: shows again"])
+        else:
+          display.flash("SHOWS ON", ["", "B again: next show"])
     if not tick.ready():
       continue
 
@@ -887,15 +908,15 @@ try:
                     moist=dict((k[:-2], d[k]) for k in ("moist1_v", "moist2_v") if d.get(k) is not None),
                     probes=dict(PROBE_RAW))
       app._push_due = min(app._push_due, picolab.uptime_s() + CAL_PUSH_S)
-      if _cal_parked is None:            # no worm shows or marquee over the calibrate screen
-        _cal_parked = (display.shows, display.marquee, display.cards)
+      if _parked is None:                # no worm shows or marquee over the calibrate screen
+        _parked = (display.shows, display.marquee, display.cards)
         display.shows = display.marquee = display.cards = None
       display.show(cal_mode.lines())
       gc.collect()
       continue
-    if _cal_parked is not None:
-      display.shows, display.marquee, display.cards = _cal_parked
-      _cal_parked = None
+    if _parked is not None and not data_only:   # calibrate mode ended (the page's, or its own time ran out)
+      display.shows, display.marquee, display.cards = _parked
+      _parked = None
     # One screen if everything reporting fits; otherwise page through what
     # exists, advancing only when the current page's dwell has elapsed.
     rows = screen_rows(d)
