@@ -459,7 +459,14 @@ def wait_for_board(rn, fleet, seen_ports, dry=False):
             time.sleep(4)
         if bootsel_usb_devices() and not bootsel_mounts():
             print("\n  BOOTSEL board on USB (no drive mounted): loading %s with picotool" % os.path.basename(uf2))
-            if dry or picotool_load(uf2):
+            time.sleep(0 if dry else 2)          # just plugged in: its USB link needs a moment
+            try:
+                loaded = dry or picotool_load(uf2)
+            except RuntimeError as e:            # not ready yet, or pulled out: say so and look again
+                print("  !! %s\n  trying again (replug it with BOOTSEL held if this repeats)" % e)
+                time.sleep(3)
+                continue
+            if loaded:
                 print("  waiting for MicroPython to come up...")
                 time.sleep(4)
             else:
