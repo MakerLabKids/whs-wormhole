@@ -371,6 +371,7 @@ class Display:
     self._notice = None               # a card to show at the next chance (notice())
     # boot(steps): a one-off sequence played before the cycle starts; see boot()
     self._boot = None
+    self._boot_data = False       # a "data" boot step is up: show() draws the readings
     self._boot_at = 0
     self._boot_ms = 0
     self._show = None                 # the show now playing (an instance), else None
@@ -449,7 +450,7 @@ class Display:
     if title and not self._title_seen:          # the first titled screen starts the first hold
       self._title_seen, self._hold_at = True, time.ticks_ms()
     self._lines, self._bar, self._title = lines, bar, title
-    if not self._show and not self._card and not self._boot:   # a show, a card or the boot sequence keeps the screen
+    if not self._show and not self._card and (not self._boot or self._boot_data):   # a show, a card or the boot sequence keeps the screen
       self._draw()
 
   def interrupt(self):
@@ -460,6 +461,7 @@ class Display:
     self._card_queue = []
     self._notice = None
     self._boot = None
+    self._boot_data = False
     self._mq, self._x = False, None
     self._hold_at = time.ticks_ms()
 
@@ -503,6 +505,7 @@ class Display:
     """Play a one-off sequence, then start the cycle with a fresh hold.
     Each step is one of
       ("hold", ms)                  keep whatever is on the screen
+      ("data", ms)                  the readings, live: every show() draws (data before logos)
       ("card", title, lines, ms)    a card like a message's (title "" for none)
       ("show", cls)                 a show, full length
       ("cards", fn)                 fn() -> [(title, lines)], CARD_MS each (the boot messages)
@@ -513,12 +516,16 @@ class Display:
 
   def _boot_next(self, now):
     """Start the next boot step; at the end, the cycle."""
+    self._boot_data = False
     while self._boot:
       step = self._boot.pop(0)
       kind = step[0]
-      if kind == "hold":
+      if kind in ("hold", "data"):
         if step[1] > 0:
           self._boot_at, self._boot_ms = now, step[1]
+          self._boot_data = kind == "data"
+          if self._boot_data and self._lines:
+            self._draw()
           return
       elif kind == "card":
         if step[3] > 0:

@@ -284,6 +284,21 @@ d.show(["Dirt Nerds", "x"])
 while d._card: run(d, 10)
 assert d._boot is None and fan == [True, False, True, "off"], fan
 d = fresh(["Dirt Nerds", "x"]); d.boot([("call", lambda: 1 / 0)]); assert d._boot is None   # a failing call never stops the boot
+# a "data" step: the readings are drawn live during it (data before logos), then the rest waits as usual
+d = D(); d.oled = FakeOled(); d.marquee = "m"; d.shows = [ShowA]; d.cards = lambda: None
+d.show(["Dirt Nerds", "SOIL: --"])
+d.boot([("data", 10000), ("card", "", ["AND..."], 500)])
+assert d._boot_data and d._card is None
+d.oled.calls = []; d.show(["Dirt Nerds", "SOIL: 21.5C"])
+assert any(c[0] == "SOIL: 21.5C" for c in d.oled.calls), d.oled.calls
+run(d, 9980); assert d._boot_data and d._card is None and not d._mq, "ten seconds of readings, no marquee over them"
+run(d, 30); assert d._card == ("", ["AND..."]) and not d._boot_data
+d.oled.calls = []; d.show(["Dirt Nerds", "SOIL: 22.0C"])
+assert not any(c[0] == "SOIL: 22.0C" for c in d.oled.calls), "after the data step the sequence keeps the screen"
+t0 = faketime.ticks_ms()
+while d._card: run(d, 10)
+assert abs(faketime.ticks_diff(faketime.ticks_ms(), t0) - 500) <= 20 and d._boot is None
+d = D(); d.oled = FakeOled(); d.show(["Dirt Nerds", "x"]); d.boot([("data", 10000)]); d.interrupt(); assert not d._boot_data
 print("boot sequence OK")
 
 # ---- the status icon (bottom right) and notices ----

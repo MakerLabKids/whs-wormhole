@@ -141,8 +141,9 @@ class MakerLab:
 
 
 class MakerLabStill(MakerLab):
-  """The picture, held one second (the power-on sequence)."""
-  frames = 20
+  """The picture, held one second (the power-on sequence). A full-screen picture draws at about
+  13 frames a second on the board (20 frames took 1.55 s, measured), so 13 frames."""
+  frames = 13
   wipe = 0
 
 

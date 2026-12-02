@@ -66,3 +66,16 @@ assert 72 <= ons <= 88, "about 2 s in every 10 on: %d quarter-seconds of 400" % 
 g["FAN_ON_S"] = 0
 print("fan timer OK")
 
+
+# ---- the power-on test: 2 s on, 2 s off while the first readings are up (10 s), then off ----
+g["FAN_ON_S"], g["FAN_OFF_S"] = 60, 840
+p5 = Pin(); f5 = g["Fan"](p5); f5.pulse(2000, 2000, 10000)
+seen = []
+for i in range(48):                     # 12 s in quarter seconds
+  assert f5.row(None) == ("FAN: ON (test)" if p5.v else "FAN: off (test)") or i >= 40, f5.row(None)
+  seen.append(p5.v); faketime.advance(0.25); f5.poll(None)
+assert seen[:40] == ([1] * 8 + [0] * 8) * 2 + [1] * 8, seen
+assert seen[40:] == [0] * 8 and f5._pulse is None, "off when the ten seconds are over"
+assert f5.row(None).startswith("FAN: on in 1"), f5.row(None)   # then the timer's countdown
+g["FAN_ON_S"], g["FAN_OFF_S"] = 0, 8
+print("fan power-on test OK")

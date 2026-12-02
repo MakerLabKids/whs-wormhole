@@ -82,7 +82,7 @@ FAN_HUMID_PCT = 80    # default 80 %
 FAN_EVERY_MIN = 15    # default 15 minutes
 FAN_RUN_S = 60        # default 60 seconds
 FAN_BOOT_DEMO = False # True: flip it with every power-on screen (short bursts: it only twitches)
-FAN_BOOT_S = 10       # power-on test: full on this many seconds (default 10)
+FAN_BOOT_S = 10       # power-on test: 2 s on, 2 s off while the first readings are up (BOOT_DATA_MS); 0 = no test
 # A plain timer instead of the humidity check (for a bin with no BME280, or to test the fan):
 # FAN_ON_S seconds on, FAN_OFF_S seconds off, round and round. FAN_ON_S = 0: use the humidity check.
 FAN_ON_S = 0          # default 0 = no timer
@@ -111,9 +111,11 @@ READ_EVERY_MS = 500   # sensor sweep cadence (default 500 ms)
 # have time to shine a light on a sensor and watch it react.
 PAGE_SEC_LIGHT = 10   # a page with a light sensor (shine a light, watch it move)
 PAGE_SEC_SENSOR = 5   # any other page
-# The screen. Power-on: WOODSTOCK HIGH SCHOOL (2 s), the wolverine zooms
-# in with the name (5 s), "AND..." (1 s), MAKER LAB KIDS (2 s), the gear
-# (1 s), then any message flagged for power-on. Then forever: the team
+# The screen. Power-on: the READINGS first, live, for 10 s (soil temperature,
+# moisture, distance and the fan, each with -- until its part answers: a team
+# testing as it builds sees its wiring at once). Then WOODSTOCK HIGH SCHOOL
+# (2 s), the wolverine zooms in with the name (5 s), "AND..." (0.5 s), MAKER
+# LAB KIDS (1 s), the gear (1 s), then any message flagged for power-on. Then forever: the team
 # name 5 s, this line scrolls through, the name 5 s, one of the shows (the
 # ten worm shows in lib/wormshow.py and the team's own pictures and videos
 # in shows/*.pbm; shows.txt picks which and in what order, see lib/pbmshow.py
@@ -121,9 +123,10 @@ PAGE_SEC_SENSOR = 5   # any other page
 # message if the team left one, and again from the name. "" turns the
 # marquee off, False the shows; a name too long for the screen scrolls
 # instead of holding, and still gets its 5 s.
+BOOT_DATA_MS = 10000  # the readings, before anything else
 BOOT_CARD_MS = 2000   # the school card
-BOOT_AND_MS = 1000    # "AND..."
-BOOT_MLK_MS = 2000    # the MAKER LAB KIDS card
+BOOT_AND_MS = 500     # "AND..."
+BOOT_MLK_MS = 1000    # the MAKER LAB KIDS card
 MARQUEE = "Woodstock High School and Maker Lab Kids - Vermiculture PBL by:"
 WORM_SHOWS = True
 # Messages from the dashboard (three slots, PIN): one shows after each
@@ -159,7 +162,7 @@ SETTINGS = settings.Settings(globals(), [
     ("FAN_ON_S", "int", "Fan", "timer: run this many seconds (0 = use the humidity check)", 0, 3600),
     ("FAN_OFF_S", "int", "Fan", "timer: then rest this many seconds", 1, 86400),
     ("FAN_BOOT_DEMO", "bool", "Fan", "power-on: flip it with every screen (off: a short run)"),
-    ("FAN_BOOT_S", "int", "Fan", "power-on run when the demo is off, seconds", 0, 30),
+    ("FAN_BOOT_S", "int", "Fan", "power-on test (2 s on, 2 s off with the first readings); 0 = none", 0, 30),
     ("MOIST_DRY_V", "num", "Soil moisture", "probe dry in air, volts", 0, 3.3),
     ("MOIST_WET_V", "num", "Soil moisture", "probe in water, volts", 0, 3.3),
     ("NOT_FITTED", "parts", "Parts", "parts this bin does not have"),
@@ -180,6 +183,7 @@ SETTINGS = settings.Settings(globals(), [
     ("MESSAGE_S", "int", "Screen", "seconds each message stays up", 1, 60),
     ("PAGE_SEC_SENSOR", "int", "Screen", "seconds per page of readings", 1, 60),
     ("PAGE_SEC_LIGHT", "int", "Screen", "seconds per page with a light sensor", 1, 60),
+    ("BOOT_DATA_MS", "int", "Screen", "power-on: the readings first, ms", 0, 60000),
     ("BOOT_CARD_MS", "int", "Screen", "power-on: school card, ms", 0, 20000),
     ("BOOT_AND_MS", "int", "Screen", "power-on: AND..., ms", 0, 20000),
     ("BOOT_MLK_MS", "int", "Screen", "power-on: MAKER LAB KIDS, ms", 0, 20000),
@@ -509,12 +513,19 @@ class Fan:
   def __init__(self, pin):
     self.pin = pin
     self.until = None              # ticks when a timed run ends
+    self._pulse = None             # (start, on ms, off ms, total ms): the power-on test
     self.next = time.ticks_add(time.ticks_ms(), (FAN_BOOT_S + FAN_OFF_S) * 1000 if FAN_ON_S else 60000)   # first check a minute in: readings settled
 
   def run(self, ms, why):
     self.pin.value(1)
     self.until = time.ticks_add(time.ticks_ms(), ms)
     picolab.log("Fan on %d s: %s" % (ms // 1000, why))
+
+  def pulse(self, on_ms, off_ms, total_ms):
+    """The power-on test: on, off, on... for total_ms, then off (poll() drives it)."""
+    self._pulse = (time.ticks_ms(), on_ms, off_ms, total_ms)
+    self.pin.value(1)
+    picolab.log("Fan test: %d s on, %d s off, for %d s" % (on_ms // 1000, off_ms // 1000, total_ms // 1000))
 
   def toggle(self):
     self.pin.value(0 if self.pin.value() else 1)
@@ -528,6 +539,8 @@ class Fan:
     next check is and what would start it. No humidity reading (no BME280 inside
     the bin) means the check can never start it: say so."""
     now = time.ticks_ms()
+    if self._pulse:
+      return "FAN: ON (test)" if self.pin.value() else "FAN: off (test)"
     if self.until is not None:
       return "FAN: ON %ds" % max(0, time.ticks_diff(self.until, now) // 1000)
     if self.pin.value():
@@ -541,6 +554,14 @@ class Fan:
 
   def poll(self, hum):
     now = time.ticks_ms()
+    if self._pulse:
+      t0, on_ms, off_ms, total = self._pulse
+      t = time.ticks_diff(now, t0)
+      if t < total:
+        self.pin.value(1 if t % (on_ms + off_ms) < on_ms else 0)
+        return
+      self._pulse = None
+      self.off()
     if self.until is not None and time.ticks_diff(now, self.until) >= 0:
       self.off()
       if not FAN_ON_S:
@@ -697,33 +718,48 @@ if WORM_SHOWS:
       display.shows = wormshow.SHOWS
   except Exception as e:
     picolab.log("worm shows skipped:", e)
-# The power-on sequence, step 1: the school card goes up now and stays
-# while Wi-Fi joins (at least BOOT_CARD_MS); display.boot() below plays
-# the rest once the parts that need the network exist.
-display.show([
-    "",
-    "   WOODSTOCK",
-    "  HIGH SCHOOL",
-    "",
-    "",
-    " Wormhole v" + picolab.VERSION,
-], title=False)
-boot_card_at = time.ticks_ms()
-
-# The power-on sequence plays WHILE the board joins Wi-Fi (that takes 15 s or more): the school card
-# holds BOOT_CARD_MS, then the shows and cards run from the join's waits (picolab.IDLE). The boot
+# The power-on sequence. The readings come first and stay BOOT_DATA_MS, live: the parts are read
+# from here while the board joins Wi-Fi (that takes 15 s or more; picolab.IDLE runs in its waits),
+# and by the main loop once that is up. Then the school card, the shows and cards. The boot
 # messages are added once the message slots exist, below.
-boot_steps = [("hold", BOOT_CARD_MS - time.ticks_diff(time.ticks_ms(), boot_card_at))]
+def boot_rows(d):
+  """The first screen: the four things every bin is built with, each with -- until it answers."""
+  have = dict((text.split(":")[0], text) for text, _ in screen_rows(d))
+  rows = [have.get(k, k + ": --") for k in ("SOIL", "MOIST", "DIST")]
+  if fan:
+    rows.append(fan.row(d.get("in_hum_pct")))
+  return rows
+
+
+_boot_read = picolab.Throttle(READ_EVERY_MS)
+def boot_data():
+  """Read the parts and draw the first screen (only while the readings step is up)."""
+  if not display._boot_data or not _boot_read.ready():
+    return
+  d = {}
+  for s in PARTS + [DS]:
+    try:
+      s.poll()
+    except Exception:
+      pass
+    if s.data:
+      d.update(s.data)
+  display.show([picolab.station_name()] + boot_rows(d))
+
+
+boot_steps = [("data", BOOT_DATA_MS),
+              ("card", "", ["WOODSTOCK", "HIGH SCHOOL", "", "Wormhole v" + picolab.VERSION], BOOT_CARD_MS)]
+display.show([picolab.station_name()] + boot_rows({}))
 if WORM_SHOWS:
   boot_steps += [("show", wormshow.School), ("card", "", ["AND..."], BOOT_AND_MS),
                  ("card", "", ["MAKER LAB KIDS"], BOOT_MLK_MS), ("show", wormshow.MakerLabStill)]
 if fan and FAN_BOOT_DEMO:
   # the fan flips on, off, on... with every screen of the power-on sequence, and ends off
   boot_steps = [x for st in boot_steps for x in (("call", fan.toggle), st)] + [("call", fan.off)]
-elif fan:
-  fan.run(FAN_BOOT_S * 1000, "power-on check")
+elif fan and FAN_BOOT_S:
+  fan.pulse(2000, 2000, BOOT_DATA_MS or FAN_BOOT_S * 1000)   # 2 s on, 2 s off while the first readings are up
 display.boot(boot_steps)
-picolab.IDLE = lambda: (display.tick(), fan and fan.poll(None))
+picolab.IDLE = lambda: (display.tick(), fan and fan.poll(None), boot_data())
 
 light = picolab.StatusLight()
 app = picolab.WebApp()
@@ -859,6 +895,8 @@ try:
     servo_big.step()      # ramp the servos toward their targets every pass
     servo_small.step()
     display.tick()        # the title marquee and the worm shows, between sensor sweeps
+    if fan and fan._pulse:
+      fan.poll(None)                    # the power-on test keeps its 2 s beat between sensor reads
     ev = buttons.poll() if buttons else None
     if ev:
       in_cal = cal_mode.active()
@@ -949,6 +987,8 @@ try:
       page_deadline = time.ticks_add(now, screen_dwell(pages[page]) * 1000)
     title = app.ssid if len(pages) == 1 else app.ssid + " %d/%d" % (page + 1, len(pages))
     lines = [title] + [text for text, _ in pages[page]]
+    if display._boot_data:             # the first screen: the four readings every bin has, -- if missing
+      lines = [app.ssid] + boot_rows(d)
     display.show(lines)
 
     if heartbeat.ready():
