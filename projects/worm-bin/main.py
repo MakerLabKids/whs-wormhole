@@ -111,11 +111,13 @@ READ_EVERY_MS = 500   # sensor sweep cadence (default 500 ms)
 # have time to shine a light on a sensor and watch it react.
 PAGE_SEC_LIGHT = 10   # a page with a light sensor (shine a light, watch it move)
 PAGE_SEC_SENSOR = 5   # any other page
-# The screen. Power-on: the READINGS first, live, for 10 s (soil temperature,
+# The screen. Power-on: the READINGS first, live, for 15 s (soil temperature,
 # moisture, distance and the fan, each with -- until its part answers: a team
-# testing as it builds sees its wiring at once). Then WOODSTOCK HIGH SCHOOL
-# (2 s), the wolverine zooms in with the name (5 s), "AND..." (0.5 s), MAKER
-# LAB KIDS (1 s), the gear (1 s), then any message flagged for power-on. Then forever: the team
+# testing as it builds sees its wiring at once; the parts take a few seconds
+# to report). Then the wolverine zooms in with the school's name (5 s), the
+# readings again for 10 s, any message flagged for power-on, and the cycle
+# starts with a show. The cards (school, "AND...", MAKER LAB KIDS and its gear)
+# are off (0 ms); give them a time to bring them back. Then forever: the team
 # name 5 s, this line scrolls through, the name 5 s, one of the shows (the
 # ten worm shows in lib/wormshow.py and the team's own pictures and videos
 # in shows/*.pbm; shows.txt picks which and in what order, see lib/pbmshow.py
@@ -123,10 +125,11 @@ PAGE_SEC_SENSOR = 5   # any other page
 # message if the team left one, and again from the name. "" turns the
 # marquee off, False the shows; a name too long for the screen scrolls
 # instead of holding, and still gets its 5 s.
-BOOT_DATA_MS = 10000  # the readings, before anything else
-BOOT_CARD_MS = 2000   # the school card
-BOOT_AND_MS = 500     # "AND..."
-BOOT_MLK_MS = 1000    # the MAKER LAB KIDS card
+BOOT_DATA_MS = 15000  # the readings, before anything else
+BOOT_DATA2_MS = 10000 # the readings again, after the school's logo
+BOOT_CARD_MS = 0      # the school card (0: none)
+BOOT_AND_MS = 0       # "AND..." (0: none)
+BOOT_MLK_MS = 0       # the MAKER LAB KIDS card and its gear (0: none)
 MARQUEE = "Woodstock High School and Maker Lab Kids - Vermiculture PBL by:"
 WORM_SHOWS = True
 # Messages from the dashboard (three slots, PIN): one shows after each
@@ -184,6 +187,7 @@ SETTINGS = settings.Settings(globals(), [
     ("PAGE_SEC_SENSOR", "int", "Screen", "seconds per page of readings", 1, 60),
     ("PAGE_SEC_LIGHT", "int", "Screen", "seconds per page with a light sensor", 1, 60),
     ("BOOT_DATA_MS", "int", "Screen", "power-on: the readings first, ms", 0, 60000),
+    ("BOOT_DATA2_MS", "int", "Screen", "power-on: the readings again after the school logo, ms", 0, 60000),
     ("BOOT_CARD_MS", "int", "Screen", "power-on: school card, ms", 0, 20000),
     ("BOOT_AND_MS", "int", "Screen", "power-on: AND..., ms", 0, 20000),
     ("BOOT_MLK_MS", "int", "Screen", "power-on: MAKER LAB KIDS, ms", 0, 20000),
@@ -752,7 +756,10 @@ boot_steps = [("data", BOOT_DATA_MS),
 display.show([picolab.station_name()] + boot_rows({}))
 if WORM_SHOWS:
   boot_steps += [("show", wormshow.School), ("card", "", ["AND..."], BOOT_AND_MS),
-                 ("card", "", ["MAKER LAB KIDS"], BOOT_MLK_MS), ("show", wormshow.MakerLabStill)]
+                 ("card", "", ["MAKER LAB KIDS"], BOOT_MLK_MS)]
+  if BOOT_MLK_MS:
+    boot_steps.append(("show", wormshow.MakerLabStill))
+boot_steps.append(("data", BOOT_DATA2_MS))
 if fan and FAN_BOOT_DEMO:
   # the fan flips on, off, on... with every screen of the power-on sequence, and ends off
   boot_steps = [x for st in boot_steps for x in (("call", fan.toggle), st)] + [("call", fan.off)]
@@ -861,7 +868,7 @@ if BLUETOOTH:
 # The boot messages close the power-on sequence (started above, before the Wi-Fi join): after
 # whatever is still playing, or straight away if it already finished.
 if display._boot is not None:
-  display._boot.append(("cards", messages.boot_cards))
+  display._boot += [("cards", messages.boot_cards), ("cycle",)]
 else:
   display.boot([("cards", messages.boot_cards)])
 tick = picolab.Throttle(READ_EVERY_MS)

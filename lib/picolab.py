@@ -510,6 +510,8 @@ class Display:
       ("show", cls)                 a show, full length
       ("cards", fn)                 fn() -> [(title, lines)], CARD_MS each (the boot messages)
       ("call", fn)                  run fn() and go straight on (the fan's toggle on each screen)
+      ("cycle",)                    the end, and straight into what follows a stretch of readings
+                                    (a show), not a fresh HOLD_MS of them
     tick() drives it, so the loop keeps running underneath."""
     self._boot = list(steps)
     self._boot_next(time.ticks_ms())
@@ -547,6 +549,12 @@ class Display:
           step[1]()
         except Exception as e:
           log("boot call:", e)
+      elif kind == "cycle":
+        self._boot = None
+        self._hold_at, self._x = now, None
+        if not self._pop_notice(now) and not self._after_hold(now) and self._lines:
+          self._draw()
+        return
     self._boot = None
     self._hold_at, self._x = now, None
     if self._pop_notice(now):

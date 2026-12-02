@@ -299,6 +299,12 @@ t0 = faketime.ticks_ms()
 while d._card: run(d, 10)
 assert abs(faketime.ticks_diff(faketime.ticks_ms(), t0) - 500) <= 20 and d._boot is None
 d = D(); d.oled = FakeOled(); d.show(["Dirt Nerds", "x"]); d.boot([("data", 10000)]); d.interrupt(); assert not d._boot_data
+# "cycle": the sequence ends straight into a show (the readings were just up), not a fresh hold
+d = D(); d.oled = FakeOled(); d.shows = [ShowA]; d.cards = lambda: None; d.MOSTLY_DATA = True
+d.show(["Dirt Nerds", "x"]); d.boot([("data", 1000), ("cycle",)])
+run(d, 990); assert d._show is None and d._boot_data
+run(d, 20); assert d._show and d._show.name == "A" and d._boot is None and not d._boot_data
+d = D(); d.oled = FakeOled(); d.show(["Dirt Nerds", "x"]); d.boot([("cycle",)]); assert d._boot is None and d._show is None   # no shows: the readings
 print("boot sequence OK")
 
 # ---- the status icon (bottom right) and notices ----
