@@ -83,6 +83,13 @@ class FlashTest(unittest.TestCase):
         for local, _ in pairs:
             self.assertTrue(os.path.exists(local), local)
 
+    def test_a_row_with_no_class_or_room_flashes(self):
+        # the roster can leave period and room blank (not decided yet): the board gets its name and number only
+        rows = [{"team": "Bin 30", "period": "", "bin": "30", "room": "", "uid": "", "flashed_at": "", "version": "", "notes": ""}]
+        rn = flash.FakeRunner()
+        row = flash.flash_one(rn, "/dev/ttyFAKE0", self.fleet, rows, "pw", dry=True)
+        self.assertEqual((row["team"], row["uid"]), ("Bin 30", rn.uid))
+
     def test_dry_run_flash_leaves_roster_untouched(self):
         rows = flash.init_roster(self.fleet)
         rn = flash.FakeRunner()

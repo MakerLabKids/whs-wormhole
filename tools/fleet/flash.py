@@ -379,8 +379,8 @@ def flash_one(rn, port, fleet, rows, password, dry=False):
     if not valid_octet(row["bin"]):
         raise RuntimeError("bin %r for %s cannot be an address (2-99, not 10, not 16-23): run --renumber"
                            % (row["bin"], team))
-    print("  board %s -> %s (period %s, bin %s, room %s)%s" % (
-        uid, team, row["period"], row["bin"], row["room"], "" if is_new else "  [already in roster: re-flash]"))
+    where = "period %s, bin %s, room %s" % (row["period"], row["bin"], row["room"]) if row.get("period") else "bin %s" % row["bin"]
+    print("  board %s -> %s (%s)%s" % (uid, team, where, "" if is_new else "  [already in roster: re-flash]"))
 
     if fleet.get("wipe_first", True):
         rn.run("connect", port, "run", os.path.join(REPO, "tools", "wipe.py"), timeout=120)
@@ -398,7 +398,10 @@ def flash_one(rn, port, fleet, rows, password, dry=False):
     with tempfile.TemporaryDirectory() as td:
         put_text(rn, port, "wifi.json", json.dumps({"ssid": fleet["ssid"], "password": password,
                                                     "rescue": fleet.get("rescue", "wormmaster")}) + "\n", td)
-        b = {"team": team, "period": int(row["period"]), "bin": int(row["bin"]), "room": int(row["room"])}
+        b = {"team": team, "bin": int(row["bin"])}
+        for k in ("period", "room"):          # blank in the roster: not decided yet, so not on the board
+            if str(row.get(k) or "").strip():
+                b[k] = int(row[k])
         if fleet.get("teacher_pin"):
             b["teacher_pin"] = str(fleet["teacher_pin"])      # unlocks a locked name on a board; never shown
         put_text(rn, port, "bin.json", json.dumps(b) + "\n", td)
