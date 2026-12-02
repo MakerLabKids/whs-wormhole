@@ -759,7 +759,6 @@ projects["fan"] = () => {
     "5. The fan's RED wire to VBUS, pin 40 (5V, not 3V3).",
     "6. The diode ACROSS the fan: one leg on the red wire, one on",
     "    the black wire, the STRIPE on the red side.",
-    "Label says P2N2222A? Its legs are C B E: swap the outer two.",
   ];
   const lx = 870, ly = 455;
   let leg = `<rect x="${lx - 14}" y="${ly - 26}" width="330" height="${36 + steps.length * 19}" rx="9" fill="#FFFFFF" stroke="#E1E8EF" stroke-width="1.5"/>`;
@@ -1065,7 +1064,7 @@ projects["worm-bin-breadboard"] = () => {
   s += note(ry(8) + 2, ["Buttons (optional), column a", "A: rows 8 + 10", "B: rows 11 + 13", "one leg of each is on a GND pin"], COLX.a - 15, ry(9));
   s += note(ry(17), ["Jumper b18 to b23", "GND for the transistor's E leg"], COLX.b - 6, ry(20));
   s += note(ry(21), ["470 ohm, a20 to a24", "yellow violet brown gold", "GP15 to the middle leg (B)"], COLX.a - 8, ry(22));
-  s += note(ry(25) + 4, ["2N2222 in c23, c24, c25", "FLAT FACE TOWARD THE LEFT", "legs from the top: E, B, C", "(P2N2222A: flat face to the right)"], COLX.c - 6, ry(24), "#B45309");
+  s += note(ry(25) + 4, ["2N2222 in c23, c24, c25", "FLAT FACE TOWARD THE LEFT", "legs from the top: E, B, C"], COLX.c - 6, ry(24), "#B45309");
   s += note(ry(29) + 6, ["Diode e25 to f25, across the gap", "STRIPE on the right (the 5V side)"], COLX.e + 14, ry(25) + 9);
   s += text(726, ry(5) + 4, "3V3 to the red rail", { size: 10.5, color: W.pwr, bold: true });
   s += text(726, ry(3) + 4, "GND to the blue rail", { size: 10.5, color: W.gnd, bold: true });
