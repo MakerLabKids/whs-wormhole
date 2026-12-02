@@ -97,7 +97,7 @@ SERVO_DPS = 400
 # lower than the sea-level pressure weather reports quote. With the
 # elevation known, press_hpa is corrected to sea level so it matches the
 # weather app; press_raw_hpa stays the real reading. 0 = no correction.
-# Woodstock High School is about 305 m (1000 ft); Roswell about 330 m.
+# Woodstock High School is 292 m (958 ft); Roswell about 330 m.
 ELEVATION_M = 292     # Woodstock High School: 958 ft / 292 m
 
 # Timing.
