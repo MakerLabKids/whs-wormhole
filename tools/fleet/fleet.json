@@ -9,7 +9,7 @@
   "rooms": {"1": {"periods": [1, 2], "bins": 17}, "2": {"periods": [3, 4], "bins": 17}, "3": {"periods": [5, 6], "bins": 16}},
   "settings": {"MOIST_PIN": 26, "MIC_PIN": null, "LIGHT_PIN": null,
                "NOT_FITTED": ["ADS1115 bank (0x48)", "BH1750 lux (0x23)"],
-               "FAN_ON_S": 60, "FAN_OFF_S": 840},
+               "FAN_ON_S": 60, "FAN_OFF_S": 840, "ELEVATION_M": 292},
   "wipe_first": true,
   "keep": {"99e3b028541489d4": "The Wrigglers bench board (bin 38): hand-tuned, never wiped"}
 }
