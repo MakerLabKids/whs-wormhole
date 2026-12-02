@@ -954,8 +954,24 @@ projects["worm-bin-breadboard"] = () => {
   // --- the Pico, USB end at row 1
   const used = new Set([1, 2, 8, 10, 11, 13, 18, 20, 29, 31, 36, 38, 40]);
   s += `<rect x="428" y="${Y0 - 16}" width="164" height="${19 * P + 32}" rx="9" fill="${C.board}" stroke="${C.boardEdge}" stroke-width="2"/>`;
-  s += `<rect x="488" y="${Y0 - 28}" width="44" height="17" rx="4" fill="#9AA5AD" stroke="#6B7680" stroke-width="1.5"/>`;
-  s += text(510, Y0 - 34, "USB", { size: 9.5, color: C.gray, anchor: "middle", bold: true });
+  // the big parts on the real board, as landmarks (drawn under the pin names). Where they sit is
+  // from a photo of a Pico 2 W: the USB socket over the top edge, the white BOOTSEL button left of
+  // centre at rows 4-5, the RP2350 at rows 8-11, the DEBUG socket right of centre with its BOTTOM
+  // EDGE LEVEL WITH THE BOTTOM OF THE SQUARE GND PAD IN ROW 13 (the row under the 4.7k's row 12),
+  // and the silver Wi-Fi can at rows 14-18.
+  s += `<rect x="491" y="${Y0 - 30}" width="38" height="36" rx="3" fill="#C3CAD0" stroke="#6B7680" stroke-width="1.5"/>`
+     + `<rect x="497" y="${Y0 - 30}" width="26" height="9" rx="2" fill="#5B6670"/>`;
+  s += text(510, Y0 - 36, "USB", { size: 9.5, color: C.gray, anchor: "middle", bold: true });
+  s += `<rect x="489" y="${ry(4) - 4}" width="20" height="${P + 8}" rx="4" fill="#F4F3EC" stroke="#8B949C" stroke-width="1.3"/>`
+     + `<circle cx="499" cy="${ry(4) + P / 2}" r="5" fill="#FFFFFF" stroke="#B5BCC2"/>`;                      // BOOTSEL
+  s += `<rect x="484" y="${ry(8) - 2}" width="52" height="${3 * P + 4}" rx="3" fill="#15181C" stroke="#3A4149" stroke-width="1.2"/>`
+     + text(510, ry(9) + P / 2 + 3, "RP2350", { size: 7.5, color: "#7E8791", anchor: "middle", bold: true });
+  s += `<rect x="462" y="${ry(14) - 8}" width="96" height="${4 * P + 16}" rx="3" fill="#D9DEE2" fill-opacity="0.30" stroke="#DCE2E6" stroke-width="1.5"/>`
+     + text(510, ry(16) + 3, "Wi-Fi", { size: 8, color: "#E6ECEF", anchor: "middle", bold: true });
+  s += `<rect x="497" y="${ry(12) - 2}" width="28" height="${P + 8}" rx="2" fill="#F1EEDD" stroke="#8B949C" stroke-width="1.3"/>`
+     + [503, 511, 519].map((x) => `<rect x="${x - 2}" y="${ry(12) + 3}" width="4" height="9" fill="#B8BFC5"/>`).join("")
+     + text(511, ry(13) + 3, "DEBUG", { size: 6.5, color: "#5B6670", anchor: "middle", bold: true });
+  s += `<line x1="497" y1="${ry(13) + 6}" x2="${COLX.h + 6}" y2="${ry(13) + 6}" stroke="#FFD54A" stroke-width="1.4" stroke-dasharray="3 2"/>`;   // level with the square pad's bottom edge
   for (let p = 1; p <= 40; p++) {
     const left = p <= 20, r = left ? p : 41 - p, x = left ? COLX.c : COLX.h, y = ry(r), u = used.has(p);
     const gnd = FUNC[p] === "GND" || FUNC[p] === "AGND";
@@ -1087,6 +1103,8 @@ projects["worm-bin-breadboard"] = () => {
     ["h", "On the board first, in this order"],
     ["", "1  Pico: top pins in c1 and h1, last in row 20"],
     ["", "2  4.7k from j12 to the RIGHT red rail"],
+    ["", "     row 12 = one row above the square GND pad,"],
+    ["", "     whose bottom edge is level with the DEBUG port's"],
     [W.pwr, "3  long red wire j1 to j25 (5V for the fan)"],
     [W.pwr, "4  j5 to the RIGHT red rail (3V3)"],
     [W.gnd, "4  j3 to the RIGHT blue rail (GND)"],
