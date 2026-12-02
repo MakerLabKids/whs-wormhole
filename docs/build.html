@@ -127,16 +127,35 @@
       2N2222 transistor in <code>c23</code>, <code>c24</code>, <code>c25</code>, <b>flat face toward the left edge</b> (legs from the top: E, B, C).
       Black jumper <code>b18</code> to <code>b23</code>.
       Diode from <code>e25</code> to <code>f25</code>, across the gap, <b>stripe on the right</b> (the side the red 5V wire from step 3 comes into).</li>
-    <li><b>Fan.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.
-      <br><small><b>Fan not spinning?</b> Two things, in this order. A fan only runs <b>one way round</b>: red on the right, black on the left (backwards does no harm, it just sits still).
+  </ol>
+
+  <div class="warnbox"><b>Stop here: the board is wired, nothing is plugged into it yet.</b> Before any part goes on, check it
+     against the drawing. Right red rail: only the red jumper from <code>j5</code> and the 4.7k. Right blue rail: only the black
+     jumper from <code>j3</code>. Left rails: only the two jumpers from <code>a1</code> and <code>a2</code>. The long red 5V wire
+     touches only row 1 and row 25. The transistor's flat face is toward the left edge and the diode's stripe is on the right.</div>
+
+  <h2>Then the parts, one at a time</h2>
+  <hr class="rule">
+  <p>The screen goes on first, so every part after it can be seen working the moment it is added. For each part:
+     <b>unplug the USB cable, plug the part in, plug the USB back in, and look for its row on the screen.</b>
+     Do not go on to the next part until the row shows a sensible number.</p>
+  <ol class="steps" style="counter-reset: st 6">
+    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> SDA to the left blue rail, SCL to the left red rail, VCC to the right red rail, GND to the right blue rail.
+      <br><small><b>You should see:</b> the school logo for a few seconds, then the bin's name with rows <code>SOIL: --</code>, <code>MOIST</code>, <code>DIST: --</code> and <code>FAN</code>. The dashes are right: those parts are not on yet. That four-row screen stays for ten seconds each time the bin is plugged in; after it, the screen lists only the parts that answer.
+      (MOIST can show a number with nothing connected, because an empty pin drifts. It only means something once the probe is in.)
+      A bin with no screen: join the bin's own Wi-Fi with a phone and open its page for the same readings.</small></li>
+    <li><b>Distance sensor</b> (VL53L0X). SDA to the <b>left blue</b> rail, SCL to the <b>left red</b> rail. VIN to the right red rail, GND to the right blue rail.
+      <br><small><b>You should see:</b> <code>DIST</code> with a number in mm that changes as you move a hand over the sensor. <code>DIST: too far</code> means it works and sees nothing in range.</small></li>
+    <li><b>Soil thermometer</b> (DS18B20). Yellow lead to <code>i12</code>, the row with the 4.7k resistor from step 2. Red to the right red rail, black to the right blue rail.
+      <br><small><b>You should see:</b> <code>SOIL</code> at about room temperature, rising when you hold the metal tip in your hand.</small></li>
+    <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the right red rail, black to the right blue rail.
+      <br><small><b>You should see:</b> <code>MOIST</code> near 0% in dry air, climbing when you hold the blade in a wet hand or a cup of water (never wet the electronics at the top).</small></li>
+    <li><b>Fan, last.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.
+      <br><small><b>You should see:</b> when the readings come up after the logo, the fan runs two seconds on, two seconds off for ten seconds, and the screen says <code>FAN: ON (test)</code>.
+      <b>Fan not spinning?</b> Two things, in this order. A fan only runs <b>one way round</b>: red on the right, black on the left (backwards does no harm, it just sits still).
       The black jumper <code>b18</code> to <code>b23</code> is easy to forget: without it the transistor has no ground and nothing happens.</small></li>
-    <li><b>Soil thermometer</b> (DS18B20). Yellow lead to <code>i12</code>, the row with the 4.7k resistor from step 2. Red to the right red rail, black to the right blue rail.</li>
-    <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the right red rail, black to the right blue rail.</li>
-    <li><b>Distance sensor</b> (VL53L0X). SDA to the <b>left blue</b> rail, SCL to the <b>left red</b> rail. VIN to the right red rail, GND to the right blue rail.</li>
-    <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> The same: SDA to the left blue rail, SCL to the left red rail, VCC to the right red rail, GND to the right blue rail.</li>
     <li><b>Buttons</b> <span class="tagpill t-opt">OPTIONAL</span> Button A in <code>a8</code> and <code>a10</code>. Button B in <code>a11</code> and <code>a13</code>. No resistors.
-      A steps through the calibrate menu on the screen, B means "do it".</li>
-    <li><b>Check before USB.</b> Right red rail: only red leads and the 4.7k. Left rails: only SDA and SCL leads, never a red or black power lead. The long red 5V wire touches only row 1 and row 25. Then plug in: the school logo shows for a few seconds, then the readings come up and the fan pulses two seconds on, two seconds off.</li>
+      A keeps the screen on the readings, B brings the shows back, and both held for three seconds opens the calibrate menu.</li>
   </ol>
 
   <h2>Every lead, by pin</h2>
