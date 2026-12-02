@@ -111,13 +111,13 @@ READ_EVERY_MS = 500   # sensor sweep cadence (default 500 ms)
 # have time to shine a light on a sensor and watch it react.
 PAGE_SEC_LIGHT = 10   # a page with a light sensor (shine a light, watch it move)
 PAGE_SEC_SENSOR = 5   # any other page
-# The screen. Power-on: the READINGS first, live, for 15 s (soil temperature,
-# moisture, distance and the fan, each with -- until its part answers: a team
-# testing as it builds sees its wiring at once; the parts take a few seconds
-# to report). Then the wolverine zooms in with the school's name (5 s), the
-# readings again for 10 s, any message flagged for power-on, and the cycle
-# starts with a show. The cards (school, "AND...", MAKER LAB KIDS and its gear)
-# are off (0 ms); give them a time to bring them back. Then forever: the team
+# The screen. Power-on: the wolverine zooms in with the school's name (5 s)
+# while the parts wake up and give their first readings. Then the READINGS,
+# live, for 10 s (soil temperature, moisture, distance and the fan, each with
+# -- if its part has not answered: a team testing as it builds sees its wiring
+# at once), with the fan 2 s on, 2 s off as its test. Then any message flagged
+# for power-on, and the cycle starts with a show. The cards (school, "AND...",
+# MAKER LAB KIDS and its gear) are off (0 ms); give them a time to bring them back. Then forever: the team
 # name 5 s, this line scrolls through, the name 5 s, one of the shows (the
 # ten worm shows in lib/wormshow.py and the team's own pictures and videos
 # in shows/*.pbm; shows.txt picks which and in what order, see lib/pbmshow.py
@@ -125,8 +125,7 @@ PAGE_SEC_SENSOR = 5   # any other page
 # message if the team left one, and again from the name. "" turns the
 # marquee off, False the shows; a name too long for the screen scrolls
 # instead of holding, and still gets its 5 s.
-BOOT_DATA_MS = 15000  # the readings, before anything else
-BOOT_DATA2_MS = 10000 # the readings again, after the school's logo
+BOOT_DATA_MS = 10000  # the first readings, after the school's logo
 BOOT_CARD_MS = 0      # the school card (0: none)
 BOOT_AND_MS = 0       # "AND..." (0: none)
 BOOT_MLK_MS = 0       # the MAKER LAB KIDS card and its gear (0: none)
@@ -186,8 +185,7 @@ SETTINGS = settings.Settings(globals(), [
     ("MESSAGE_S", "int", "Screen", "seconds each message stays up", 1, 60),
     ("PAGE_SEC_SENSOR", "int", "Screen", "seconds per page of readings", 1, 60),
     ("PAGE_SEC_LIGHT", "int", "Screen", "seconds per page with a light sensor", 1, 60),
-    ("BOOT_DATA_MS", "int", "Screen", "power-on: the readings first, ms", 0, 60000),
-    ("BOOT_DATA2_MS", "int", "Screen", "power-on: the readings again after the school logo, ms", 0, 60000),
+    ("BOOT_DATA_MS", "int", "Screen", "power-on: the first readings (after the school logo), ms", 0, 60000),
     ("BOOT_CARD_MS", "int", "Screen", "power-on: school card, ms", 0, 20000),
     ("BOOT_AND_MS", "int", "Screen", "power-on: AND..., ms", 0, 20000),
     ("BOOT_MLK_MS", "int", "Screen", "power-on: MAKER LAB KIDS, ms", 0, 20000),
@@ -722,10 +720,10 @@ if WORM_SHOWS:
       display.shows = wormshow.SHOWS
   except Exception as e:
     picolab.log("worm shows skipped:", e)
-# The power-on sequence. The readings come first and stay BOOT_DATA_MS, live: the parts are read
-# from here while the board joins Wi-Fi (that takes 15 s or more; picolab.IDLE runs in its waits),
-# and by the main loop once that is up. Then the school card, the shows and cards. The boot
-# messages are added once the message slots exist, below.
+# The power-on sequence. The school's logo plays while the parts wake up: they are read from here
+# while the board joins Wi-Fi (that takes 15 s or more; picolab.IDLE runs in its waits), and by the
+# main loop once that is up. Then the readings, live, for BOOT_DATA_MS. The boot messages are added
+# once the message slots exist, below.
 def boot_rows(d):
   """The first screen: the four things every bin is built with, each with -- until it answers."""
   have = dict((text.split(":")[0], text) for text, _ in screen_rows(d))
@@ -737,8 +735,9 @@ def boot_rows(d):
 
 _boot_read = picolab.Throttle(READ_EVERY_MS)
 def boot_data():
-  """Read the parts and draw the first screen (only while the readings step is up)."""
-  if not display._boot_data or not _boot_read.ready():
+  """Read the parts all through the power-on sequence, so the first readings are there when
+  their screen comes up (show() only draws while that step is up)."""
+  if display._boot is None or not _boot_read.ready():
     return
   d = {}
   for s in PARTS + [DS]:
@@ -751,20 +750,19 @@ def boot_data():
   display.show([picolab.station_name()] + boot_rows(d))
 
 
-boot_steps = [("data", BOOT_DATA_MS),
-              ("card", "", ["WOODSTOCK", "HIGH SCHOOL", "", "Wormhole v" + picolab.VERSION], BOOT_CARD_MS)]
+boot_steps = [("card", "", ["WOODSTOCK", "HIGH SCHOOL", "", "Wormhole v" + picolab.VERSION], BOOT_CARD_MS)]
 display.show([picolab.station_name()] + boot_rows({}))
 if WORM_SHOWS:
-  boot_steps += [("show", wormshow.School), ("card", "", ["AND..."], BOOT_AND_MS),
+  boot_steps += [("show", wormshow.SchoolBoot), ("card", "", ["AND..."], BOOT_AND_MS),
                  ("card", "", ["MAKER LAB KIDS"], BOOT_MLK_MS)]
   if BOOT_MLK_MS:
     boot_steps.append(("show", wormshow.MakerLabStill))
-boot_steps.append(("data", BOOT_DATA2_MS))
+if fan and FAN_BOOT_S and not FAN_BOOT_DEMO and BOOT_DATA_MS:
+  boot_steps.append(("call", lambda: fan.pulse(2000, 2000, BOOT_DATA_MS)))   # 2 s on, 2 s off while the first readings are up
+boot_steps.append(("data", BOOT_DATA_MS))
 if fan and FAN_BOOT_DEMO:
   # the fan flips on, off, on... with every screen of the power-on sequence, and ends off
   boot_steps = [x for st in boot_steps for x in (("call", fan.toggle), st)] + [("call", fan.off)]
-elif fan and FAN_BOOT_S:
-  fan.pulse(2000, 2000, BOOT_DATA_MS or FAN_BOOT_S * 1000)   # 2 s on, 2 s off while the first readings are up
 display.boot(boot_steps)
 picolab.IDLE = lambda: (display.tick(), fan and fan.poll(None), boot_data())
 

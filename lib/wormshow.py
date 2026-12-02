@@ -123,6 +123,15 @@ class School:
       o.text(s[:n], (W - len(s) * 8) // 2, 56)
 
 
+class SchoolBoot(School):
+  """Power-on: the whole logo and the name at once and held (the board is busy opening its network
+  and waking its parts for the first seconds, so a zoom there would freeze on an empty first
+  frame), then the wolverine pounces in again and lands."""
+
+  def draw(self, o, t):
+    School.draw(self, o, 99 if t < 55 or t >= 93 else t - 55)
+
+
 # ---- Maker Lab Kids: the gear, flask and rocket, wiped in -----------------
 class MakerLab:
   name = "Maker Lab Kids"
