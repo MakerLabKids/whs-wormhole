@@ -970,7 +970,7 @@ projects["worm-bin-breadboard"] = () => {
   s += lead([H("j", 5), R("Rp", 5)], W.pwr) + plug(H("j", 5), W.pwr) + plug(R("Rp", 5), W.pwr);
   s += lead([H("j", 3), [645, ry(3) - 7], R("Rm", 3)], W.gnd) + plug(H("j", 3), W.gnd) + plug(R("Rm", 3), W.gnd);
   // --- 5V for the fan: VBUS (pin 40, row 1) down to row 25 on the right
-  s += lead([H("j", 1), [640, ry(1)], [640, ry(25)], H("j", 25)], W.vbus) + plug(H("j", 1), W.vbus) + plug(H("j", 25), W.vbus);
+  s += lead([H("j", 1), [640, ry(1)], [640, ry(25)], H("j", 25)], W.pwr) + plug(H("j", 1), W.pwr) + plug(H("j", 25), W.pwr);   // a red wire: the kits have no orange
 
   // --- the parts that live ON the board (bottom left)
   // 470 ohm: GP15 (row 20) to the transistor's middle leg (row 24), in column a
@@ -1071,7 +1071,7 @@ projects["worm-bin-breadboard"] = () => {
   s += text(726, ry(3) + 4, "GND to the blue rail", { size: 10.5, color: W.gnd, bold: true });
   s += text(726, ry(11) + 2, "4.7k: j12 to the red rail", { size: 10.5, color: C.ink, bold: true });
   s += text(726, ry(11) + 14, "(yellow violet red gold)", { size: 9.5, color: C.gray });
-  s += text(726, ry(20), "5V jumper: j1 to j25", { size: 10.5, color: W.vbus, bold: true });
+  s += text(726, ry(20), "Red 5V wire: j1 to j25", { size: 10.5, color: W.pwr, bold: true });
   s += text(726, ry(20) + 13, "(5V never goes on a rail)", { size: 9.5, color: C.gray });
   s += `<rect x="118" y="${ry(30) + 30}" width="176" height="56" rx="7" fill="#EFF6FF" stroke="${W.sda}" stroke-width="1.5"/>`;
   s += text(206, ry(30) + 47, "LEFT rails are DATA", { size: 11, color: C.navy, anchor: "middle", bold: true });
@@ -1090,7 +1090,7 @@ projects["worm-bin-breadboard"] = () => {
     [W.gnd, "j3 to the RIGHT blue rail (GND)"],
     [W.sda, "a1 to the LEFT blue rail (SDA)"],
     [W.scl, "a2 to the LEFT red rail (SCL)"],
-    [W.vbus, "j1 to j25 (5V for the fan)"],
+    [W.pwr, "long red wire j1 to j25 (5V for the fan)"],
     ["", "470 ohm a20-a24  ·  2N2222 c23-c25"],
     [W.gnd, "b18 to b23  ·  diode e25-f25"],
     ["", "4.7k from j12 to the red rail"],

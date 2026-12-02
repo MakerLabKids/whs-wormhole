@@ -104,7 +104,7 @@
 
   <div class="warnbox"><b>Four things that break boards.</b> <b>Power is only on the RIGHT rails.</b> The left rails are
      the data lines (blue stripe = SDA, red stripe = SCL): a power lead plugged in there stops every sensor on the bus.
-     The <b>fan's 5V</b> (the orange jumper from j1) never goes on any rail. The <b>4.7k resistor</b> goes from the yellow
+     The <b>fan's 5V</b> (the long red wire from j1 to j25) never goes on any rail. The <b>4.7k resistor</b> goes from the yellow
      data row to the <b>right red</b> rail, never a blue one. Never put anything across the top right corner pins 36-38 or 38-40.</div>
   <div class="warnbox"><b>Soil temperature shows -- and moisture says 100%?</b> The two soil sensors are in each
      other's places. Both have three leads and look alike on the board. The <b>temperature probe's yellow lead goes
@@ -114,7 +114,11 @@
   <h2>Build it in this order</h2>
   <hr class="rule">
   <ol class="steps">
-    <li><b>Seat the Pico.</b> USB end at row 1, pins in columns <code>c</code> and <code>h</code>, pin 1 (top left) in <code>c1</code>. Press evenly until it is flat.</li>
+    <li><b>Seat the Pico.</b> USB end at row 1, pins in columns <code>c</code> and <code>h</code>: the top two pins go in <code>c1</code> and <code>h1</code>. Press evenly until it is flat.
+      <br><small><b>Check the bottom before you go on:</b> the Pico's last pins must be in <b>row 20</b>. The numbers printed on these breadboards do not line up well with the holes, so count the holes, do not trust where the number sits. If the last pin is in row 19 or 21, lift the board out and move it.</small></li>
+    <li><b>The 4.7k resistor, on the RIGHT.</b> 4.7k resistor (yellow violet red gold) from <code>j12</code> to the right red rail.
+      <br><small><b>Finding row 12:</b> it is the row <b>just above the square ground pin</b>. Most of the Pico's solder pads are round; the ground pins are square, and one of them is in row 13 on the right side. This resistor is for the soil thermometer, whose yellow lead joins it in row 12 later.</small></li>
+    <li><b>The 5V wire, on the RIGHT.</b> A long <b>red</b> wire from <code>j1</code> (VBUS, the top right pin) all the way down to <code>j25</code>. It touches only row 1 and row 25, never a rail.</li>
     <li><b>Power rails, on the RIGHT.</b> Red jumper <code>j5</code> to the right red rail (3V3). Black jumper <code>j3</code> to the right blue rail (GND).</li>
     <li><b>Data rails, on the LEFT.</b> Blue jumper <code>a1</code> to the left <b>blue</b> rail: that rail is now <b>SDA</b>. Yellow jumper <code>a2</code> to the left <b>red</b> rail: that rail is now <b>SCL</b>.
       The left rails carry data, not power, whatever colour their stripe is.</li>
@@ -122,20 +126,19 @@
       470&nbsp;ohm resistor (yellow violet brown gold) from <code>a20</code> to <code>a24</code>.
       2N2222 transistor in <code>c23</code>, <code>c24</code>, <code>c25</code>, <b>flat face toward the left edge</b> (legs from the top: E, B, C).
       Black jumper <code>b18</code> to <code>b23</code>.
-      Diode from <code>e25</code> to <code>f25</code>, across the gap, <b>stripe on the right</b>.
-      Orange jumper <code>j1</code> to <code>j25</code> (5V).
+      Diode from <code>e25</code> to <code>f25</code>, across the gap, <b>stripe on the right</b> (the side the red 5V wire from step 3 comes into).
       <br><small>A transistor printed <b>P2N2222A</b> has its legs the other way round: turn its flat face to the right.</small></li>
     <li><b>Fan.</b> Red lead to <code>i25</code>, black lead to <code>b25</code>: the same row, either side of the gap.
       <br><small><b>Fan not spinning?</b> Three things, in this order. A fan only runs <b>one way round</b>: red on the right, black on the left (backwards does no harm, it just sits still).
       The black jumper <code>b18</code> to <code>b23</code> is easy to forget: without it the transistor has no ground and nothing happens.
       And a transistor printed <b>P2N2222A</b> has to face the other way.</small></li>
-    <li><b>Soil thermometer</b> (DS18B20). 4.7k resistor (yellow violet red gold) from <code>j12</code> to the right red rail. Yellow lead to <code>i12</code>, red to the right red rail, black to the right blue rail.</li>
+    <li><b>Soil thermometer</b> (DS18B20). Yellow lead to <code>i12</code>, the row with the 4.7k resistor from step 2. Red to the right red rail, black to the right blue rail.</li>
     <li><b>Soil moisture probe.</b> Yellow lead to <code>j10</code>, red to the right red rail, black to the right blue rail.</li>
     <li><b>Distance sensor</b> (VL53L0X). SDA to the <b>left blue</b> rail, SCL to the <b>left red</b> rail. VIN to the right red rail, GND to the right blue rail.</li>
     <li><b>OLED screen</b> <span class="tagpill t-some">SOME BINS</span> The same: SDA to the left blue rail, SCL to the left red rail, VCC to the right red rail, GND to the right blue rail.</li>
     <li><b>Buttons</b> <span class="tagpill t-opt">OPTIONAL</span> Button A in <code>a8</code> and <code>a10</code>. Button B in <code>a11</code> and <code>a13</code>. No resistors.
       A steps through the calibrate menu on the screen, B means "do it".</li>
-    <li><b>Check before USB.</b> Right red rail: only red leads and the 4.7k. Left rails: only SDA and SCL leads, never a red or black power lead. The orange 5V jumper touches only row 1 and row 25. Then plug in: the fan runs for ten seconds.</li>
+    <li><b>Check before USB.</b> Right red rail: only red leads and the 4.7k. Left rails: only SDA and SCL leads, never a red or black power lead. The long red 5V wire touches only row 1 and row 25. Then plug in: the school logo shows for a few seconds, then the readings come up and the fan pulses two seconds on, two seconds off.</li>
   </ol>
 
   <h2>Every lead, by pin</h2>
@@ -162,7 +165,7 @@
       <tr><td>2N2222 transistor</td><td>c23, c24, c25</td><td>E, B, C: flat face left</td></tr>
       <tr><td>black jumper</td><td>b18 to b23</td><td>pin 18, GND, to leg E</td></tr>
       <tr><td>diode</td><td>e25 to f25</td><td>stripe on the right</td></tr>
-      <tr><td>orange jumper</td><td>j1 to j25</td><td>pin 40, VBUS, 5V</td></tr>
+      <tr><td>long red wire</td><td>j1 to j25</td><td>pin 40, VBUS, 5V</td></tr>
       <tr><td>fan red / fan black</td><td>i25 / b25</td><td>5V / leg C</td></tr>
       <tr><td rowspan="2">OLED screen <span class="tagpill t-some">SOME BINS</span></td><td>SDA / SCL</td><td>left blue rail / left red rail</td><td>GP0 / GP1, shared with the distance sensor</td></tr>
       <tr><td>VCC / GND</td><td>right red rail / right blue rail</td><td>3V3 / GND</td></tr>
