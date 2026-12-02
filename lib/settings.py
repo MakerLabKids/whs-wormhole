@@ -12,6 +12,11 @@ again when it is loaded. And a board that fails to start three times in a row wi
 present (each run dying before a minute) parks the file as settings.parked.json and starts on the
 defaults; the page offers ?restore=1 to bring it back. So a setting can never brick a bin.
 
+The class's own settings (what every bin in the room is built with: tools/fleet/flash.py writes
+them) live in settings.base.json. They are this board's defaults: laid over main.py's first,
+never parked, never changed from the page. Only what a team changes goes in settings.json, so a
+board that is plugged in and out while it is being wired can not lose its wiring settings.
+
   SETTINGS = settings.Settings(globals(), SCHEMA)     # right after the config section
   ...SETTINGS.app = app ...  ROUTES += [("/settings", SETTINGS.handle)]
   after a minute of running: SETTINGS.started()
@@ -25,6 +30,7 @@ import json
 import os
 
 FILE = "settings.json"
+BASE = "settings.base.json"
 PARKED = "settings.parked.json"
 BOOTS = "settings.boots"
 PARK_AFTER = 3
@@ -69,18 +75,25 @@ def _exists(path):
 
 
 class Settings:
-  def __init__(self, g, schema, path=FILE, parked=PARKED, boots=BOOTS):
+  def __init__(self, g, schema, path=FILE, parked=PARKED, boots=BOOTS, base=BASE):
     self.g, self.path, self.parked_path, self.boots_path = g, path, parked, boots
     self.rows = {}
     self.order = []
     for row in schema:
       self.rows[row[0]] = row
       self.order.append(row[0])
-    self.defaults = dict((n, g[n]) for n in self.order)
     self.parts = []            # part names for the "parts" kind (main.py fills it in)
     self.app = None            # for the restart (main.py sets it once the web app exists)
     self.parked = False
     self.applied = {}
+    based = _read_json(base)                 # the class's settings: the defaults of this board
+    for name in self.order:
+      if name in based:
+        try:
+          g[name] = self.check(name, based[name], based)
+        except ValueError as e:
+          _log("settings: class setting %s ignored (%s)" % (name, e))
+    self.defaults = dict((n, g[n]) for n in self.order)
     n = self._boots() + 1
     if n >= PARK_AFTER and _exists(path):
       try:

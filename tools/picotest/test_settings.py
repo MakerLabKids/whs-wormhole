@@ -17,8 +17,9 @@ try:
 except OSError:
   pass
 F, P, B = D + "/settings.json", D + "/settings.parked.json", D + "/settings.boots"
+BASE = D + "/settings.base.json"
 def clean():
-  for f in (F, P, B, F + ".tmp"):
+  for f in (F, P, B, BASE, F + ".tmp"):
     try:
       os.remove(f)
     except OSError:
@@ -39,7 +40,7 @@ def fresh():
   return {"FAN": True, "RUN_S": 60, "DRY_V": 2.22, "MIC_PIN": 27, "LIGHT_PIN": 28, "RELAY_PIN": 15, "MARQUEE": "hi", "NOT_FITTED": []}
 def mk(g=None):
   g = g if g is not None else fresh()
-  return g, settings.Settings(g, SCHEMA, path=F, parked=P, boots=B)
+  return g, settings.Settings(g, SCHEMA, path=F, parked=P, boots=B, base=BASE)
 
 # no file: the defaults, untouched
 clean(); g, s = mk()
@@ -129,6 +130,27 @@ for line in src[a:b].split("\n"):
 assert rows and all(n in names for n in rows), [n for n in rows if n not in names]
 assert "TEACHER_PIN" not in rows, "the teacher PIN never goes on the page"
 print("main.py schema OK (%d settings)" % len(rows))
+
+# ---- the class's settings (settings.base.json): this board's defaults, never parked ----
+clean()
+with open(BASE, "w") as f:
+  json.dump({"RUN_S": 45, "MIC_PIN": None, "DRY_V": 9, "NOT_FITTED": ["x"]}, f)
+g, s = mk()
+assert g["RUN_S"] == 45 and g["MIC_PIN"] is None and g["DRY_V"] == 2.22, g          # a bad class value is ignored
+assert s.defaults["RUN_S"] == 45 and s.applied == {}, s.defaults
+for i in range(5):                       # plugged in and out five times while wiring: nothing is lost
+  g, s = mk(); assert g["RUN_S"] == 45 and g["MIC_PIN"] is None and not s.parked, (i, g)
+r = s.handle("GET /settings HTTP/1.1"); assert not r["parked"] and not r["pending"]
+assert [x for x in r["settings"] if x["name"] == "RUN_S"][0]["default"] == 45
+clean()
+with open(BASE, "w") as f:
+  json.dump({"RUN_S": 45, "MIC_PIN": None}, f)
+put({"RUN_S": 30})                       # a team's change on top; three short starts park only that
+g, s = mk(); assert g["RUN_S"] == 30 and g["MIC_PIN"] is None
+g, s = mk(); g, s = mk()
+assert s.parked and g["RUN_S"] == 45 and g["MIC_PIN"] is None and saved() is None, (s.parked, g)
+clean()
+print("class settings OK")
 
 # ---- a code update still carries parts switched off by commenting out ----
 import ota

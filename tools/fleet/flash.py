@@ -405,8 +405,9 @@ def flash_one(rn, port, fleet, rows, password, dry=False):
         put_text(rn, port, "name.txt", team + "\n", td)
         if fleet.get("settings"):
             # the fleet's own settings (fleet.json "settings"): what these bins are built with, so a
-            # board starts right for its wiring. A team can still change them on the bin's page.
-            put_text(rn, port, "settings.json", json.dumps(fleet["settings"]) + "\n", td)
+            # board starts right for its wiring. They are the board's defaults (settings.base.json, never
+            # set aside by the three-short-starts rule); what a team changes on the page goes on top.
+            put_text(rn, port, "settings.base.json", json.dumps(fleet["settings"]) + "\n", td)
         code = code_version()
         if code.endswith("+"):
             print("  !! the project has uncommitted changes: this board's code is labelled %s" % code)

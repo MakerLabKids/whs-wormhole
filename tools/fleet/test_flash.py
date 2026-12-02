@@ -94,7 +94,7 @@ class FlashTest(unittest.TestCase):
         # the identity files (and the code version) were pushed, after the wipe and the project files
         pushed = [c for c in rn.calls if len(c) > 3 and c[2] == "fs" and c[3] == "cp"]
         remotes = [c[5] for c in pushed]
-        self.assertEqual(remotes[-5:], [":wifi.json", ":bin.json", ":name.txt", ":settings.json", ":ota.json"])
+        self.assertEqual(remotes[-5:], [":wifi.json", ":bin.json", ":name.txt", ":settings.base.json", ":ota.json"])
         # the fleet's build settings ride along: moisture straight on GP26, no mic / light / ADC board / lux,
         # and the BME280s left "fitted" so one shows up the moment it is plugged in
         st = self.fleet["settings"]
