@@ -851,6 +851,8 @@ try:
       elif in_cal:
         cal_mode.button("mode" if ev == "a" else "do")
       elif ev == "a":                      # the readings, and nothing else
+        if data_only:
+          ev = None                        # already there: leave the readings on the screen
         data_only = True
       elif data_only:                      # B: the usual cycle again
         data_only = False
