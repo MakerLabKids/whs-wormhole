@@ -943,7 +943,15 @@ projects["worm-bin-breadboard"] = () => {
     for (const k of Object.keys(RAILX)) s += `<circle cx="${RAILX[k]}" cy="${ry(r)}" r="2.6" fill="#A9A493"/>`;
     s += text(378, ry(r) + 3.5, r, { size: 9, color: "#6B7280", anchor: "middle", bold: r % 5 === 0 || r === 1 });
   }
-  for (const col of Object.keys(COLX)) s += text(COLX[col], ry(30) + 22, col, { size: 10.5, color: "#6B7280", anchor: "middle", bold: true });
+  // column letters, top and bottom, drawn LAST (below) so no wire covers them
+  let colLabels = "";
+  for (const col of Object.keys(COLX)) {
+    for (const y of [Y0 - 19, ry(30) + 23]) {
+      colLabels += `<circle cx="${COLX[col]}" cy="${y - 4}" r="8.5" fill="#FFFFFF" stroke="${C.navy}" stroke-width="1.2"/>`
+        + text(COLX[col], y, col, { size: 11.5, color: C.navy, anchor: "middle", bold: true });
+    }
+  }
+  for (let r = 1; r <= 30; r++) colLabels += text(711, ry(r) + 3.5, r, { size: 9, color: "#6B7280", anchor: "middle", bold: r % 5 === 0 || r === 1, halo: true });
   // --- the Pico, USB end at row 1
   const used = new Set([1, 2, 8, 10, 11, 13, 18, 20, 29, 31, 36, 38, 40]);
   s += `<rect x="428" y="${Y0 - 16}" width="164" height="${19 * P + 32}" rx="9" fill="${C.board}" stroke="${C.boardEdge}" stroke-width="2"/>`;
@@ -1073,6 +1081,7 @@ projects["worm-bin-breadboard"] = () => {
   s += text(140, ry(1) + 4, "a1 to the blue rail = SDA", { size: 10.5, color: W.sda, anchor: "end", bold: true });
   s += text(140, ry(2) + 4, "a2 to the red rail = SCL", { size: 10.5, color: "#B45309", anchor: "end", bold: true });
 
+  s += colLabels;
   // --- where every lead goes
   const lx = 1010, ly = 100;
   const rows = [
