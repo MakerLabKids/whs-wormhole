@@ -23,14 +23,16 @@ const C = {
 };
 // Class wiring convention (one source of truth). I2C follows the STEMMA QT / Qwiic cables
 // (Adafruit, SparkFun): black GND, red 3V3, blue SDA, yellow SCL (2026-11-01; was green/white).
-//   red    = 3V3 power        orange = 5V / VBUS        black = GND
+//   red    = 3V3 power        black = GND
+//   red with a white stripe = 5V / VBUS: still a red wire in your hand, drawn striped (and its
+//            ends with a white dot) so it is never mistaken for the 3V3 red (2026-12-03; was orange)
 //   blue   = I2C SDA (data)   yellow = I2C SCL (clock)
 //   yellow = also a probe's own signal wire: the DS18B20 and the capacitive soil sensor both
 //            come with a red / black / yellow cable, so the drawing matches the wire in your hand
 //   green  = a lone signal (an analog output, a digital pin)
 const W = {
   pwr: "#C62828", gnd: "#1B1B1B", sda: "#1E64B4", scl: "#F2C400",
-  sig: "#43A047", vbus: "#E8762C", probe: "#F2C400",
+  sig: "#43A047", vbus: "#C62829", probe: "#F2C400",   // vbus: a hair off pwr on purpose, so wire() and dot() can tell the two apart
 };
 const CASING = "#8B949C";  // outline under light (yellow) wires
 
@@ -87,8 +89,12 @@ function wire(pts, color, width = 3.5) {
     s += `<path d="${d}" fill="none" stroke="${CASING}" stroke-width="${width + 2.6}"`
       + ` stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"`
+  s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${color === W.vbus ? width + 1.8 : width}"`
     + ` stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (color === W.vbus) {   // 5V: a white body with a red line down the middle
+    s += `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${width - 0.2}" stroke-linejoin="round" stroke-linecap="round"/>`
+      + `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width * 0.36}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
   return s;
 }
 // a filled triangle arrowhead: tip AT (x,y), pointing along (dx,dy)
@@ -99,7 +105,7 @@ function arrowhead(x, y, dx, dy, len, color) {
 }
 function dot(x, y, color) {
   const ring = CASED().includes(color) ? ` stroke="${CASING}" stroke-width="1.6"` : "";
-  return `<circle cx="${x}" cy="${y}" r="4.2" fill="${color}"${ring}/>`;
+  return `<circle cx="${x}" cy="${y}" r="4.2" fill="${color}"${ring}/>` + (color === W.vbus ? `<circle cx="${x}" cy="${y}" r="1.6" fill="#FFFFFF"/>` : "");
 }
 
 function drawPico() {
@@ -926,7 +932,7 @@ projects["worm-bin-breadboard"] = () => {
   const ry = (r) => Y0 + (r - 1) * P;
   const H = (col, r) => [COLX[col], ry(r)];
   const R = (rail, r) => [RAILX[rail], ry(r)];
-  const plug = (pt, color) => `<circle cx="${pt[0]}" cy="${pt[1]}" r="5.2" fill="${color}" stroke="${CASED().includes(color) ? CASING : "#FFFFFF"}" stroke-width="1.4"/>`;
+  const plug = (pt, color) => `<circle cx="${pt[0]}" cy="${pt[1]}" r="5.2" fill="${color}" stroke="${CASED().includes(color) ? CASING : "#FFFFFF"}" stroke-width="1.4"/>` + (color === W.vbus ? `<circle cx="${pt[0]}" cy="${pt[1]}" r="1.9" fill="#FFFFFF"/>` : "");
   const lead = (pts, color, w = 3.4) => wire(pts, color, w);
   let s = "";
   // --- the board
@@ -985,7 +991,7 @@ projects["worm-bin-breadboard"] = () => {
   s += lead([H("j", 5), R("Rp", 5)], W.pwr) + plug(H("j", 5), W.pwr) + plug(R("Rp", 5), W.pwr);
   s += lead([H("j", 3), [645, ry(3) - 7], R("Rm", 3)], W.gnd) + plug(H("j", 3), W.gnd) + plug(R("Rm", 3), W.gnd);
   // --- 5V for the fan: VBUS (pin 40, row 1) down to row 25 on the right
-  s += lead([H("j", 1), [640, ry(1)], [640, ry(25)], H("j", 25)], W.pwr) + plug(H("j", 1), W.pwr) + plug(H("j", 25), W.pwr);   // a red wire: the kits have no orange
+  s += lead([H("j", 1), [640, ry(1)], [640, ry(25)], H("j", 25)], W.vbus, 3.8) + plug(H("j", 1), W.vbus) + plug(H("j", 25), W.vbus);   // a red wire in the kit; drawn with a white stripe so it is not taken for the 3V3 red
 
   // --- the parts that live ON the board (bottom left)
   // 470 ohm: GP15 (row 20) to the transistor's middle leg (row 24), in column a
@@ -1107,7 +1113,7 @@ projects["worm-bin-breadboard"] = () => {
     ["", "2  4.7k from j12 to the RIGHT red rail"],
     ["", "     row 12 = one row above the square GND pad,"],
     ["", "     whose bottom edge is level with the DEBUG port's"],
-    [W.pwr, "3  long red wire j1 to j25 (5V for the fan)"],
+    [W.vbus, "3  long red wire j1 to j25 (5V; drawn with a white stripe)"],
     [W.pwr, "4  j5 to the RIGHT red rail (3V3)"],
     [W.gnd, "4  j3 to the RIGHT blue rail (GND)"],
     [W.sda, "5  a1 to the LEFT blue rail (SDA)"],
