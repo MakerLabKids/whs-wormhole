@@ -946,7 +946,7 @@ projects["worm-bin-breadboard"] = () => {
   for (let r = 1; r <= 30; r++) {
     for (const col of Object.keys(COLX)) s += `<circle cx="${COLX[col]}" cy="${ry(r)}" r="2.6" fill="#A9A493"/>`;
     for (const k of Object.keys(RAILX)) s += `<circle cx="${RAILX[k]}" cy="${ry(r)}" r="2.6" fill="#A9A493"/>`;
-    s += text(378, ry(r) + 3.5, r, { size: 9, color: "#6B7280", anchor: "middle", bold: r % 5 === 0 || r === 1 });
+    s += text(378, ry(r) + 3.5 - P / 4, r, { size: 9, color: "#6B7280", anchor: "middle", bold: r % 5 === 0 || r === 1 });
   }
   // column letters, top and bottom, drawn LAST (below) so no wire covers them
   let colLabels = "";
@@ -956,7 +956,7 @@ projects["worm-bin-breadboard"] = () => {
         + text(COLX[col], y, col, { size: 11.5, color: C.navy, anchor: "middle", bold: true });
     }
   }
-  for (let r = 1; r <= 30; r++) colLabels += text(711, ry(r) + 3.5, r, { size: 9, color: "#6B7280", anchor: "middle", bold: r % 5 === 0 || r === 1, halo: true });
+  for (let r = 1; r <= 30; r++) colLabels += text(711, ry(r) + 3.5 - P / 4, r, { size: 9, color: "#6B7280", anchor: "middle", bold: r % 5 === 0 || r === 1, halo: true });
   // --- the Pico, USB end at row 1
   const used = new Set([1, 2, 8, 10, 11, 13, 18, 20, 29, 31, 36, 38, 40]);
   s += `<rect x="428" y="${Y0 - 16}" width="164" height="${19 * P + 32}" rx="9" fill="${C.board}" stroke="${C.boardEdge}" stroke-width="2"/>`;
