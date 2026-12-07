@@ -400,6 +400,75 @@
     ['light', 'light', function (d) { return isNum(d.light_pct) || isNum(d.lux); }],
     ['sound', 'sound', function (d) { return isNum(d.sound_pct); }]
   ];
+  /* ---- the wall's advanced filter: every thing a bin can be asked about -----------------------
+     type num: above / below / between / exactly / has a reading / has no reading (a list of
+     numbers, like the soil probes, passes when ANY of them does); choice: is / is not, picked from
+     what the bins on the wall actually say; text: contains / does not contain. */
+  function numsOf(v) { return Array.isArray(v) ? v.filter(isNum) : isNum(v) ? [v] : []; }
+  function dOf(e) { return (e && e.d) || {}; }
+  var WALL_FIELDS = [
+    { k: 'burrow', label: 'Burrow', type: 'choice', get: function (e) { return e.edge; } },
+    { k: 'since', label: 'time since last reading', type: 'num', unit: 'min', get: function (e, now) { return isNum(e.ts) ? Math.max(0, (now - e.ts) / 60) : null; } },
+    { k: 'status', label: 'status', type: 'choice', get: function (e, now) { return STATUS_LABEL[statusOf(e, now)]; } },
+    { k: 'cls', label: 'class', type: 'choice', get: function (e) { var c = classOf(e); return c ? c.cls : null; } },
+    { k: 'period', label: 'period', type: 'choice', get: function (e) { return periodOf(e); } },
+    { k: 'room', label: 'room', type: 'choice', get: function (e) { return roomOf(e); } },
+    { k: 'team', label: 'team name', type: 'text', get: function (e) { return teamOf(e); } },
+    { k: 'bin', label: 'bin number', type: 'num', get: function (e) { return binNoOf(e); } },
+    { k: 'air', label: 'air temp', type: 'num', unit: '°C', get: function (e) { return airOf(dOf(e)).t; } },
+    { k: 'hum', label: 'air humidity', type: 'num', unit: '%', get: function (e) { return airOf(dOf(e)).h; } },
+    { k: 'press', label: 'air pressure', type: 'num', unit: 'hPa', get: function (e) { return airOf(dOf(e)).p; } },
+    { k: 'soil', label: 'soil temp (any probe)', type: 'num', unit: '°C', get: function (e) { return dOf(e).probe_temps_c; } },
+    { k: 'moist', label: 'soil moisture (any probe)', type: 'num', unit: '%', get: function (e) { return [dOf(e).moist1_pct, dOf(e).moist2_pct]; } },
+    { k: 'surface', label: 'surface distance', type: 'num', unit: 'mm', get: function (e) { return dOf(e).surface_mm; } },
+    { k: 'light', label: 'light', type: 'num', unit: '%', get: function (e) { return dOf(e).light_pct; } },
+    { k: 'sound', label: 'sound', type: 'num', unit: '%', get: function (e) { return dOf(e).sound_pct; } },
+    { k: 'missing', label: 'parts not answering', type: 'num', get: function (e) { var q = partsOk(dOf(e)); return q.total ? q.total - q.ok : null; } },
+    { k: 'rssi', label: 'Wi-Fi signal', type: 'num', unit: 'dBm', get: function (e) { return dOf(e).rssi; } },
+    { k: 'net', label: 'Wi-Fi network', type: 'choice', get: function (e) { return dOf(e).net; } },
+    { k: 'code', label: 'code version', type: 'choice', get: function (e) { return dOf(e).code; } },
+    { k: 'up', label: 'time since the board started', type: 'num', unit: 'h', get: function (e) { return isNum(dOf(e).up) ? dOf(e).up / 3600 : null; } },
+    { k: 'buffered', label: 'readings waiting on the board', type: 'num', get: function (e) { return dOf(e).buffered; } }
+  ];
+  var WALL_OPS = {
+    num: [['gt', 'is above'], ['lt', 'is below'], ['between', 'is between'], ['eq', 'is exactly'], ['has', 'has a reading'], ['none', 'has no reading']],
+    choice: [['is', 'is'], ['not', 'is not']],
+    text: [['has', 'contains'], ['not', 'does not contain']]
+  };
+  function wallField(k) { for (var i = 0; i < WALL_FIELDS.length; i++) if (WALL_FIELDS[i].k === k) return WALL_FIELDS[i]; return null; }
+  function choiceText(v) { return v == null || v === '' ? '(none)' : String(v); }
+  function toNum(x) { var n = parseFloat(x); return isNaN(n) ? null : n; }
+  /* does this bin pass one condition? A condition not filled in yet passes (it is not a condition yet). */
+  function wallRuleOk(r, e, now) {
+    var f = wallField(r.f); if (!f) return true;
+    var v = f.get(e, now);
+    if (f.type === 'num') {
+      var vals = numsOf(v), a = toNum(r.a), b = toNum(r.b);
+      if (r.op === 'has') return vals.length > 0;
+      if (r.op === 'none') return vals.length === 0;
+      if (a === null || (r.op === 'between' && b === null)) return true;
+      var lo = Math.min(a, b === null ? a : b), hi = Math.max(a, b === null ? a : b);
+      return vals.some(function (x) { return r.op === 'gt' ? x > a : r.op === 'lt' ? x < a : r.op === 'between' ? x >= lo && x <= hi : Math.abs(x - a) < 0.05; });
+    }
+    if (f.type === 'choice') {
+      if (r.a == null || r.a === '') return true;
+      return (choiceText(v) === r.a) === (r.op !== 'not');
+    }
+    var needle = String(r.a || '').trim().toLowerCase();
+    if (!needle) return true;
+    return (String(v || '').toLowerCase().indexOf(needle) >= 0) === (r.op !== 'not');
+  }
+  /* for sorting and grouping: one comparable value per bin (the lowest of a list), nothing last */
+  function wallValue(f, e, now) {
+    var v = f.get(e, now);
+    if (f.type === 'num') { var vals = numsOf(v); return vals.length ? Math.min.apply(null, vals) : null; }
+    return v == null || v === '' ? null : v;
+  }
+  function wallCmp(x, y) {
+    if (x == null || y == null) return (x == null) - (y == null);
+    if (isNum(x) && isNum(y)) return x - y;
+    return String(x).localeCompare(String(y), undefined, { numeric: true });
+  }
   function hasSensor(key, e) { for (var i = 0; i < SENSORS.length; i++) if (SENSORS[i][0] === key) return SENSORS[i][2]((e && e.d) || {}); return true; }
   function tileHTML(e, now) {
     var d = e.d || {}, st = statusOf(e, now), p = partsOk(d), ms = moistures(d);
@@ -444,9 +513,82 @@
       [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fhas">sensor</label><select id="fhas" title="Show only the bins whose board is sending this reading right now. The number is how many bins have it.">' +
       '<option value="">any sensor</option>' + SENSORS.map(function (s) { return '<option value="' + s[0] + '">has ' + s[1] + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="btn ghost sm" id="advbtn" aria-expanded="false" title="Conditions on anything a bin reports, and how to group and sort the wall">advanced filters</button>' +
       '<span class="hint" id="shown"></span></span>';
     var statbar = el('div', 'statbar'); statbar.setAttribute('aria-label', 'bins on the air'); main.appendChild(statbar);
     main.appendChild(tb);
+    /* ---- advanced filters: conditions picked from lists, match all or any, group by, sort by.
+       Kept on this browser. They work together with the quick filters above (both must pass). */
+    var adv = (function () {
+      var d = { open: false, match: 'all', rules: [], group: '', sort: '', dir: 'asc' };
+      try { var j = JSON.parse(localStorage.getItem('dash.adv') || 'null'); if (j && Array.isArray(j.rules)) { for (var k in d) if (j[k] !== undefined) d[k] = j[k]; } } catch (x) { }
+      d.rules = d.rules.filter(function (r) { return r && wallField(r.f); });
+      if (d.group && d.group !== 'none' && !wallField(d.group)) d.group = '';
+      if (d.sort && !wallField(d.sort)) d.sort = '';
+      return d;
+    })();
+    function advSave() { try { localStorage.setItem('dash.adv', JSON.stringify(adv)); } catch (x) { } }
+    function advRulesSet() { return adv.rules.filter(function (r) { var f = wallField(r.f); return f && (r.op === 'has' && f.type === 'num' || r.op === 'none' || (r.a != null && String(r.a).trim() !== '')); }).length; }
+    function advActive() { return advRulesSet() > 0 || !!adv.group || !!adv.sort; }
+    function advOk(e, now) {
+      if (!adv.rules.length) return true;
+      var oks = adv.rules.map(function (r) { return wallRuleOk(r, e, now); });
+      return adv.match === 'any' && advRulesSet() > 0 ? adv.rules.some(function (r, i) { return oks[i] && advRuleFilled(r); }) : oks.every(Boolean);
+    }
+    function advRuleFilled(r) { var f = wallField(r.f); return !!f && ((f.type === 'num' && (r.op === 'has' || r.op === 'none')) || (r.a != null && String(r.a).trim() !== '' && (r.op !== 'between' || (r.b != null && String(r.b).trim() !== '')))); }
+    var advp = el('div', 'card advp'); advp.hidden = true; main.appendChild(advp);
+    function advChoices(f) {
+      var now = nowS(), seen = {};
+      Object.keys(S.bins).forEach(function (uid) { seen[choiceText(f.get(S.bins[uid], now))] = 1; });
+      return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+    }
+    function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (String(v) === String(cur == null ? '' : cur) ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+    function advRender() {
+      var btn = $('#advbtn', tb), n = advRulesSet() + (adv.group ? 1 : 0) + (adv.sort ? 1 : 0);
+      btn.textContent = 'advanced filters' + (n ? ' (' + n + ')' : ''); btn.classList.toggle('on', !!n); btn.setAttribute('aria-expanded', String(adv.open));
+      advp.hidden = !adv.open || !!look.value;       // a skin has its own wall: the panel belongs to the standard one
+      if (!adv.open) return;
+      var rows = adv.rules.map(function (r, i) {
+        var f = wallField(r.f), ops = WALL_OPS[f.type], val = '';
+        if (f.type === 'choice') val = '<select data-i="' + i + '" data-p="a" aria-label="value"><option value="">choose…</option>' + advChoices(f).map(function (c) { return opt(c, c, r.a); }).join('') + '</select>';
+        else if (f.type === 'text') val = '<input type="text" data-i="' + i + '" data-p="a" aria-label="text" value="' + esc(r.a || '') + '" placeholder="text">';
+        else if (r.op !== 'has' && r.op !== 'none') val = '<input type="number" step="any" data-i="' + i + '" data-p="a" aria-label="value" value="' + esc(r.a == null ? '' : r.a) + '">' +
+          (r.op === 'between' ? ' and <input type="number" step="any" data-i="' + i + '" data-p="b" aria-label="second value" value="' + esc(r.b == null ? '' : r.b) + '">' : '') + (f.unit ? ' <span class="muted">' + esc(f.unit) + '</span>' : '');
+        return '<div class="advrow"><select data-i="' + i + '" data-p="f" aria-label="what">' + WALL_FIELDS.map(function (x) { return opt(x.k, x.label, r.f); }).join('') + '</select> ' +
+          '<select data-i="' + i + '" data-p="op" aria-label="how">' + ops.map(function (o) { return opt(o[0], o[1], r.op); }).join('') + '</select> ' + val +
+          ' <button type="button" class="btn ghost sm" data-del="' + i + '" title="remove this condition" aria-label="remove this condition">✕</button></div>';
+      }).join('');
+      var groupable = WALL_FIELDS.filter(function (x) { return x.type === 'choice'; });
+      advp.innerHTML = '<div class="advhead"><b>Show the bins where</b> ' +
+        (adv.rules.length > 1 ? '<select id="advmatch" aria-label="all or any">' + opt('all', 'all of these are true', adv.match) + opt('any', 'any of these is true', adv.match) + '</select>' : '') +
+        '</div>' + (rows || '<div class="muted">no conditions yet: every bin is shown</div>') +
+        '<div class="advrow"><button type="button" class="btn sm" id="advadd">+ add a condition</button></div>' +
+        '<div class="advrow advgs"><label>group by <select id="advgroup">' + opt('', 'class and period (as usual)', adv.group) + groupable.map(function (x) { return opt(x.k, x.label, adv.group); }).join('') + opt('none', 'nothing: one list', adv.group) + '</select></label> ' +
+        '<label>sort by <select id="advsort">' + opt('', 'the usual order', adv.sort) + WALL_FIELDS.map(function (x) { return opt(x.k, x.label, adv.sort); }).join('') + '</select></label> ' +
+        (adv.sort ? '<select id="advdir" aria-label="direction">' + opt('asc', 'lowest first (A to Z)', adv.dir) + opt('desc', 'highest first (Z to A)', adv.dir) + '</select> ' : '') +
+        '<button type="button" class="btn ghost sm" id="advclear">clear all</button></div>';
+    }
+    function advChanged(rerender) { advSave(); if (rerender) advRender(); else { var btn = $('#advbtn', tb), n = advRulesSet() + (adv.group ? 1 : 0) + (adv.sort ? 1 : 0); btn.textContent = 'advanced filters' + (n ? ' (' + n + ')' : ''); btn.classList.toggle('on', !!n); } draw(); }
+    $('#advbtn', tb).onclick = function () { adv.open = !adv.open; advSave(); advRender(); };
+    advp.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (t.id === 'advadd') { adv.rules.push({ f: 'since', op: 'gt', a: '', b: '' }); advChanged(true); }
+      else if (t.id === 'advclear') { adv.rules = []; adv.group = ''; adv.sort = ''; adv.dir = 'asc'; adv.match = 'all'; advChanged(true); }
+      else if (t.dataset && t.dataset.del !== undefined) { adv.rules.splice(Number(t.dataset.del), 1); advChanged(true); }
+    });
+    function advInput(ev) {
+      var t = ev.target;
+      if (t.id === 'advmatch') { adv.match = t.value; return advChanged(false); }
+      if (t.id === 'advgroup') { adv.group = t.value; return advChanged(false); }
+      if (t.id === 'advsort') { adv.sort = t.value; return advChanged(true); }
+      if (t.id === 'advdir') { adv.dir = t.value; return advChanged(false); }
+      if (!t.dataset || t.dataset.i === undefined) return;
+      var r = adv.rules[Number(t.dataset.i)], prop = t.dataset.p; if (!r) return;
+      if (prop === 'f') { r.f = t.value; r.op = WALL_OPS[wallField(r.f).type][0][0]; r.a = ''; r.b = ''; return advChanged(true); }
+      if (prop === 'op') { r.op = t.value; return advChanged(true); }
+      r[prop] = t.value; advChanged(false);          // a value being typed: the wall follows, the box keeps its cursor
+    }
+    advp.addEventListener('input', advInput);
     if (!/^(recent|active|dropped)$/.test(filter.seen)) filter.seen = '';
     $('#fseen', tb).value = filter.seen;
     var wall = el('div', 'wall'); main.appendChild(wall);
@@ -459,7 +601,7 @@
       if (!SKINS.some(function (s) { return s[0] === v; })) v = '';
       look.value = v;
       try { localStorage.setItem('dash.skin', v); } catch (x) { }
-      $('#filters', tb).hidden = !!v; $('#skinfull', tb).hidden = !v;
+      $('#filters', tb).hidden = !!v; $('#skinfull', tb).hidden = !v; advp.hidden = !adv.open || !!v;
       wall.hidden = !!v; if (v) empty.hidden = true;
       if (!v) { if (frame) { frame.remove(); frame = null; } draw(); return; }
       if (frame) { frame.contentWindow.postMessage({ skin: v }, location.origin); return; }
@@ -482,8 +624,16 @@
        room its Opal is in, is plumbing; it shows small on the tile and can be filtered, but it
        never splits a class into two groups. */
     function clsOf(e) { var c = classOf(e); return c ? c.cls : ''; }
-    function groupKey(e) { return 'p' + (periodOf(e) != null ? periodOf(e) : 99) + (clsOf(e) ? '-' + clsOf(e).replace(/[^A-Za-z0-9]/g, '_') : ''); }
-    function groupLabel(e) { return periodOf(e) != null ? (clsOf(e) ? esc(clsOf(e)) + ' · ' : '') + 'Period ' + esc(periodOf(e)) : 'No class yet <small>(a Pico not in the class lists)</small>'; }
+    function advGroupOf(e, now) {          // [key, label, sort value] when the advanced panel groups the wall, else null
+      if (!adv.group) return null;
+      if (adv.group === 'none') return ['g-all', 'All bins', 0];
+      var f = wallField(adv.group), v = choiceText(f.get(e, now));
+      return ['g-' + adv.group + '-' + v.replace(/[^A-Za-z0-9]/g, '_'), esc(f.label) + ': ' + esc(v), v === '(none)' ? null : v];
+    }
+    function groupKey0(e) { return 'p' + (periodOf(e) != null ? periodOf(e) : 99) + (clsOf(e) ? '-' + clsOf(e).replace(/[^A-Za-z0-9]/g, '_') : ''); }
+    function groupKey(e) { var g = advGroupOf(e, nowS()); return g ? g[0] : groupKey0(e); }
+    function groupLabel(e) { var g = advGroupOf(e, nowS()); return g ? g[1] : groupLabel0(e); }
+    function groupLabel0(e) { return periodOf(e) != null ? (clsOf(e) ? esc(clsOf(e)) + ' · ' : '') + 'Period ' + esc(periodOf(e)) : 'No class yet <small>(a Pico not in the class lists)</small>'; }
     /* a click on one of the numbers above the wall shows just those bins (and a second click, or
        "heard in 24 h", shows all again). The numbers count every bin, so the click also clears
        the other filters: "4 dropped off" then shows exactly 4. */
@@ -509,6 +659,7 @@
     function visible(e, now, uid) {
       if (filter.stat && !inStat(e, uid, now)) return false;
       if (filter.has && !hasSensor(filter.has, e)) return false;
+      if (!advOk(e, now)) return false;
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
       if (filter.room && String(roomOf(e)) !== filter.room) return false;
       if (filter.period && String(periodOf(e)) !== filter.period) return false;
@@ -524,8 +675,15 @@
       function place(parent, node, after) {       // put node right after `after` (or first) only if it is not already there
         if (node.parentNode !== parent || node.previousElementSibling !== after) parent.insertBefore(node, after ? after.nextSibling : parent.firstChild);
       }
+      var sortF = adv.sort ? wallField(adv.sort) : null;
       uids.sort(function (a, b) {
         var ea = S.bins[a], eb = S.bins[b];
+        if (adv.group) { var ga = advGroupOf(ea, now), gb = advGroupOf(eb, now), gc = wallCmp(ga[2], gb[2]); if (gc) return gc; }
+        if (sortF) {      // a bin with no value for it comes last whichever way the rest is turned
+          var va = wallValue(sortF, ea, now), vb = wallValue(sortF, eb, now);
+          if (va == null || vb == null) { if ((va == null) !== (vb == null)) return (va == null) - (vb == null); }
+          else { var sc = wallCmp(va, vb) * (adv.dir === 'desc' ? -1 : 1); if (sc) return sc; }
+        }
         var ca = classOf(ea), cb = classOf(eb);
         if (ca || cb) return (ca ? 0 : 1) - (cb ? 0 : 1) || clsOf(ea).localeCompare(clsOf(eb)) || cmpNum(periodOf(ea), periodOf(eb)) || cmpNum(ca.group, cb.group) || cmpNum(binNoOf(ea), binNoOf(eb));
         return cmpNum(roomOf(ea), roomOf(eb)) || cmpNum(periodOf(ea), periodOf(eb)) || cmpNum(binNoOf(ea), binNoOf(eb)) || teamOf(ea).localeCompare(teamOf(eb));
@@ -608,6 +766,7 @@
     var saved = new URLSearchParams(location.search).get('skin');
     if (saved == null) { try { saved = localStorage.getItem('dash.skin') || ''; } catch (x) { saved = ''; } }
     setLook(saved);
+    advRender();
     return { onNow: draw, destroy: function () { clearInterval(tick); window.removeEventListener('resize', fitFrame); } };
   }
 
