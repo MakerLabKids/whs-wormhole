@@ -44,7 +44,7 @@ export async function apiNow(request, env, ctx, session) {
     }
   }
   // the class lists, by Pico number: the wall labels a bin by these before the board's own card
-  const classes = await classesForNow(env, session);
+  const classes = await classesForNow(env, session).catch(() => ({}));
   const resp = json({ ts: t, edges, bins, classes }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
   ctx.waitUntil(cache.put(key, resp.clone()));
   return resp;
@@ -126,7 +126,7 @@ export async function apiPublicNow(request, env, ctx) {
         stale: t - (e.ts || 0) > STALE_S, d: dd };
     }
   }
-  const classes = await classesForNow(env, null);          // the class lists name a bin before its own card does
+  const classes = await classesForNow(env, null).catch(() => ({}));          // the class lists name a bin before its own card does
   for (const b of Object.values(bins)) {
     const c = classes[b.bin];
     if (c) { b.team = c.team || b.team; b.period = c.period; }

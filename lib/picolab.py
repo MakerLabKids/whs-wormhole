@@ -2517,13 +2517,18 @@ class WebApp:
           self._save_clock(int(reply["ts"]), up)
         if self.buffer and self.buffer.pending():
           self._drain(host, int(port or 8080))
-        if reply.get("ident"):
-          self._take_ident(reply["ident"])
         if self.on_reply:
           try:
             self.on_reply(reply)
           except Exception as e:
             log("push reply hook:", e)
+        # the team card comes last and on its own: whatever it does, the hook above (messages,
+        # shows, calibrate mode, a code update) has already had this reply
+        try:
+          if reply.get("ident"):
+            self._take_ident(reply["ident"])
+        except Exception as e:
+          log("team card:", e)
         return
       log("push:", target, "answered", status)
     except Exception as e:

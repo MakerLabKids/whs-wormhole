@@ -204,12 +204,12 @@ class Handler(BaseHTTPRequestHandler):
         cal = self.svc.cal_for(row["uid"])
         if cal:
             reply["cal"] = cal             # calibrate mode is on (the teacher's page): the Bin takes its points by itself
-        ident = self.svc.ident_for(row["uid"])
-        if ident:
-            reply["ident"] = ident         # the class lists say who this Bin belongs to: it writes that into its bin.json
         code = self.svc.code_for(row["uid"], d.get("code"))
         if code:
             reply["code"] = code           # a code update: the Bin fetches GET /code/<sha>, switches over, reports code
+        ident = self.svc.ident_for(row["uid"])
+        if ident:
+            reply["ident"] = ident         # the class lists say who this Bin belongs to: it writes that into its bin.json
         self._json(reply)
 
     def _ingest_batch(self):

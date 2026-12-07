@@ -230,8 +230,12 @@ async function snapshot(request, env, edge) {
   if (upd) reply.update_to = upd;           // this Burrow's turn: download, verify, install, report
   const cal = await calFor(env);
   if (cal) reply.cal = cal;                 // a teacher has calibrate mode on: the Burrow hands it to the listed bins
-  const ident = await identFor(env, bins, t);
-  if (ident) reply.ident = ident;           // bins whose own team card differs from the class lists: the Burrow hands each its card
+  try {                                     // on its own: a fault here must never cost a Burrow its reply (messages, code updates)
+    const ident = await identFor(env, bins, t);
+    if (ident) reply.ident = ident;         // bins whose own team card differs from the class lists: the Burrow hands each its card
+  } catch (e) {
+    console.error("ident failed", e?.message || e);
+  }
   return json(reply);
 }
 
