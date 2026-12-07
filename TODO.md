@@ -13,23 +13,37 @@ through burrow0, the only Burrow on fae2508): the worm bin's heartbeat in main.p
 events. NOT accounted for: most of the 143 k rows written (50 bins were plugged in that morning; the
 per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334d, 26ec9c9, 6053789,
 0e7a191, 5d9135f, 759edad.
-- [x] 12-07 afternoon: Surface deployed (759edad code; the wall filters of 74203b5 need one more `npx wrangler
-      deploy` if not run since), burrow0/1/2/3 on bb6f8f7, Pico release 2bfba4a on 42 of 44 reporting bins.
-- [ ] Human: D1 Metrics on 12-08: rows read should be a few hundred thousand a day, rows written tens of
-      thousands. If written is still near 100 k, tell Claude: something else writes.
+- [x] 12-07 afternoon: Surface deployed, burrow0/1/2/3 on bb6f8f7, Pico release 2bfba4a on all reporting
+      bins but 38 (bin 73 took a few minutes; it is fine).
+- [ ] Human, evening of 12-07, in this order (everything is built, tested and pushed, commit 3b3d50c):
+      1. `cd cloud/surface && npx wrangler d1 execute wormhole --remote --file schema.sql` (table db_cost)
+      2. `npx wrangler deploy` (meter, standing alerts, router alerts that end, wall parts 4/4, Devices rows)
+      3. Devices, rollout: each Burrow to 3b3d50c, one at a time (tunnel self-check, ping fallback, recovery
+         events as info). Then read each card's "tunnel" line: it says whether port 7844 is blocked.
+      4. Pico release 3b3d50c (picolab 0.2.9: stuck buffers drain, no "show lost" line): bin 67 first; its
+         "buffered 22" should fall to 0 within a few minutes; then every bin.
+- [ ] Human: Admin, Stats, "What the database costs" on 12-08: which requests read and write the rows.
+      (D1 Metrics too.) Most of the 143 k rows written on 12-07 were never traced.
+- [ ] Cloudflare tunnels are down at the school since 2026-11-03 (530 on all four): no Live page, signal
+      meter, 1/s view, or ssh from the container. cloudflared needs outbound TCP 7844; the Burrows' new
+      "tunnel" line will confirm. Then either the school's IT allows outbound 7844 (TCP and UDP) to
+      Cloudflare, or the live features are rebuilt to dial out on 443 (a WebSocket from the Burrow to the
+      Worker; needs a Durable Object, possible now on the paid plan). Decide.
+- [ ] TWO boards say they are bin 48: uid adaa9057... (running, updated) and uid e4fa01a0... (Humus Heroes,
+      the first breadboard build; heard once 12-07 10:31; its buffer alert is still open). The bin number
+      sets the board's address, so two 48s on one network fight over 192.168.x.48. Renumber one.
 - [ ] Bin 38 (bench board, 01c5491, hand-tuned main.py) refused 2bfba4a: its old updater cannot carry
       settings into a new main.py (out of memory). It needs its files put on over USB; patch its
-      main.py, never overwrite it.
-- [ ] Bin 73: silent since ~15:38 on 12-07, the minute the fleet update went out (was on 7235aa1, no log
-      lines from it). Look at its screen first thing: stuck mid-update, or just dropped again?
-- [ ] Bins 42, 77, 78: one reading 15-17 s after power-up on 12-07 morning, then nothing. Unplugged in
-      the chaos, or hanging after the first push? (They left the wall when the Burrows restarted.)
-- [ ] Bin 67 keeps "buffered 22": readings on its flash that do not drain, also through an updated Burrow.
-- [ ] All four Burrows: tunnel alerts open (Live page, signal meter, 1/s view dead) and on Wi-Fi fallback;
-      peers flap between the hall rooms. Not looked into.
-- [ ] Every board logs "show lost: 'NoneType' object has no attribute 'fill'" once at start (0.2.8).
+      main.py, never overwrite it. Its "buffered 105" is the stuck-buffer bug and clears with new code.
+- [ ] Bins 42, 77, 78: powered only for minutes on 12-07 morning (42: 11:35-12:15, 77: 10:35, 78: 12:10-
+      12:20), then nothing. Most likely unplugged in the chaos; check they are plugged in.
+- [ ] Hall rooms: burrow2 and burrow3 cannot reach the Portal's Wi-Fi (about 150 feet, walls) and run on
+      BYLD by themselves; they upload fine but the bin-room Burrows cannot reach them (the peer down/back
+      events all day). Fine while every bin is in one room; matters once bins live in rooms 2 and 3.
 - [ ] Prove a main.py change updates on a real board (bin 67): the line-at-a-time carry (2bfba4a) has only
-      run off-hardware. Candidate: one BME280 at either address is the bin's air sensor (Adafruit = 0x77).
+      run off-hardware. Candidate: one BME280 at either address is the bin's air sensor (Adafruit = 0x77);
+      the wall already treats it so, the board still reports "BME280 in (0x76)" as failed and the history
+      charts still call the reading "room temp".
 - [ ] Later, optional: delete the stored heartbeat lines (kind = 'bin.log' AND (text LIKE '%] screen %' OR text LIKE '%] TROUBLE:%')).
 - [ ] Still unbounded: the events table is never pruned. Decide a keep-time (30 days?) before spring.
 
