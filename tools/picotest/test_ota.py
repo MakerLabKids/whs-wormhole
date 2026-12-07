@@ -48,6 +48,23 @@ assert "    # lux_meter(),   # not fitted on this bin" in m
 assert "    bme(\"in\", 0x76)," in m and "    distance()," in m and "    new_sensor(1, (2, 3))," in m
 assert ota.carry_config(NEW, NEW) == NEW                         # nothing to carry: unchanged
 
+# the same through files, a line at a time (what the board does: it cannot hold a main.py in memory)
+with open("/tmp/ota_old_main.py", "w") as f:
+  f.write(OLD)
+with open("/tmp/ota_new_main.py", "w") as f:
+  f.write(NEW)
+ota.carry_files("/tmp/ota_old_main.py", "/tmp/ota_new_main.py", "/tmp/ota_carried_main.py")
+with open("/tmp/ota_carried_main.py") as f:
+  assert f.read() == m, "carry_files must give what carry_config gives"
+# and with the real main.py, both ways round
+with open("projects/worm-bin/main.py") as f:
+  REAL = f.read()
+MINE = REAL.replace("PARTS = [", "PARTS = [", 1)
+ota.carry_files("projects/worm-bin/main.py", "projects/worm-bin/main.py", "/tmp/ota_carried_main.py")
+with open("/tmp/ota_carried_main.py") as f:
+  assert f.read() == REAL, "a main.py carried into itself is unchanged, to the last byte"
+assert ota.carry_config(REAL, REAL) == REAL
+
 # ---- path rules ----
 for p in ("main.py", "index.html", "cal.js", "msg.js", "toc.txt", "lib/picolab.py"):
   assert ota.code_path_ok(p), p

@@ -141,11 +141,22 @@ _journal = []              # [(seq, line)]
 _journal_seq = 0
 
 
+# Lines a bin prints all day (the worm bin's heartbeat every few seconds: its parts, and what is
+# on its screen): for the USB port, never for the journal. With 0.2.7 they were bin 67's whole
+# journal, 12 lines on every push (2026-12-07). They are named here, not changed in main.py, so
+# that a code update for this needs no new main.py on any board.
+JOURNAL_SKIP = ("screen ", "TROUBLE: ", "all parts OK")
+
+
 def log(*args):
   global _journal_seq
-  line = "[%4ds] " % _uptime() + " ".join([str(a) for a in args])
+  text = " ".join([str(a) for a in args])
+  line = "[%4ds] " % _uptime() + text
   print(line)
   try:
+    for skip in JOURNAL_SKIP:            # (MicroPython's startswith takes no tuple)
+      if text.startswith(skip):
+        return
     _journal_seq += 1
     _journal.append((_journal_seq, line[:140]))
     if len(_journal) > JOURNAL_KEEP:

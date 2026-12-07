@@ -23,6 +23,16 @@ assert len(lines2) == 1 and "on its way" in lines2[0] and seq2 > seq
 picolab.journal_sent(seq2)
 assert picolab.journal_take() == (0, [])
 
+# the worm bin's heartbeat (main.py logs it every few seconds) is printed, never kept for a push
+picolab.log("all parts OK")
+picolab.log("TROUBLE: " + "BME280 in (0x76)")
+picolab.log("screen %d/%d:" % (2, 4), "Bin 67 | AIR: 21.5C 40% | PRESS: 1012 hPa")
+assert picolab.journal_take() == (0, []), "heartbeat lines must not reach the journal"
+picolab.log("trouble with the screen")          # only those exact beginnings
+seq_h, lines_h = picolab.journal_take()
+assert len(lines_h) == 1
+picolab.journal_sent(seq_h)
+
 # say() is for the USB port only: nothing for a push to carry (a show finishing, all day long)
 picolab.say("worm: 12 of 12 frames in 2400 ms")
 assert picolab.journal_take() == (0, []), "say() must not reach the journal"

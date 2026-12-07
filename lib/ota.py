@@ -15,6 +15,7 @@ which parts are commented out in PARTS carry over into the new main.py.
     ota = Ota(app)                   # app.edge_addr: the Burrow that took the last push
     app.on_reply -> ota.on_reply(r); app.push_extra -> ota.push_fields(); after 60 s -> ota.confirm()
 """
+import gc
 import json
 import os
 
@@ -136,31 +137,37 @@ def _part_call(line):
   return s[:end + 1], off
 
 
-def carry_config(old, new):
-  """The new main.py with this board's settings: each NAME = ... line of the old config section
-  replaces the same NAME's line in the new one (new names keep their defaults), and every part
-  call commented out in the old PARTS list is commented out in the new one."""
-  old_lines, new_lines = old.split("\n"), new.split("\n")
-  mine = {}
+def _mine(old_lines):
+  """What this board set, from its main.py's lines: ({NAME: its config line}, {part calls it
+  has commented out}). Only those lines are kept, never the file."""
+  mine, off = {}, set()
+  in_config, in_parts, done_parts = True, False, False
   for line in old_lines:
-    if CONFIG_END in line:
-      break
-    n = _setting(line)
-    if n:
-      mine[n] = line
-  off = set()
-  in_parts = False
-  for line in old_lines:
-    if line.startswith("PARTS"):
-      in_parts = True
-      continue
-    if in_parts:
-      if line.strip().startswith("]"):
+    if in_config:
+      if CONFIG_END in line:
+        in_config = False
+      else:
+        n = _setting(line)
+        if n:
+          mine[n] = line
+    if done_parts:
+      if not in_config:
         break
-      call, is_off = _part_call(line)
-      if call and is_off:
-        off.add(call)
-  out, in_config, in_parts = [], True, False
+    elif in_parts:
+      if line.strip().startswith("]"):
+        in_parts, done_parts = False, True
+      else:
+        call, is_off = _part_call(line)
+        if call and is_off:
+          off.add(call)
+    elif line.startswith("PARTS"):
+      in_parts = True
+  return mine, off
+
+
+def _carried(new_lines, mine, off):
+  """The new main.py's lines, one at a time, with this board's settings put in."""
+  in_config, in_parts = True, False
   for line in new_lines:
     if in_config and CONFIG_END in line:
       in_config = False
@@ -178,8 +185,49 @@ def carry_config(old, new):
         if call and not is_off and call in off:
           indent = line[:len(line) - len(line.lstrip())]
           line = indent + "# " + line.strip() + "   # not fitted on this bin (kept from before the update)"
-    out.append(line)
-  return "\n".join(out)
+    yield line
+
+
+def carry_config(old, new):
+  """The new main.py with this board's settings: each NAME = ... line of the old config section
+  replaces the same NAME's line in the new one (new names keep their defaults), and every part
+  call commented out in the old PARTS list is commented out in the new one."""
+  mine, off = _mine(old.split("\n"))
+  return "\n".join(_carried(new.split("\n"), mine, off))
+
+
+def _file_lines(f):
+  """A file's lines as str.split("\n") gives them (so a last line that ends in a newline is
+  followed by an empty one, and the copy ends as the original does)."""
+  ended = True
+  for line in f:
+    ended = line.endswith("\n")
+    yield line[:-1] if ended else line
+  if ended:
+    yield ""
+
+
+def carry_files(old_path, new_path, out_path):
+  """carry_config for files, a line at a time: the board never holds a whole main.py in memory.
+  (2026-12-07, bin 67: reading the old and the new main.py whole, 44 KB each, and splitting
+  them, ran out of memory on a real board with the bin's program running; the update was
+  skipped.) The result is written to out_path, which must not be either input."""
+  gc.collect()
+  with open(old_path) as f:
+    mine, off = _mine(_file_lines(f))
+  gc.collect()
+  with open(new_path) as src:
+    with open(out_path, "w") as dst:
+      n = 0
+      for line in _carried(_file_lines(src), mine, off):
+        if n:
+          dst.write("\n")
+        dst.write(line)
+        n += 1
+        if n % 32 == 0:        # the lines already written are let go as we go, not all at the end
+          gc.collect()
+          _feed()
+  gc.collect()
 
 
 class Ota:
@@ -293,12 +341,10 @@ class Ota:
     paths = [f["path"] for f in files]
     if "main.py" in paths and _exists(self._p("main.py")):
       try:
-        with open(self._p("main.py")) as f:
-          old = f.read()
-        with open(self._p(self.stage + "/main.py")) as f:
-          new = f.read()
-        with open(self._p(self.stage + "/main.py"), "w") as f:
-          f.write(carry_config(old, new))
+        staged, tmp = self._p(self.stage + "/main.py"), self._p(self.stage + "/main.carried")
+        carry_files(self._p("main.py"), staged, tmp)
+        os.remove(staged)
+        os.rename(tmp, staged)
         _log("code: this board's settings carried into the new main.py")
       except Exception as e:
         _log("code: settings not carried, update skipped:", e)
