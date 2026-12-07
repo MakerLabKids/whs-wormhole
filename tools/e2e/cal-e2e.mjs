@@ -111,6 +111,7 @@ await page.goto(W + '/?skin='); await page.waitForSelector('.tile', { timeout: 1
 const shown = async (v) => { await page.selectOption('#fseen', v); return page.$$eval('.tile', (a) => a.filter((x) => !x.hidden).map((x) => x.dataset.uid)); };
 ok('wall: all bins by default', (await shown('')).length === 3);
 ok('wall: active or just dropped', JSON.stringify((await shown('recent')).sort()) === JSON.stringify([U(0), U(1)]));
+ok('wall: the numbers above it', /1\s*active now/.test(await page.textContent('.statbar')) && /2\s*dropped off, not back/.test(await page.textContent('.statbar')) && /3\s*heard in 24 h/.test(await page.textContent('.statbar')), await page.textContent('.statbar'));
 ok('wall: active only', JSON.stringify(await shown('active')) === JSON.stringify([U(0)]));
 ok('wall: dropped only', JSON.stringify(await shown('dropped')) === JSON.stringify([U(1)]));
 ok('wall: the dropped bin is marked, the others are not', (await page.$$eval('.tile.dropped', (a) => a.map((x) => x.dataset.uid))).join() === U(1));

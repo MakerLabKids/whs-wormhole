@@ -3,6 +3,23 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Classes: which team has which Pico (2026-12-06) - built and tested off-hardware, NOT deployed
+What: Admin, Classes (cloud/surface/src/classes.js, web/dash/app.js classesTab): teacher + period, a row
+per group (group, the teacher's own bin number, team name, the Pico's number). Saved rows name the wall
+at once; each Pico takes its card (team, period, teacher, group) through its Burrow's push reply and
+keeps it in bin.json (picolab 0.2.4 `_take_ident`); its number, hotspot name and PIN stay. Wall also
+shows active now / dropped off / recovered / drops in 24 h.
+The import file is temp/classes/classes-import.csv (48 groups from the three spreadsheets; untracked:
+it has the teachers' names). The numbers in the teacher's sheet are HER bin labels, not Pico numbers.
+- [ ] Human, in cloud/surface: `npx wrangler d1 execute wormhole --remote --file schema.sql` (adds
+      classes), then `npx wrangler deploy`.
+- [ ] Human: Admin, Classes, "import a list (CSV)" with temp/classes/classes-import.csv; rename
+      "Teacher 1"; then per class, type each group's Pico number and save.
+- [ ] Burrows: roll out the commit (Admin, Devices). Until then the wall is right but no Pico is told.
+- [ ] Picos: make a Pico release from the commit and target the bins (Admin, Devices). Until a board
+      runs 0.2.4 its own page and screen keep "Bin NN"; the Classes page says so per row.
+- [ ] First run on real boards with Claude watching: one Pico first, then the rest.
+
 ## Dashboard (2026-12-06) - tested in a browser (tools/e2e/cal-e2e.sh), NOT deployed
 - Bluetooth page: the same header as every other page (app.js runs it; the page's colours follow the theme).
 - Wall: a "seen" filter: active in the last 2 min, dropped in the last 2 min (last reading 2 to 4 min old), or either.

@@ -44,9 +44,28 @@ export async function apiNow(request, env, ctx, session) {
   }
   // the class lists, by Pico number: the wall labels a bin by these before the board's own card
   const classes = await classesForNow(env, session).catch(() => ({}));
-  const resp = json({ ts: t, edges, bins, classes }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
+  const stats = await dropStats(env, t).catch(() => null);
+  const resp = json({ ts: t, edges, bins, classes, stats }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
   ctx.waitUntil(cache.put(key, resp.clone()));
   return resp;
+}
+
+// The last 24 hours of "a bin went quiet" / "it is reporting again" (the Burrows' events), for the
+// wall's numbers: how many bins dropped off, how many of those came back, how many drops in all.
+export async function dropStats(env, t = now()) {
+  const { results } = await env.DB.prepare(
+    "SELECT kind, data FROM events WHERE received_at >= ?1 AND kind IN ('bin.quiet', 'bin.back') ORDER BY id LIMIT 5000",
+  ).bind(t - 86400).all();
+  const last = {};
+  let drops = 0;
+  for (const r of results) {
+    const uid = (safeParse(r.data, {}) || {}).uid;
+    if (typeof uid !== "string") continue;
+    if (r.kind === "bin.quiet") { drops++; last[uid] = last[uid] || { dropped: false }; last[uid].dropped = true; last[uid].back = false; }
+    else if (last[uid] && last[uid].dropped) last[uid].back = true;      // a "back" with no drop inside the day is not a recovery
+  }
+  const v = Object.values(last);
+  return { hours: 24, drops, dropped: v.length, recovered: v.filter((x) => x.back).length };
 }
 
 // Roster: {uid: {name, team, period, bin, room, seen}}.

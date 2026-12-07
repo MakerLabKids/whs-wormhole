@@ -136,6 +136,7 @@
     if (!j || !j.bins) return;
     S.edges = j.edges || {};
     S.classes = j.classes || {};
+    S.stats = j.stats || null;
     var seen = {};
     Object.keys(j.bins).forEach(function (uid) {
       var e = j.bins[uid]; seen[uid] = 1;
@@ -395,6 +396,7 @@
       '<label class="sr-only" for="fseen">seen</label><select id="fseen" title="Active: a reading in the last 2 minutes. Dropped: its last reading is 2 to 4 minutes old, so it went quiet in the last 2 minutes.">' +
       [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
       '<span class="hint" id="shown"></span></span>';
+    var statbar = el('div', 'statbar'); statbar.setAttribute('aria-label', 'bins on the air'); main.appendChild(statbar);
     main.appendChild(tb);
     if (!/^(recent|active|dropped)$/.test(filter.seen)) filter.seen = '';
     $('#fseen', tb).value = filter.seen;
@@ -482,6 +484,17 @@
         if (!g.querySelector('.tile')) g.remove();
       });
       empty.hidden = uids.length > 0 || !!look.value;
+      /* the numbers: active = a reading in the last 2 minutes; off = heard in the last 24 hours (as
+         long as the wall keeps a bin) and quiet now; recovered and drops come from the Burrows'
+         own "went quiet" / "reporting again" events, on the website only */
+      var active = 0; uids.forEach(function (uid) { if (seenState(S.bins[uid], now) === 'active') active++; });
+      var st = S.stats, off = uids.length - active;
+      function stat(n, cls, label, tip) { return '<span class="stat ' + cls + '" title="' + esc(tip) + '"><b>' + n + '</b> ' + label + '</span>'; }
+      statbar.innerHTML = stat(active, 'ok', 'active now', 'Bins with a reading in the last 2 minutes') +
+        stat(off, off ? 'bad' : '', 'dropped off, not back', 'Bins heard in the last 24 hours that have sent nothing for 2 minutes or more') +
+        (st ? stat(st.recovered, '', 'dropped and recovered', 'Bins that went quiet (several minutes, by their Burrow\'s count) and came back, in the last 24 hours') +
+              stat(st.drops, '', 'drops in all', 'How many times a bin went quiet in the last 24 hours; one bin can count more than once') : '') +
+        stat(uids.length, '', 'heard in 24 h', 'Every bin with a reading in the last 24 hours');
       $('#shown', tb).textContent = uids.length ? shown + ' of ' + uids.length + ' bins' : '';
     }
     // "2 min ago" and stale-ness change without any new data: re-evaluate every 10 s
