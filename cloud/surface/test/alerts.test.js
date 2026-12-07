@@ -265,7 +265,7 @@ describe("re-sent batches and slow notifiers (2026-11-01)", () => {
     const batch = { edge: "burrow3", events: [
       { ts: T - 50, kind: "peer.down", level: "alert", text: "burrow9 unreachable for 30 s (timed out)", data: { peer: "burrow9" } },
       { ts: T - 40, kind: "peer.back", level: "info", text: "burrow9 reachable again after 1 min", data: { peer: "burrow9" } },
-      { ts: T - 30, kind: "opal", level: "alert", text: "cable healthy again: Wi-Fi fallback dropped" }] };
+      { ts: T - 30, kind: "opal", level: "alert", text: "down 12 min: rebooted the Opal (#1)" }] };
     const count = async () => [await env.DB.prepare("SELECT COUNT(*) n FROM events WHERE edge = 'burrow3'").first("n"),
                                await env.DB.prepare("SELECT COUNT(*) n FROM alerts WHERE edge IN ('burrow3', 'burrow9')").first("n")];
     const had = (await count())[1];                           // alerts the tests above left for burrow3
@@ -283,6 +283,30 @@ describe("re-sent batches and slow notifiers (2026-11-01)", () => {
     r = await edgeFetch("burrow3", "/v1/edge/events", { method: "POST", body: JSON.stringify({ edge: "burrow3", events: [
       { ts: T - 20, kind: "note", text: "x" }, { ts: T - 20, kind: "note", text: "x" }] }) });
     expect(await r.json()).toEqual({ ok: true, n: 2, new: 1, dup: 1 });
+  });
+
+  it("the router watchdog's good news closes its alert, and opens none (they stayed open for weeks)", async () => {
+    const open = async () => env.DB.prepare("SELECT COUNT(*) n FROM alerts WHERE key = 'event:burrow3:opal' AND closed_at IS NULL").first("n");
+    await until(async () => (await open()) === 1);           // from the reboot above
+    // marked alert by the Burrow (the word "fallback"), but it is the recovery
+    let r = await edgeFetch("burrow3", "/v1/edge/events", { method: "POST", body: JSON.stringify({ edge: "burrow3", events: [
+      { ts: T - 10, kind: "opal", level: "alert", text: "cable healthy again: Wi-Fi fallback dropped" }] }) });
+    expect((await r.json()).new).toBe(1);
+    await until(async () => (await open()) === 0);
+    await new Promise((res) => setTimeout(res, 150));
+    expect(await open()).toBe(0);
+    // an alert whose recovery event never came is closed by the minute check once the Burrow reports its link good
+    r = await edgeFetch("burrow3", "/v1/edge/events", { method: "POST", body: JSON.stringify({ edge: "burrow3", events: [
+      { ts: T - 5, kind: "opal", level: "alert", text: "Wi-Fi fallback up via Loki" }] }) });
+    await until(async () => (await open()) === 1);
+    const t = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO edges (edge_id, room, ts, status, snapshot, updated_at) VALUES ('burrow3', 3, ?1, ?2, '{}', ?1) ON CONFLICT(edge_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at")
+      .bind(t, JSON.stringify({ tunnel: { state: "down", wifi_fallback: "up" } })).run();
+    await watchEdges(env, t, async () => null);
+    expect(await open()).toBe(1);                              // still on its fallback: stays open
+    await env.DB.prepare("UPDATE edges SET status = ?1 WHERE edge_id = 'burrow3'").bind(JSON.stringify({ tunnel: { state: "ok", wifi_fallback: "off", upstream: "BYLD" } })).run();
+    await watchEdges(env, t, async () => null);
+    expect(await open()).toBe(0);
   });
 
   it("replies before the notifier answers (a slow notifier made the Burrow time out)", async () => {

@@ -225,6 +225,7 @@ export async function postEvents(request, env, edge, ctx = null) {
 // them too; this is for a board or a Burrow still on the old code.
 export const BIN_LOG_NOISE = /(?:: \d+ of \d+ frames in \d+ ms$|\] (?:all parts OK$|TROUBLE: |screen \d+\/\d+:))/;
 
+const OPAL_GOOD = /^(recovered after |cable healthy again|back to the backhaul|backhaul offered)/;
 const eventKey = (r) => `${r.ts}|${r.kind}|${r.text}`;
 
 // The rows of this batch not already stored (a re-sent batch, or a repeat inside one).
@@ -258,6 +259,13 @@ async function notifyEvents(env, edge, rows) {
     }
     if (r.kind === "peer.back" && data?.peer) {
       await closeAlert(env, `edge:${data.peer}`, `${data.peer} back`, `${data.peer} answers ${edge} again.`);
+      continue;
+    }
+    // The router watchdog's good news ends its alert. Nothing did: every Burrow's "opal" alert
+    // from 2026-10-31 was still open five weeks later. (And "cable healthy again: Wi-Fi fallback
+    // dropped" arrives marked alert, for the word "fallback": it must not open one either.)
+    if (r.kind === "opal" && OPAL_GOOD.test(r.text)) {
+      await closeAlert(env, `event:${edge}:opal`, `${edge}: router link good again`, r.text);
       continue;
     }
     const wantsHuman = r.level === "alert" || (r.kind === "bin.quiet" && env.ALERT_BINS === "1");
@@ -320,6 +328,12 @@ export async function watchEdges(env, t = now(), probe = probeTunnel) {
     } else if (wifi === "off" || wifi === "unavailable") {
       const res = await closeAlert(env, key, `${r.edge_id} back on its cable`, `${r.edge_id} (room ${r.room}) is back on its Opal.`, now());
       if (res) out.closed.push({ edge: r.edge_id + ":wifi", minutes: res.minutes });
+    }
+    // and an alert an "opal" event opened is over once the Burrow itself reports its router link good
+    // (a recovery event can be lost, or never sent: an alert must not outlive what it was about)
+    if (st.tunnel && st.tunnel.state === "ok" && wifi !== "up" && t - (r.updated_at || 0) <= SILENT_S) {
+      const res = await closeAlert(env, `event:${r.edge_id}:opal`, `${r.edge_id}: router link good`, `${r.edge_id} (room ${r.room}) reports its router link good (upstream ${st.tunnel.upstream || "?"}).`, now());
+      if (res) out.closed.push({ edge: r.edge_id + ":opal", minutes: res.minutes });
     }
   }
   for (const r of results) {
