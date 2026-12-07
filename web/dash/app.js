@@ -1398,7 +1398,19 @@
       $('#cgo', body).onclick = listCastings; listCastings();
     }
 
-    else if (tab === 'stats') api('/api/admin/stats').then(function (j) { body.innerHTML = '<h3>Cloud stats</h3>' + kv(j); }).catch(fail);
+    else if (tab === 'stats') Promise.all([api('/api/admin/stats'), api('/api/admin/dbcost?days=3').catch(function () { return null; })]).then(function (r) {
+      var j = r[0], c = r[1], n = function (x) { return Number(x || 0).toLocaleString(); };
+      /* what the database costs, by kind of request: the website counts the rows each one reads and writes */
+      var cost = '<h3>What the database costs <small class="muted">(rows, by kind of request; UTC days; a few minutes behind)</small></h3>';
+      if (!c || !c.days || !c.days.length) cost += '<div class="empty">' + esc((c && c.note) || 'nothing counted yet') + '</div>';
+      else cost += c.days.map(function (d) {
+        return '<h4>' + esc(d.day) + ': ' + n(d.rows_read) + ' rows read, ' + n(d.rows_written) + ' written, ' + n(d.requests) + ' requests</h4>' +
+          '<div class="tablewrap"><table><thead><tr><th>request</th><th>how many</th><th>rows read</th><th>rows written</th><th>read each</th><th>written each</th></tr></thead><tbody>' +
+          d.routes.map(function (x) { return '<tr><td class="mono">' + esc(x.route) + '</td><td>' + n(x.n) + '</td><td>' + n(x.rows_read) + '</td><td>' + n(x.rows_written) + '</td><td>' +
+            (x.n ? (x.rows_read / x.n).toFixed(1) : '–') + '</td><td>' + (x.n ? (x.rows_written / x.n).toFixed(1) : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      }).join('');
+      body.innerHTML = '<h3>Cloud stats</h3>' + kv(j) + cost;
+    }).catch(fail);
 
     else body.innerHTML = '<div class="empty">unknown tab</div>';
 

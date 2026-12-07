@@ -11,17 +11,21 @@ import { changePassword, getSession, listTeams, login, logout, meBody } from "./
 import { handleEdge } from "./edge.js";
 import { apiShows } from "./shows.js";
 import { apiMessages } from "./messages.js";
+import { flushMeter, metered, routeName } from "./meter.js";
 import { HttpError, err, ipHash, json, now } from "./util.js";
 import { apiBins, apiHistory, apiNow, apiPublicNow } from "./viewer.js";
 
 export default {
   // cron (wrangler.jsonc triggers): a Burrow that went silent, or came back -> alert
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(watchEdges(env).catch((e) => console.error("watchEdges", e?.stack || e)));
+    const menv = metered(env, "cron");          // every query is counted by kind of request (meter.js)
+    ctx.waitUntil(watchEdges(menv).catch((e) => console.error("watchEdges", e?.stack || e)).then(() => flushMeter(env)).catch(() => {}));
   },
   async fetch(request, env, ctx) {
     try {
-      return await route(request, env, ctx);
+      const menv = metered(env, routeName(request.method, new URL(request.url).pathname));
+      ctx.waitUntil(flushMeter(env).catch(() => {}));
+      return await route(request, menv, ctx);
     } catch (e) {
       if (e instanceof HttpError) return err(e.status, e.message, e.extra);
       console.error("unhandled", e?.stack || e);

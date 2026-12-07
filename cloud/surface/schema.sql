@@ -294,3 +294,14 @@ CREATE TABLE IF NOT EXISTS classes (
   PRIMARY KEY (teacher, period, grp)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS classes_bin ON classes (bin) WHERE bin IS NOT NULL;
+
+-- What the database costs, by day (UTC) and kind of request: rows read and written, as D1 counts
+-- them (src/meter.js adds its sums here about every 5 minutes). GET /api/admin/dbcost.
+CREATE TABLE IF NOT EXISTS db_cost (
+  day          TEXT NOT NULL,
+  route        TEXT NOT NULL,     -- "POST /v1/edge/snapshot", "GET /api/now", "cron", ...
+  n            INTEGER NOT NULL DEFAULT 0,
+  rows_read    INTEGER NOT NULL DEFAULT 0,
+  rows_written INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, route)
+);
