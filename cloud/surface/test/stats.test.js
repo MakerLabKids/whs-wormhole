@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applySchema, edgeFetch, get } from "./helpers.js";
+import { applySchema, bootstrapAdmin, edgeFetch, get } from "./helpers.js";
 
 const T = () => Math.floor(Date.now() / 1000);
 const ev = (kind, uid, ago = 60) => ({ ts: T() - ago, kind, level: kind === "bin.quiet" ? "warn" : "info", text: kind + " " + uid, data: { uid } });
@@ -20,5 +20,21 @@ describe("the wall's 24-hour numbers (/api/now stats)", () => {
     expect(r.status).toBe(200);
     j = await (await get("/api/now?a=1")).json();
     expect(j.stats).toEqual({ hours: 24, drops: 4, dropped: 3, recovered: 1 });
+  });
+
+  it("the boards' own log lines (kind bin.log) can be listed alone, or left out", async () => {
+    const admin = await bootstrapAdmin();
+    const r = await edgeFetch("burrow1", "/v1/edge/events", { method: "POST", body: JSON.stringify({ edge: "burrow1", events: [
+      { ts: T() - 5, kind: "bin.log", level: "info", text: "Bin 67 [  12s] code: update b3362fa offered", data: { uid: "aaa", bin: 67 } },
+      { ts: T() - 4, kind: "bin.log", level: "info", text: "Bin 67 [  15s] code: fetched lib/picolab.py", data: { uid: "aaa", bin: 67 } },
+    ] }) });
+    expect(r.status).toBe(200);
+    const only = await (await get("/api/admin/events?kind=bin.log", { cookie: admin.cookie })).json();
+    expect(only.events.map((e) => e.text)).toEqual(["Bin 67 [  15s] code: fetched lib/picolab.py", "Bin 67 [  12s] code: update b3362fa offered"]);
+    const rest = await (await get("/api/admin/events?not=bin.log", { cookie: admin.cookie })).json();
+    expect(rest.events.length).toBeGreaterThan(0);
+    expect(rest.events.some((e) => e.kind === "bin.log")).toBe(false);
+    // and they do not count as drops
+    expect((await (await get("/api/now?a=2")).json()).stats.drops).toBe(4);
   });
 });

@@ -1125,6 +1125,18 @@
     });
     return h + '</tbody></table></div>';
   }
+  /* what the boards themselves logged (their Burrow passes it on): joins, pushes that failed, every
+     step of a code update. Newest first; the box keeps only the lines that mention what is typed. */
+  var binLogFilter = '';
+  function binLogHTML(events) {
+    var q = binLogFilter.trim().toLowerCase();
+    var rows = events.filter(function (e) { return !q || String(e.text || '').toLowerCase().indexOf(q) >= 0; });
+    return '<h3>What the bins say <small class="muted">their own logs, newest first (' + rows.length + (q ? ' of ' + events.length : '') + ')</small></h3>' +
+      '<div class="toolbar"><label class="sr-only" for="binlog-q">filter</label><input type="text" id="binlog-q" placeholder="filter: Bin 67, code:, push…" value="' + esc(binLogFilter) + '" autocomplete="off"></div>' +
+      (rows.length ? '<ul class="events binlog">' + rows.map(function (e) {
+        return '<li><span class="t" title="' + esc(dateTime(e.ts)) + '">' + esc(clock(e.ts)) + '</span> <span class="muted">' + esc(e.edge || '') + '</span> <span class="mono">' + esc(e.text || '') + '</span></li>';
+      }).join('') + '</ul>' : '<div class="empty">' + (events.length ? 'no line mentions that' : 'nothing yet: a bin sends its log once it runs picolab 0.2.7 and its Burrow is up to date') + '</div>');
+  }
   var LEVEL_ICON = { alert: '🔴', warn: '🟠', info: '·' };
   function eventsHTML(events, title) {
     if (!events || !events.length) return '<h3>' + esc(title || 'Recent events') + '</h3><div class="empty">nothing has happened yet</div>';
@@ -1215,7 +1227,7 @@
     function every(ms, fn) { fn(); timers.push(setInterval(fn, ms)); }
 
     if (tab === 'edges') every(60000, function () {
-      Promise.all([api('/api/admin/edges'), api('/api/admin/alerts').catch(function () { return null; }), api('/api/admin/events?limit=60').catch(function () { return null; }), api('/api/admin/rollout').catch(function () { return null; }), isAdmin ? api('/api/admin/pico').catch(function () { return null; }) : null]).then(function (r) {
+      Promise.all([api('/api/admin/edges'), api('/api/admin/alerts').catch(function () { return null; }), api('/api/admin/events?limit=60&not=bin.log').catch(function () { return null; }), api('/api/admin/rollout').catch(function () { return null; }), isAdmin ? api('/api/admin/pico').catch(function () { return null; }) : null, api('/api/admin/events?limit=300&kind=bin.log').catch(function () { return null; })]).then(function (r) {
         var j = r[0], rows = Array.isArray(j) ? j : (j && (j.edges || j.rows)) || [];
         body.className = 'devices-wrap';
         body.innerHTML = '<div class="card">' + alertsHTML(r[1]) + '</div>' +
@@ -1223,7 +1235,14 @@
           devicesHTML(rows.map(function (x) { return { name: x.edge, status: x.status || {}, meta: { room: x.room, last_seen: x.last_seen, bins: x.bins, enrolled: x.enrolled } }; })) +
           (isAdmin ? '<div class="card" id="rollout">' + rolloutHTML(r[3], rows) + '</div>' : '') +
           (isAdmin ? '<div class="card" id="pico">' + picoHTML(r[4]) + '</div>' : '') +
+          '<div class="card" id="binlog">' + binLogHTML((r[5] && r[5].events) || []) + '</div>' +
           '<div class="card">' + eventsHTML((r[2] && r[2].events) || [], 'Recent events, all rooms') + '</div>';
+        var blq = body.querySelector('#binlog-q'), blEvents = (r[5] && r[5].events) || [];
+        if (blq) blq.oninput = function () {
+          binLogFilter = this.value; var at = this.selectionStart;
+          body.querySelector('#binlog').innerHTML = binLogHTML(blEvents);
+          var again = body.querySelector('#binlog-q'); again.oninput = blq.oninput; again.focus(); try { again.setSelectionRange(at, at); } catch (x) { }
+        };
         var rb = body.querySelectorAll('#rollout button[data-edge]');
         for (var i = 0; i < rb.length; i++) rb[i].onclick = function (ev) {
           var edge = ev.target.getAttribute('data-edge'), act = ev.target.getAttribute('data-act');

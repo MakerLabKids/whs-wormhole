@@ -191,6 +191,17 @@ class Ota:
     self.stage = stage
     self.root = root            # tests run in a temp folder
     self._confirmed = False
+    try:                        # say where this board stands, once per start (it reaches the website's log)
+      st = self.st()
+      if st.get("trial"):
+        _log("code: started on %s, on trial (start %s): kept if it runs a minute, else %s comes back"
+             % (st["trial"].get("version"), st["trial"].get("starts"), st["trial"].get("prev") or "the old code"))
+      elif st.get("last_error"):
+        _log("code: running %s; the last update failed: %s" % (st.get("current") or "unknown", st["last_error"]))
+      else:
+        _log("code: running %s" % (st.get("current") or "unknown"))
+    except Exception:
+      pass
 
   def _p(self, p):
     return self.root + p if self.root else p
@@ -255,24 +266,30 @@ class Ota:
       staging = {"version": v, "got": {}}
     got = staging["got"]
     todo = [f for f in files if got.get(f["path"]) != f["sha256"] or not _exists(self._p(self.stage + "/" + f["path"]))]
-    for f in todo[:FILES_PER_PUSH]:
+    # step 1: say that an update is here, before anything is fetched
+    _log("code: update %s offered by the Burrow at %s (now running %s): %d file%s, %d still to fetch; fetching now"
+         % (v, addr[0], self.version(), len(files), "" if len(files) == 1 else "s", len(todo)))
+    for i, f in enumerate(todo[:FILES_PER_PUSH]):
       dest = self._p(self.stage + "/" + f["path"])
       _makedirs(dest.rsplit("/", 1)[0])
       _feed()                 # the sensor loop waits while the files arrive: the watchdog must not bite
       try:
         fetch(addr[0], addr[1], "/code/%s" % f["sha256"], dest, f["sha256"])
       except Exception as e:
-        _log("code: %s not fetched: %s" % (f["path"], e))
+        _log("code: %s not fetched (%s): %d of %d here, the rest on the next push" % (f["path"], e, len(files) - len(todo) + i, len(files)))
         st["staging"] = staging
         _save(st, self._p(self.state))
         return False
       got[f["path"]] = f["sha256"]
+      _log("code: fetched %s (%s bytes, checked), %d of %d" % (f["path"], f.get("size", "?"), len(files) - len(todo) + i + 1, len(files)))
     st["staging"] = staging
     if len(todo) > FILES_PER_PUSH:
       _save(st, self._p(self.state))
       _log("code: %s, %d of %d files here" % (v, len(files) - len(todo) + FILES_PER_PUSH, len(files)))
       return False
-    # all here: carry this board's settings into the new main.py, then hand over to boot.py
+    # step 2: every file is here and matched its fingerprint; the running code is still the old one
+    _log("code: all %d file%s of %s here and checked" % (len(files), "" if len(files) == 1 else "s", v))
+    # carry this board's settings into the new main.py, then hand over to boot.py
     paths = [f["path"] for f in files]
     if "main.py" in paths and _exists(self._p("main.py")):
       try:
@@ -282,6 +299,7 @@ class Ota:
           new = f.read()
         with open(self._p(self.stage + "/main.py"), "w") as f:
           f.write(carry_config(old, new))
+        _log("code: this board's settings carried into the new main.py")
       except Exception as e:
         _log("code: settings not carried, update skipped:", e)
         st.setdefault("failed", []).append(v)
@@ -292,7 +310,13 @@ class Ota:
     st.pop("staging", None)
     st["pending"] = {"version": v, "files": paths}
     _save(st, self._p(self.state))
+    # step 3: apply it. boot.py swaps the files in on the way up and starts the trial.
     _log("code: %s staged (%d files); restarting to switch over" % (v, len(paths)))
+    try:
+      from picolab import journal_save
+      journal_save()          # these lines reach the website after the restart
+    except Exception:
+      pass
     (self.reset or _soft_reset)()
     return True
 

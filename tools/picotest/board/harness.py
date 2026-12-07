@@ -82,6 +82,19 @@ check("the name and PIN stay the board's own", app.name == "Dirt Vader" and app.
 with open("bin.json", "w") as _f:
   _f.write(_card_text)
 app.bin = _card
+# the board's own log lines ride on its pushes and are let go once a Burrow has them
+picolab.log("harness: a line for the journal")
+_sent = []
+_real_post0 = picolab._http_post_json
+def _spy(host, port, path, body, **k):
+  _sent.append(json.loads(body))
+  return _real_post0(host, port, path, body, **k)
+picolab._http_post_json = _spy
+app._push_due = 0
+step(5)
+picolab._http_post_json = _real_post0
+check("a push carries the board's recent log lines", _sent and any("harness: a line for the journal" in x for x in _sent[-1].get("log", [])) and len(_sent[-1]["log"]) <= picolab.JOURNAL_SEND)
+check("an accepted push lets go of the lines it carried", not any("harness: a line" in x[1] for x in picolab._journal))
 # a Burrow that took the reading but whose reply cannot be read is still a Burrow that hears us
 # (2026-12-07: a reply too long for the board made it say "No Burrow hears this bin" and hop Burrows)
 _real_post, _kept = picolab._http_post_json, (app.buffer.pending() if app.buffer else 0)

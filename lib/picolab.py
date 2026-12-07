@@ -30,7 +30,7 @@ from machine import I2C, Pin, unique_id
 #   1.0.0  go-live: after this, no breaking changes.
 # Shown by the self-test (header + healthy message + OLED) and the worm-bin
 # startup screen, so a board tells you what it runs with no computer attached.
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 
 _i2c = None
 
@@ -129,8 +129,67 @@ def _read_clock():
     return None
 
 
+# ---- the journal: what this board logged, for people who are not at its USB port ----
+# log() prints to the USB port, which nobody sees in a classroom. So the last lines are also
+# kept here and ride up with the board's pushes (WebApp: d["log"]); the Burrow passes them to
+# the website (Devices, "What the bins say"). The lines from just before a restart for a code
+# update are saved to JOURNAL_FILE first and sent after it. Nothing here may ever raise.
+JOURNAL_KEEP = 40          # lines kept, oldest dropped
+JOURNAL_SEND = 12          # at most this many on one push
+JOURNAL_FILE = "journal.txt"
+_journal = []              # [(seq, line)]
+_journal_seq = 0
+
+
 def log(*args):
-  print("[%4ds]" % _uptime(), *args)
+  global _journal_seq
+  line = "[%4ds] " % _uptime() + " ".join([str(a) for a in args])
+  print(line)
+  try:
+    _journal_seq += 1
+    _journal.append((_journal_seq, line[:140]))
+    if len(_journal) > JOURNAL_KEEP:
+      del _journal[0]
+  except Exception:
+    pass
+
+
+def journal_take():
+  """(seq, lines): the oldest lines not yet delivered, and the seq to hand journal_sent()
+  once a Burrow has accepted them."""
+  part = _journal[:JOURNAL_SEND]
+  return (part[-1][0] if part else 0), [x[1] for x in part]
+
+
+def journal_sent(seq):
+  while _journal and _journal[0][0] <= seq:
+    del _journal[0]
+
+
+def journal_save():
+  """Before a restart on purpose (a code update): keep the undelivered lines on flash."""
+  try:
+    with open(JOURNAL_FILE, "w") as f:
+      json.dump([x[1] for x in _journal[-JOURNAL_KEEP:]], f)
+  except Exception:
+    pass
+
+
+def journal_load():
+  """After a start: the lines saved before the restart come first, marked; the file goes."""
+  global _journal_seq
+  try:
+    with open(JOURNAL_FILE) as f:
+      old = json.load(f)
+    os.remove(JOURNAL_FILE)
+    kept = [x[1] for x in _journal]
+    del _journal[:]
+    for line in [("before the restart: " + str(x))[:140] for x in old[-JOURNAL_KEEP:]] + kept:
+      _journal_seq += 1
+      _journal.append((_journal_seq, line))
+    del _journal[:-JOURNAL_KEEP]
+  except Exception:
+    pass
 
 
 # ---- hardware watchdog ----------------------------------------------
@@ -2030,6 +2089,7 @@ class WebApp:
     self.joined = None
     self.rescue_target = None
 
+    journal_load()                # what was logged just before a restart for a code update
     # Fleet identity (team card), written by the flash script. Optional.
     self.bin = None
     self.num = None               # the bin number = the address's last octet (see AP_NET)
@@ -2494,7 +2554,11 @@ class WebApp:
           pass
       if self.buffer:
         d["buffered"] = self.buffer.pending()
+      self._log_seq, lines = journal_take()
+      if lines:
+        d["log"] = lines                   # what this board logged since the last accepted push
       body = json.dumps(d).encode("utf-8")
+      d.pop("log", None)                   # the lines travel with a push only, never into the reading buffer
     except Exception as e:
       log("push: could not build payload:", e)
       return
@@ -2519,6 +2583,7 @@ class WebApp:
         self.edge_addr = (host, int(port or 8080))   # where this reply came from (showsync fetches files there)
         self.edge_cloud = reply.get("cloud")
         self.last_push = up
+        journal_sent(getattr(self, "_log_seq", 0))     # the Burrow has those lines now
         if reply.get("ts"):
           self.edge_ts = (int(reply["ts"]), up)
           self._save_clock(int(reply["ts"]), up)

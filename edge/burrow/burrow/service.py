@@ -96,6 +96,19 @@ class Service:
             if isinstance(calib, dict):
                 self.cal_state[uid] = {"s": calib.get("s"), "mode": calib.get("mode"), "data": calib.get("data"),
                                        "pts": calib.get("pts"), "notes": calib.get("notes"), "at": time.time()}
+        if "log" in d:
+            # what the board itself logged since its last push (joins, pushes that failed, the
+            # steps of a code update): events for the website, not stored with the readings
+            lines = d.pop("log")
+            if isinstance(lines, list):
+                card = d.get("bin") if isinstance(d.get("bin"), dict) else {}
+                who = "Bin %s" % card["bin"] if card.get("bin") is not None else (d.get("name") or uid)
+                for ln in lines[:20]:
+                    if isinstance(ln, str) and ln.strip():
+                        try:
+                            self.events.emit("bin.log", "%s %s" % (who, ln.strip()[:200]), "info", {"uid": uid, "bin": card.get("bin")})
+                        except Exception:
+                            pass
         row = {"ts": util.now(), "clk": self.clk(), "uid": uid, "name": d.get("name"),
                "room": self.cfg["room"], "edge": self.cfg["edge"], "src": src, "d": d}
         self.store.append(row)

@@ -383,7 +383,7 @@ export async function listAlerts(env) {
   return json({ ok: true, ts: now(), notifier: env.ALERT_URL ? "configured" : "not configured", open, closed });
 }
 
-// GET /api/admin/events?since=&edge=&level=&limit=
+// GET /api/admin/events?since=&edge=&level=&kind=&not=&limit=   (kind bin.log: what the boards themselves logged)
 export async function listEvents(request, env) {
   const u = new URL(request.url);
   const since = Number(u.searchParams.get("since")) || now() - 7 * 86400;
@@ -393,6 +393,9 @@ export async function listEvents(request, env) {
   const where = ["received_at >= ?1"]; const params = [since];
   if (edge) { where.push(`edge = ?${params.length + 1}`); params.push(edge); }
   if (level) { where.push(`level = ?${params.length + 1}`); params.push(level); }
+  const kind = u.searchParams.get("kind") || null, not = u.searchParams.get("not") || null;     // one kind only, or all but one
+  if (kind) { where.push(`kind = ?${params.length + 1}`); params.push(kind); }
+  if (not) { where.push(`kind != ?${params.length + 1}`); params.push(not); }
   const { results } = await env.DB.prepare(`SELECT * FROM events WHERE ${where.join(" AND ")} ORDER BY ts DESC, id DESC LIMIT ${limit}`).bind(...params).all();
   return json({ ok: true, ts: now(), events: results.map((r) => ({ ...r, data: safeParse(r.data, null) })) });
 }

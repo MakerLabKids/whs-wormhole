@@ -159,10 +159,23 @@ ota.FILES_PER_PUSH = ALL_AT_ONCE
 # ---- every file on one push; the running code is not touched until all of them are here ----
 KIDS = setup()
 CALLS.clear(); RESETS.clear()
+import picolab
+del picolab._journal[:]
 o = ota.Ota(fetcher=fetcher, reset=lambda: RESETS.append(1))
 assert o.on_reply(REPLY, ("h", 1)) is True and len(CALLS) == 6 and RESETS == [1]
 assert read("lib/picolab.py") == "VERSION = 'old'\n" and read("main.py") == OLD      # still the old code: boot.py switches
 assert boot.boot(arm=False) == "swapped" and read("lib/picolab.py") == "VERSION = 'new'\n"
+
+# what it logged, in order: sees the update, fetches, has them all, restarts (and keeps the lines for after)
+said = [x[1] for x in picolab._journal]
+idx = [next(i for i, x in enumerate(said) if key in x) for key in ("update abc1234 offered", "fetched main.py", "all 6 files of abc1234 here and checked", "settings carried", "restarting to switch over")]
+assert idx == sorted(idx), said
+assert sum(1 for x in said[idx[0]:] if "code: fetched " in x) == 6
+assert "restarting to switch over" in read(picolab.JOURNAL_FILE), "the lines are saved before the restart"
+os.remove(picolab.JOURNAL_FILE)
+del picolab._journal[:]
+o = ota.Ota(fetcher=fetcher, reset=lambda: None)
+assert "started on abc1234, on trial" in picolab._journal[-1][1], picolab._journal[-1]
 
 # ---- a file that does not arrive: nothing is switched, the next push fetches only what is missing ----
 KIDS = setup()
@@ -178,6 +191,7 @@ def flaky(host, port, path, dest, want):
 
 o = ota.Ota(fetcher=flaky, reset=lambda: RESETS.append(1))
 assert o.on_reply(REPLY, ("h", 1)) is False and not RESETS
+assert any("index.html not fetched (timed out)" in x[1] and "the rest on the next push" in x[1] for x in picolab._journal), picolab._journal[-1]
 assert "pending" not in ota._load() and read("lib/picolab.py") == "VERSION = 'old'\n" and read("main.py") == OLD
 kids_untouched(KIDS)
 got = len(CALLS)

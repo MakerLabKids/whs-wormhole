@@ -131,6 +131,17 @@ ok('bluetooth: its own link is the lit one', hb.on === 'Bluetooth' && hw.on === 
 await page.screenshot({ path: SHOTS + '/bluetooth-header.png' });
 await page.click('.top .nav a[href="/about"]'); await page.waitForSelector('#view h1', { timeout: 10000 });
 ok('bluetooth: its links leave the page', new URL(page.url()).pathname === '/about');
+
+// ---- Devices: what the bins themselves logged, apart from the Burrows' events, with a filter
+await post('/v1/edge/events', { edge: 'burrow1', events: [
+  { ts: Math.floor(Date.now() / 1000) - 3, kind: 'bin.log', level: 'info', text: 'Bin 67 [  12s] code: update b3362fa offered by the Burrow at 192.168.80.10', data: { uid: U(1), bin: 67 } },
+  { ts: Math.floor(Date.now() / 1000) - 2, kind: 'bin.log', level: 'info', text: 'Bin 53 [  40s] push: 192.168.81.10:8080 unreachable (ETIMEDOUT)', data: { uid: U(2), bin: 53 } }] }, { authorization: 'Bearer tok1' });
+await page.goto(W + '/admin/edges'); await page.waitForSelector('#binlog li', { timeout: 15000 });
+ok('devices: the bins\' own log lines have their own list', (await page.$$('#binlog li')).length === 2 && /Bin 53/.test(await page.textContent('#binlog li')));
+ok('devices: and stay out of the Burrows\' events', !/code: update b3362fa/.test(await page.evaluate(() => [...document.querySelectorAll('.devices-wrap > .card')].filter((c) => c.id !== 'binlog').map((c) => c.textContent).join(' '))));
+await page.fill('#binlog-q', 'bin 67');
+ok('devices: the filter keeps the lines that mention it', (await page.$$('#binlog li')).length === 1 && /update b3362fa offered/.test(await page.textContent('#binlog li')));
+await page.screenshot({ path: SHOTS + '/devices-binlog.png', fullPage: true });
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await browser.close();
 console.log(fails ? fails + ' FAILED' : 'all passed');
