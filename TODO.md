@@ -3,26 +3,26 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
-## Site down 2026-12-07 ~13:40: D1's daily rows used up (free plan: 5 million read, 100 thousand written)
-Why: picolab 0.2.7 logged a line each time a show finished on a board's screen; shows loop, so every
-updated board sent 12 log lines a minute; each became an events row + 3 index entries (143 k rows
-written), and every uncached /api/now read every event of the day for the wall's drop numbers (5 M
-rows read within minutes). Fixed in f433e27 (Surface), 62e334d (Burrow, picolab 0.2.8) and the commit
-after. D1 answers again at 00:00 UTC (19:00 Eastern) on the free plan, or at once on Workers Paid.
-- [ ] Human, BEFORE 19:00 Eastern (the old code would use the quota up again at once): `cd cloud/surface && npx wrangler deploy` (needs no D1: pages are served again, the
-      show lines are refused, the wall shows no drop numbers until the index below exists).
-- [ ] Human, after 19:00 Eastern (or after upgrading): `npx wrangler d1 execute wormhole --remote --file schema.sql`
-      (six new indexes, cheap to build: the two on events hold only the few non-log rows).
-- [ ] Human: D1 Metrics the next day: rows read and written should both be far under the limits.
-- [ ] Burrows to 62e334d or later (Devices, rollout, one at a time), the evening of 12-07 or the next
-      morning: they drop the show lines and cap a board at 40 log lines per 10 min. Until then every
-      push of every 0.2.7 board makes its Burrow POST to the Surface (about 72 k requests a day with
-      50 boards; the Surface refuses the lines without touching D1, but Workers' free plan allows
-      100 k requests a day, and past that the whole site answers with an error page).
-- [ ] Human: Workers & Pages, wormhole-surface, Metrics: requests per day (the free limit is 100 k).
-- [ ] Pico release 0.2.8 (62e334d or later) to every bin, after bin 67 first. Not urgent either.
-- [ ] Later, optional: the ~36 k stored show lines (`kind = 'bin.log' AND text LIKE '%frames in%'`)
-      can be deleted, but a delete costs about 4 written rows each: in slices of 15 k a day at most.
+## Site down 2026-12-07 ~12:40-14:48 Eastern: D1's daily rows used up (free plan: 5 M read, 100 k written)
+Back at 14:48 when the human moved to Workers Paid; Surface code 5d9135f and schema.sql (six indexes)
+were deployed just before. What was measured afterwards: every uncached /api/now read every event of
+the day for the wall's drop numbers, and the Devices page read the whole week of events twice a
+minute; that is the 5 M rows read. The log lines came from ONE board, bin 67 (the only one on 0.2.7,
+through burrow0, the only Burrow on fae2508): the worm bin's heartbeat in main.py ("TROUBLE: ..." /
+"screen 2/4: ...", every few seconds) filled each of its pushes with 12 lines; about 3 thousand
+events. NOT accounted for: most of the 143 k rows written (50 bins were plugged in that morning; the
+per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334d, 26ec9c9, 6053789,
+0e7a191, 5d9135f, 759edad.
+- [ ] Human: `cd cloud/surface && npx wrangler deploy` once more (759edad: refuses the heartbeat lines).
+- [ ] Human: Devices, rollout: burrow0 to 759edad or later (it is the one that passes board log lines
+      on; drops the heartbeat lines, caps a board at 40 lines per 10 min). burrow1/2/3 are still on
+      5267724 (2026-11-03): bring them up too, one at a time.
+- [ ] Pico release 759edad or later (picolab 0.2.8 + main.py heartbeat to USB only): bin 67 first, check
+      "What the bins say" stays quiet, THEN every bin. Do not update the fleet from a release before 759edad:
+      every board would send 12 lines a minute.
+- [ ] Human: D1 Metrics on 12-08: rows read should be a few hundred thousand a day, rows written tens of
+      thousands. If written is still near 100 k, tell Claude: something else writes.
+- [ ] Later, optional: delete the stored heartbeat lines (kind = 'bin.log' AND (text LIKE '%] screen %' OR text LIKE '%] TROUBLE:%')).
 - [ ] Still unbounded: the events table is never pruned. Decide a keep-time (30 days?) before spring.
 
 ## Pico updates fixed (2026-12-07) - first real fleet update, bin 67 is the test
