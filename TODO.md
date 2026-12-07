@@ -18,10 +18,12 @@ per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334
 - [ ] Human, evening of 12-07, in this order (everything is built, tested and pushed, commit 3b3d50c):
       1. `cd cloud/surface && npx wrangler d1 execute wormhole --remote --file schema.sql` (table db_cost)
       2. `npx wrangler deploy` (meter, standing alerts, router alerts that end, wall parts 4/4, Devices rows)
-      3. Devices, rollout: each Burrow to 3b3d50c, one at a time (tunnel self-check, ping fallback, recovery
-         events as info). Then read each card's "tunnel" line: it says whether port 7844 is blocked.
+      3. Devices, rollout, the human's rule (2 or 3 Burrows, then the bins, one Burrow kept on the old code
+         as a fallback): burrow2 and burrow3 first (no bins on them: they prove the build), then burrow0
+         (about 13 bins); LEAVE burrow1 (about 33 bins) on the old code. Read each card's "tunnel" line.
       4. Pico release 3b3d50c (picolab 0.2.9: stuck buffers drain, no "show lost" line): bin 67 first; its
          "buffered 22" should fall to 0 within a few minutes; then every bin.
+      5. burrow1 last, once the bins have been steady for a while.
 - [ ] Human: Admin, Stats, "What the database costs" on 12-08: which requests read and write the rows.
       (D1 Metrics too.) Most of the 143 k rows written on 12-07 were never traced.
 - [ ] Live features over the web port. DECIDED by the human 2026-12-07: the school's IT will change
