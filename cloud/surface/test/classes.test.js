@@ -85,6 +85,13 @@ describe("the class lists (which team has which Pico)", () => {
     await post({ action: "save", rows: [row("Sliger", 2, 1, "Banana Bush", 42)] });
     s = await snapshot({ bins: { [A]: entry(42, { team: "Cucumber Bush", period: 2, teacher: "Sliger", group: 1 }) } });
     expect(s.ident[A].team).toBe("Banana Bush");
+    // the teacher's own bin number rides on the card; the Pico's number is never part of it
+    await post({ action: "save", rows: [row("Sliger", 2, 2, "Wigglers & Gigglers", 43, 7)] });
+    s = await snapshot({ bins: { [B]: entry(43) } });
+    expect(s.ident[B]).toEqual({ team: "Wigglers & Gigglers", period: 2, teacher: "Sliger", group: 2, tbin: 7 });
+    s = await snapshot({ bins: { [A]: entry(42), [B]: entry(43, { team: "Wigglers & Gigglers", period: 2, teacher: "Sliger", group: 2, tbin: 7 }) } });
+    expect(Object.keys(s.ident)).toEqual([A]);
+    await post({ action: "save", rows: [row("Sliger", 2, 2, "Wigglers & Gigglers", 43)] });
   });
 
   it("the wall gets the lists by Pico number: the teacher's name signed in, a class letter for everyone else", async () => {

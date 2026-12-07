@@ -53,7 +53,7 @@ rows = await rowsNow();
 ok('saved: the page says each Pico still has its old name', /still says .Bin 42./.test(rows[0][4]) && /still says .Bin 43./.test(rows[1][4]), rows[0][4]);
 ok('the count and the free list follow', /2 of 6 groups have a Pico/.test(await page.textContent('#clsbar')) && !(await page.textContent('#clsfree')).includes('42'));
 s = await snapshot();
-ok('the Burrow gets each Pico\'s card', JSON.stringify(s.ident) === JSON.stringify({ [U(42)]: { team: 'Soil Keepers', period: 1, teacher: 'Teacher 1', group: 1 }, [U(43)]: { team: 'Los Worms', period: 1, teacher: 'Teacher 1', group: 2 } }), JSON.stringify(s.ident));
+ok('the Burrow gets each Pico\'s card', JSON.stringify(s.ident) === JSON.stringify({ [U(42)]: { team: 'Soil Keepers', period: 1, teacher: 'Teacher 1', group: 1, tbin: 40 }, [U(43)]: { team: 'Los Worms', period: 1, teacher: 'Teacher 1', group: 2, tbin: 31 } }), JSON.stringify(s.ident));
 
 // the same Pico twice is refused, in words
 await page.selectOption('#clsperiod', '2'); await page.fill('tr[data-grp="1"] .cls-bin', '42'); await page.click('#clsf button[type=submit]');
@@ -65,7 +65,7 @@ await page.waitForFunction(() => /Saved Teacher 1, period 2/.test(document.query
 ok('a number no Pico answers to is saved but flagged', /Pico 99 has not been heard/.test((await rowsNow())[0][4]));
 
 // the first board takes its card; the page notices by itself
-cards[42] = { team: 'Soil Keepers', period: 1, teacher: 'Teacher 1', group: 1 };
+cards[42] = { team: 'Soil Keepers', period: 1, teacher: 'Teacher 1', group: 1, tbin: 40 };
 s = await snapshot();
 ok('once a board reports its card the website stops sending it', Object.keys(s.ident).join() === U(43));
 await page.selectOption('#clsperiod', '1');

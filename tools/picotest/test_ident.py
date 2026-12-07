@@ -22,4 +22,8 @@ assert ident_card(card, "Cucumber Bush") is None and ident_card(card, None) is N
 n = ident_card(card, {"team": "  A   very long team name that goes on and on and on  ", "period": 0})
 assert n["team"] == "A very long team name that goes " and len(n["team"]) == 32 and n["period"] == 0, n
 assert ident_card(None, want) == want, "a board with no card yet takes one"
+# the teacher's own number for the bin is kept beside the board's number; neither replaces the other
+n = ident_card(card, dict(want, tbin=40))
+assert n["tbin"] == 40 and n["bin"] == 42, n
+assert ident_card(n, dict(want, tbin=40)) is None
 print("ident OK")

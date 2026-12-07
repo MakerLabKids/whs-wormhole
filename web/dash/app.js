@@ -1513,7 +1513,7 @@
       if (r.bin == null) return '<span class="muted">no Pico yet</span>';
       var p = J.picos[r.bin];
       if (!p) return '<span class="clswait">Pico ' + esc(r.bin) + ' has not been heard: is that the number on its lid?</span>';
-      var same = p.team === (r.team || 'Bin ' + r.bin) && p.period === r.period && p.teacher === r.teacher && p.group === r.grp;
+      var same = p.team === (r.team || 'Bin ' + r.bin) && p.period === r.period && p.teacher === r.teacher && p.group === r.grp && (r.tbin == null || p.tbin === r.tbin);
       return (same ? '<span class="clsok">✓ on the Pico</span>' : '<span class="clswait">the Pico still says “' + esc(p.team || p.name || '?') + '”: it takes the new card with its next check-in</span>') +
         ' <span class="muted">(heard ' + ago(p.ts) + ')</span>';
     }

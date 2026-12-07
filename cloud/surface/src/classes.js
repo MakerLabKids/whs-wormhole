@@ -66,7 +66,7 @@ async function livePicos(env) {
     if (!isInt(n)) continue;
     if (out[n] && (out[n].ts || 0) > (e.ts || 0)) continue;
     out[n] = { uid: e.uid, name: e.name ?? null, team: e.team ?? card.team ?? null, period: e.period ?? card.period ?? null,
-      teacher: card.teacher ?? null, group: card.group ?? null, ts: e.ts || null, edge: e.edge };
+      teacher: card.teacher ?? null, group: card.group ?? null, tbin: card.tbin ?? null, ts: e.ts || null, edge: e.edge };
   }
   return out;
 }
@@ -154,7 +154,7 @@ export async function classesForNow(env, session) {
   return out;
 }
 
-// For a Burrow's snapshot reply: {uid: {team, period, teacher, group}} for each of its bins,
+// For a Burrow's snapshot reply: {uid: {team, period, teacher, group, tbin?}} for each of its bins,
 // heard lately, whose own card says something else. Nothing once the boards agree.
 export async function identFor(env, bins, t = now()) {
   const rows = await assigned(env);
@@ -169,6 +169,7 @@ export async function identFor(env, bins, t = now()) {
     if (!r) continue;
     const want = { team: r.team || "Bin " + r.bin, period: r.period, teacher: r.teacher, group: r.grp };
     const has = { team: e.team ?? card.team, period: e.period ?? card.period, teacher: card.teacher, group: card.group };
+    if (r.tbin !== null && r.tbin !== undefined) { want.tbin = r.tbin; has.tbin = card.tbin; }     // the teacher's own number for the bin rides along; the Pico's number is never sent
     if (Object.keys(want).some((k) => want[k] !== has[k])) out[uid] = want;
   }
   return Object.keys(out).length ? out : null;

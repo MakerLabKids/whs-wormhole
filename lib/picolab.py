@@ -1519,13 +1519,14 @@ def valid_octet(n):
 def ident_card(card, ident):
   """The team card after the website's class lists had their say, or None when
   nothing changes. `ident` rides on the Burrow's reply to a push: {"team",
-  "period", "teacher", "group"}, set on the website's Classes page. Only those
-  four are taken: the board's number (its address), room, edges and teacher
+  "period", "teacher", "group", "tbin"}, set on the website's Classes page
+  (tbin is the number the teacher gave the bin; "bin" stays the number written
+  on this board). Only those five are taken: the board's number (its address), room, edges and teacher
   PIN are the flash script's, and the hotspot name and PIN (name.txt) stay."""
   if not isinstance(ident, dict):
     return None
   new = dict(card or {})
-  for k, kind, most in (("team", str, 32), ("teacher", str, 24), ("period", int, 12), ("group", int, 40)):
+  for k, kind, most in (("team", str, 32), ("teacher", str, 24), ("period", int, 12), ("group", int, 40), ("tbin", int, 9999)):
     v = ident.get(k)
     if kind is str:
       if not isinstance(v, str) or not v.strip():
