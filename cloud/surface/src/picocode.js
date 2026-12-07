@@ -28,6 +28,13 @@ export async function makeRelease(request, env, session) {
   const body = await readJson(request, 8 << 10);
   const commit = typeof body.commit === "string" && /^[0-9a-f]{7,40}$/.test(body.commit) ? body.commit : null;
   if (!commit) return err(400, "commit (a sha from git log on main) required");
+  return storeRelease(env, commit, session?.team?.name || session?.role || "admin", now());
+}
+
+// Fetch a commit's worm-bin code files from GitHub and keep them as a release. `at` orders the
+// list on the page: a release made by hand is "now"; one fetched only to know what the bins
+// already run (a baseline, see pendingCode) is 0, so it never becomes the one offered first.
+async function storeRelease(env, commit, who, at) {
   const version = commit.slice(0, 7);
   let pkg;
   try {
@@ -52,7 +59,7 @@ export async function makeRelease(request, env, session) {
   if (!files.some((f) => f.path === "main.py")) return err(502, "that commit's worm-bin has no main.py");
   const stmts = blobs.map(([sha, data]) => env.DB.prepare("INSERT OR IGNORE INTO pico_blobs (sha256, data) VALUES (?1, ?2)").bind(sha, data));
   stmts.push(env.DB.prepare(`INSERT INTO pico_releases (version, files, created_by, created_at) VALUES (?1, ?2, ?3, ?4)
-      ON CONFLICT(version) DO UPDATE SET files = excluded.files`).bind(version, JSON.stringify(files), session?.team?.name || session?.role || "admin", now()));
+      ON CONFLICT(version) DO UPDATE SET files = excluded.files`).bind(version, JSON.stringify(files), who, at));
   await env.DB.batch(stmts);
   return json({ ok: true, version, files });
 }
@@ -70,6 +77,7 @@ export async function setTarget(request, env, session) {
   await env.DB.prepare(`INSERT INTO pico_targets (uid, version, set_by, set_at) VALUES (?1, ?2, ?3, ?4)
       ON CONFLICT(uid) DO UPDATE SET version = excluded.version, set_by = excluded.set_by, set_at = excluded.set_at`)
     .bind(uid, rel.version, session?.team?.name || session?.role || "admin", now()).run();
+  await learnBaselines(env, uid).catch((e) => console.error("baseline", e?.message || e));
   return picoStatus(env);
 }
 
@@ -91,7 +99,45 @@ export async function picoStatus(env) {
   return json({ ok: true, releases, targets, bins: Object.values(bins).sort((a, b) => (a.bin ?? 999) - (b.bin ?? 999)) });
 }
 
-// For a snapshot reply: the bins in THIS snapshot that should run another release.
+// What every bin reports running, from the Burrows' latest snapshots: {uid: code}.
+async function codesNow(env) {
+  const out = {}, ts = {};
+  for (const e of (await env.DB.prepare("SELECT snapshot FROM edges").all()).results) {
+    for (const [uid, x] of Object.entries(safeParse(e.snapshot, {}) || {})) {
+      if (!x || typeof x !== "object" || (ts[uid] || 0) >= (x.ts || 0)) continue;
+      ts[uid] = x.ts || 0;
+      out[uid] = typeof x.d?.code === "string" ? x.d.code : null;
+    }
+  }
+  return out;
+}
+
+// A board is only sent the files that differ from what it runs (pendingCode), and for that the
+// website must know the files of what it runs. The boards report a commit ("7235aa1": what the
+// flasher put on them); when a target is set, the commits the targeted boards report that are not
+// releases yet are fetched from GitHub and kept as baselines. Best effort: a commit GitHub does
+// not have just stays unknown, and such a board gets the whole list.
+async function learnBaselines(env, uid) {
+  const codes = await codesNow(env);
+  const wanted = new Set(Object.entries(codes).filter(([u]) => uid === "*" || u === uid).map(([, c]) => c).filter((c) => /^[0-9a-f]{7}$/.test(c || "")));
+  if (!wanted.size) return;
+  const have = new Set((await env.DB.prepare("SELECT version FROM pico_releases").all()).results.map((r) => r.version));
+  for (const c of [...wanted].filter((x) => !have.has(x)).slice(0, 4)) await storeRelease(env, c, "baseline", 0);
+}
+
+// The files of `target` a board running `base` needs: those whose content differs, and new ones.
+// Nothing differs (the same code under another name): main.py alone, so the board still moves on.
+export function changedFiles(target, base) {
+  if (!Array.isArray(base) || !base.length) return target;
+  const old = new Map(base.map((f) => [f.path, f.sha256]));
+  const diff = target.filter((f) => old.get(f.path) !== f.sha256);
+  return diff.length ? diff : target.filter((f) => f.path === "main.py");
+}
+
+// For a snapshot reply: the bins in THIS snapshot that should run another release, each with the
+// files it needs. Only the changed files travel: an update is quicker, and the reply to a board's
+// push stays small (the boards flashed 2026-12-01 read at most about 2.5 KB of reply, which a
+// whole list of 20 files does not fit in: a board that got one never started its update).
 export async function pendingCode(env, bins) {
   const uids = Object.keys(bins || {});
   if (!uids.length) return [];
@@ -107,11 +153,13 @@ export async function pendingCode(env, bins) {
   }
   const versions = [...new Set(Object.values(want))];
   if (!versions.length) return [];
+  const running = [...new Set(Object.keys(want).map((uid) => bins[uid]?.d?.code).filter((c) => typeof c === "string" && c))];
+  versions.push(...running.filter((c) => !versions.includes(c)));
   const rel = {};
   for (const r of (await env.DB.prepare(`SELECT version, files FROM pico_releases WHERE version IN (${versions.map(() => "?").join(", ")})`).bind(...versions).all()).results) {
     rel[r.version] = safeParse(r.files, []);
   }
-  return Object.entries(want).filter(([, v]) => rel[v]).map(([uid, v]) => ({ uid, version: v, files: rel[v] }));
+  return Object.entries(want).filter(([, v]) => rel[v]).map(([uid, v]) => ({ uid, version: v, files: changedFiles(rel[v], rel[bins[uid]?.d?.code]) }));
 }
 
 export async function edgeCodeFile(env, sha) {
