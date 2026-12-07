@@ -6,7 +6,7 @@ import re
 import threading
 import time
 
-from . import BUILD, VERSION, clock, config, server, util
+from . import BUILD, VERSION, cfcheck, clock, config, server, util
 from .cloud import Cloud
 from .events import Events, QuietWatch
 from .peers import Peers
@@ -52,6 +52,7 @@ class Service:
         self.cloud.msg_state_fn = lambda: self.msg_state
         self.cal_state = {}      # uid -> what each Bin last reported about its calibration (+ "at")
         self._bin_log = {}       # uid -> [window start, lines passed on in it]
+        self.cf = None           # this Pi's Cloudflare tunnel as cfcheck last found it (None until the first look)
         self.cloud.cal_state_fn = lambda: dict(self.cal_state)
         self.events = Events(cfg, send=self.cloud.send_events)
         self.quietwatch = QuietWatch(cfg, self.now, self.peers.state, self.cloud.state, self.events)
@@ -88,6 +89,13 @@ class Service:
     # ---- ingest --------------------------------------------------------
     def clk(self):
         return clock.quality()
+
+    def _cf_check(self):
+        """Look at this Pi's Cloudflare tunnel (service, the port it needs) for the status."""
+        try:
+            self.cf = cfcheck.check()
+        except Exception as e:
+            self.cf = {"at": util.now(), "error": str(e)[:100]}
 
     def _bin_log_allowed(self, uid, who):
         """May one more log line of this board go on to the website? BIN_LOG_MAX per
@@ -373,7 +381,7 @@ class Service:
                 "bins": len(self.now.snapshot()), "live_clients": self.bus.count(),
                 "watching": len(self.watch.status()), "net": self.net.brief(),
                 "events": self.events.state, "quiet": sorted(self.quietwatch.quiet),
-                "tunnel": self.tunnel_brief()}
+                "tunnel": self.tunnel_brief(), "cf": self.cf}
 
     def api_status(self):
         b = self.api_status_brief()
@@ -421,6 +429,7 @@ class Service:
         self._loop("peerwatch", 20, self.peers.watch, first_delay=25)
         self._loop("sweep", int(c["sweep"]["every_s"]), self.sweep.run, first_delay=60)
         self._loop("reclaim", 3600, self.store.reclaim, first_delay=300)
+        self._loop("cf", 600, self._cf_check, first_delay=50)
         # staggered by room so two Burrows never test the same iperf3 server at once
         if self.net.every_s > 0:
             self._loop("net", self.net.every_s, self.net.run_all, first_delay=120 + 200 * int(c["room"]))
