@@ -367,3 +367,27 @@ textarea { width: 100%; min-height: 120px; }
 .calsteps li.bad::before { content: "!"; color: var(--alarm); }
 .calsteps li.bad span { color: var(--text); }
 .calodd { background: var(--alarm-tint); border-bottom: 2px solid var(--alarm); padding: 0 3px; border-radius: 3px; font-weight: 700; }
+
+/* Update the Bins' code: a row's colour is where the bin stands (app.js picoState) */
+:root { --pico-ok: var(--card); --pico-one: var(--stale-tint); --pico-old: #FBF1C7; --pico-fail: var(--alarm-tint); --pico-busy: var(--ok-tint); --pico-silent: var(--warn-tint); }
+@media (prefers-color-scheme: dark) { :root { --pico-old: #3D3615; } }
+.picotable tr.pico-ok > td { background: var(--pico-ok); }
+.picotable tr.pico-one > td { background: var(--pico-one); }
+.picotable tr.pico-old > td { background: var(--pico-old); }
+.picotable tr.pico-fail > td { background: var(--pico-fail); }
+.picotable tr.pico-busy > td { background: var(--pico-busy); }
+.picotable tr.pico-silent > td { background: var(--pico-silent); }
+.picotable tr.pico-fail > td:first-child { box-shadow: inset 4px 0 0 var(--alarm); }
+.picotable tr.pico-silent > td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+.picotable tr.pico-busy > td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
+.picotable tr.pico-old > td:first-child { box-shadow: inset 4px 0 0 var(--yellow); }
+.picotable tr.pico-one > td:first-child { box-shadow: inset 4px 0 0 var(--stale); }
+/* a row whose colour changed since the last refresh: the old colour and the new, three times over */
+@keyframes picoflash { 0%, 33%, 66% { background: var(--from); } 16%, 50%, 83%, 100% { background: var(--to); } }
+.picotable tr.pico-flash > td { animation: picoflash 3s steps(1, end) 1; }
+@media (prefers-reduced-motion: reduce) { .picotable tr.pico-flash > td { animation: none; } }
+.picolegend { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.picolegend .chip { border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 13px; }
+.picolegend .chip.pico-ok { background: var(--pico-ok); } .picolegend .chip.pico-one { background: var(--pico-one); }
+.picolegend .chip.pico-old { background: var(--pico-old); } .picolegend .chip.pico-fail { background: var(--pico-fail); }
+.picolegend .chip.pico-busy { background: var(--pico-busy); } .picolegend .chip.pico-silent { background: var(--pico-silent); }

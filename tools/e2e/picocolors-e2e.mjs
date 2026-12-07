@@ -1,0 +1,93 @@
+// "Update the Bins' code": a row's colour says where the bin stands, and a row that changed
+// flashes its old and new colour. In a real browser against a mock of the website's API:
+//   cd tools/e2e && node picocolors-e2e.mjs
+import { chromium } from 'playwright';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+const DASH = path.resolve(import.meta.dirname, '../../web/dash');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const T = () => Math.floor(Date.now() / 1000);
+// releases newest first; a "baseline" is only what a board was found running
+const releases = [
+  { version: 'ccc3333', files: 20, created_by: 'admin', created_at: 300 },
+  { version: 'bbb2222', files: 20, created_by: 'admin', created_at: 200 },
+  { version: 'aaa1111', files: 20, created_by: 'admin', created_at: 100 },
+  { version: '7235aa1', files: 20, created_by: 'baseline', created_at: 0 },
+];
+let step = 0;
+const b = (bin, code, more = {}) => ({ uid: 'u' + bin, name: 'Bin ' + bin, bin, ts: T() - 20, edge: 'burrow1', code, trial: false, error: null, ...more });
+const pico = () => ({ ok: true, releases, targets: step === 0 ? [{ uid: 'u35', version: 'ccc3333' }] : [{ uid: 'u35', version: 'ccc3333' }, { uid: 'u32', version: 'ccc3333' }],
+  bins: [
+    b(30, 'ccc3333'),                                                     // newest: white
+    b(31, 'bbb2222'),                                                     // one behind: gray
+    step === 0 ? b(32, 'aaa1111') : b(32, 'aaa1111'),                     // two behind: yellow; then asked to update: green
+    b(33, '7235aa1'),                                                     // older than every release: yellow
+    b(34, 'bbb2222', { error: 'ccc3333: could not carry settings' }),     // rolled back: red, though only one behind
+    step === 0 ? b(35, 'bbb2222') : b(35, 'ccc3333'),                     // asked for ccc3333: green; then up to date: white
+    b(36, 'ccc3333', { ts: T() - 3600 }),                                 // silent for an hour: orange
+    b(37, 'bbb2222', { trial: true }),                                    // trying it: green
+  ] });
+const srv = http.createServer((q, s) => {
+  const u = new URL(q.url, 'http://x');
+  const json = (o, code = 200) => { s.writeHead(code, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
+  if (u.pathname === '/api/me') return json({ ok: true, role: 'admin', team: { id: 1, name: 'admin' }, first_name: 'admin' });
+  if (u.pathname === '/api/now') return json({ ts: T(), edges: {}, classes: {}, bins: {}, stats: null });
+  if (u.pathname === '/api/admin/edges') return json({ ok: true, edges: [] });
+  if (u.pathname === '/api/admin/alerts') return json({ ok: true, open: [], standing: [], closed: [] });
+  if (u.pathname === '/api/admin/events') return json({ ok: true, events: [] });
+  if (u.pathname === '/api/admin/rollout') return json({ ok: true, rollouts: [], open: null });
+  if (u.pathname === '/api/admin/pico') return json(pico());
+  if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/live')) return json({}, 404);
+  let f = path.join(DASH, u.pathname);
+  if (!f.startsWith(DASH) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(DASH, 'index.html');
+  s.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); s.end(fs.readFileSync(f));
+});
+await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const W = 'http://127.0.0.1:' + srv.address().port;
+let fails = 0;
+const ok = (name, cond, info = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (info !== '' ? '  (' + info + ')' : '')); if (!cond) fails++; };
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, colorScheme: 'light' });
+const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+await page.goto(W + '/admin/edges'); await page.waitForSelector('.picotable tbody tr', { timeout: 15000 });
+const rows = () => page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[0].textContent, {
+  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[4].textContent.trim(), bg: getComputedStyle(tr.cells[1]).backgroundColor }])));
+let r = await rows();
+const states = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.state]));
+ok('each row has its state', JSON.stringify(states) === JSON.stringify({ 30: 'ok', 31: 'one', 32: 'old', 33: 'old', 34: 'fail', 35: 'busy', 36: 'silent', 37: 'busy' }), JSON.stringify(states));
+ok('newest is white', r[30].bg === 'rgb(255, 255, 255)' && r[30].text === 'up to date', r[30].bg + ' ' + r[30].text);
+ok('one behind is gray', r[31].bg === 'rgb(238, 240, 243)' && r[31].text === '1 release behind', r[31].bg + ' ' + r[31].text);
+ok('two or more behind is yellow', r[32].bg === 'rgb(251, 241, 199)' && r[32].text === '2 releases behind', r[32].bg + ' ' + r[32].text);
+ok('older than every release is yellow too', r[33].bg === r[32].bg && r[33].text === 'older than every release', r[33].text);
+ok('rolled back is red, though it is only one behind', r[34].bg === 'rgb(251, 233, 233)' && /^rolled back: /.test(r[34].text), r[34].bg + ' ' + r[34].text);
+ok('on its way is green', r[35].bg === 'rgb(238, 246, 228)' && r[35].text === 'on its way', r[35].bg + ' ' + r[35].text);
+ok('trying it is green', r[37].bg === r[35].bg && /^trying it/.test(r[37].text), r[37].text);
+ok('silent is orange and says since when', r[36].bg === 'rgb(253, 240, 228)' && /^silent: last heard 1 h ago$/.test(r[36].text), r[36].bg + ' ' + r[36].text);
+ok('nothing flashes on the first look', Object.values(r).every((x) => !x.flash));
+const legend = await page.$$eval('.picolegend .chip', (c) => c.map((x) => x.textContent.trim()));
+ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 1 on the newest', legend.join(' | '));
+
+// the next refresh: bin 35 arrived (green -> white), bin 32 was asked to update (yellow -> green)
+step = 1;
+await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
+await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr');
+r = await rows();
+ok('a bin that arrived is white now, and flashes', r[35].state === 'ok' && r[35].flash, JSON.stringify(r[35]));
+ok('a bin just asked to update is green now, and flashes', r[32].state === 'busy' && r[32].flash, JSON.stringify(r[32]));
+ok('the rows that did not change do not flash', !r[30].flash && !r[31].flash && !r[34].flash && !r[36].flash);
+const vars = await page.$eval('.picotable tbody tr.pico-flash', (tr) => tr.getAttribute('style'));
+ok('the flash goes between the old colour and the new', /--from: var\(--pico-(old|busy)\); --to: var\(--pico-(busy|ok)\)/.test(vars), vars);
+const anim = await page.$eval('.picotable tbody tr.pico-flash td', (td) => getComputedStyle(td).animationName + ' ' + getComputedStyle(td).animationDuration);
+ok('with an animation of a few seconds', anim === 'picoflash 3s', anim);
+await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/picocolors.png'), fullPage: true });
+// and the refresh after that: nothing changed, nothing flashes
+await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
+await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr');
+ok('no flash when nothing changed', Object.values(await rows()).every((x) => !x.flash));
+
+ok('no page errors', errs.length === 0, errs.join(' | '));
+await browser.close(); srv.close();
+console.log(fails ? fails + ' FAILED' : 'row colours OK');
+process.exit(fails ? 1 : 0);

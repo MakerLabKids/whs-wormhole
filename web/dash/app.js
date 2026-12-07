@@ -1393,6 +1393,23 @@
   /* Pico code over Wi-Fi (lib/ota.py on the Bins): make a release from a commit, send it to one
      bin, then (once that one is running it) to every bin. A bin keeps its name, shows, messages,
      calibration, Wi-Fi and its main.py settings; a version that does not start cleanly rolls back. */
+  /* A row's colour says where the bin stands, the most urgent first:
+       red     rolled back (an update failed there and the old code is back)
+       orange  silent: nothing heard for over 10 minutes, so it cannot be updated or checked now
+       green   updating: asked for another version and on its way, or trying it out
+       yellow  two or more releases behind the newest (or older than every release)
+       gray    one release behind
+       white   on the newest release
+     When a row's colour changes between two refreshes it flashes the old and the new a few times. */
+  var PICO_STATES = { fail: 'rolled back', silent: 'silent over 10 min', busy: 'updating', old: 'two or more behind', one: 'one behind', ok: 'on the newest' };
+  var PICO_SILENT_S = 600, picoWas = {};
+  function picoState(b, want, real, now) {
+    if (b.error) return 'fail';
+    if (isNum(b.ts) && now - b.ts > PICO_SILENT_S) return 'silent';
+    if (b.trial || (want && b.code !== want)) return 'busy';
+    var i = real.indexOf(b.code);
+    return i === 0 ? 'ok' : i === 1 ? 'one' : 'old';
+  }
   function picoHTML(j) {
     if (!j) return '<h3>Update the Bins\' code</h3><div class="empty">not available (deploy the Surface and run schema.sql)</div>';
     var rel = j.releases || [], tg = {}, star = null;
@@ -1407,16 +1424,31 @@
       (latest ? 'release <select id="pico-version" class="mono">' + rel.map(function (r) { return '<option>' + esc(r.version) + '</option>'; }).join('') + '</select> ' +
         '<button type="button" class="btn sm" data-pico="*">Update every bin</button>' + (star ? ' <button type="button" class="btn sm ghost" data-pico-stop="*">stop (every bin: ' + esc(star) + ')</button>' : '') : '') +
       ' <span id="pico-out" class="muted"></span></div>' +
-      '<div class="tablewrap"><table><thead><tr><th>bin</th><th>name</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
+      '';
+    /* the releases made on purpose, newest first (a "baseline" is only what some board was found running) */
+    var real = rel.filter(function (r) { return r.created_by !== 'baseline'; }).map(function (r) { return r.version; });
+    var now = nowS(), rows = '', counts = {}, seenNow = {};
     (j.bins || []).forEach(function (b) {
       var want = tg[b.uid] || star || '';
-      var state = b.error ? '<span class="bad">rolled back: ' + esc(b.error) + '</span>' : b.trial ? '<span class="warn">trying it (confirms after a minute)</span>' :
-        want && b.code === want ? '<span class="good">up to date</span>' : want ? '<span class="warn">on its way</span>' : '';
-      h += '<tr><td>' + esc(b.bin != null ? b.bin : '?') + '</td><td>' + esc(b.name || b.uid) + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
+      var ps = picoState(b, want, real, now), behind = real.indexOf(b.code);
+      counts[ps] = (counts[ps] || 0) + 1;
+      var was = picoWas[b.uid]; seenNow[b.uid] = ps;
+      var state = ps === 'fail' ? '<span class="bad">rolled back: ' + esc(b.error) + '</span>'
+        : ps === 'silent' ? 'silent: last heard ' + esc(ago(b.ts)) + (want && b.code !== want ? ' <span class="muted">(asked for ' + esc(want) + ')</span>' : '')
+        : b.trial ? 'trying it (confirms after a minute)'
+        : ps === 'busy' ? 'on its way'
+        : ps === 'ok' ? 'up to date'
+        : ps === 'one' ? '1 release behind'
+        : behind > 1 ? behind + ' releases behind' : 'older than every release';
+      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') + ' data-state="' + ps + '"><td>' + esc(b.bin != null ? b.bin : '?') + '</td><td>' + esc(b.name || b.uid) + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
         '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '">Update</button>' : '') +
         (tg[b.uid] ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
     });
-    return h + '</tbody></table></div>';
+    picoWas = seenNow;
+    h += '<div class="picolegend" aria-label="what the row colours mean">' + ['fail', 'silent', 'busy', 'old', 'one', 'ok'].map(function (k) {
+      return '<span class="chip pico-' + k + '"><b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</span>'; }).join('') + '</div>' +
+      '<div class="tablewrap"><table class="picotable"><thead><tr><th>bin</th><th>name</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
+    return h + rows + '</tbody></table></div>';
   }
   /* what the boards themselves logged (their Burrow passes it on): joins, pushes that failed, every
      step of a code update. Newest first; the box keeps only the lines that mention what is typed. */
