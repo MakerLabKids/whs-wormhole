@@ -34,6 +34,7 @@
     route: null,
     view: null,             // the current view object (has .destroy())
     pollTimer: null,
+    classes: {},            // Pico number -> {team, period, group, tbin, cls}: the website's class lists (/api/now)
     rowListeners: []        // views subscribe to incoming rows
   };
 
@@ -84,8 +85,11 @@
     return { ts: row.ts, clk: row.clk, src: row.src, edge: row.edge, room: row.room,
       name: row.name || d.name, team: b.team, period: b.period, bin: b.bin, home_room: b.room, d: d };
   }
-  function teamOf(e) { var b = (e.d && e.d.bin) || {}; return e.team || b.team || e.name || (e.d && e.d.name) || 'unnamed bin'; }
-  function periodOf(e) { var b = (e.d && e.d.bin) || {}; return e.period != null ? e.period : b.period; }
+  /* the class lists (Admin, Classes) name a bin before its own card does: the wall is right the
+     moment a row is saved, and the board catches up by itself */
+  function classOf(e) { var n = binNoOf(e); return (n != null && S.classes[n]) || null; }
+  function teamOf(e) { var b = (e.d && e.d.bin) || {}, c = classOf(e); return (c && c.team) || e.team || b.team || e.name || (e.d && e.d.name) || 'unnamed bin'; }
+  function periodOf(e) { var b = (e.d && e.d.bin) || {}, c = classOf(e); return c ? c.period : e.period != null ? e.period : b.period; }
   function binNoOf(e) { var b = (e.d && e.d.bin) || {}; return e.bin != null ? e.bin : b.bin; }
   function roomOf(e) { var b = (e.d && e.d.bin) || {}; return e.home_room != null ? e.home_room : (b.room != null ? b.room : e.room); }
   function moistures(d) { return [d.moist1_pct, d.moist2_pct].filter(isNum); }
@@ -131,6 +135,7 @@
   function applyNow(j) {
     if (!j || !j.bins) return;
     S.edges = j.edges || {};
+    S.classes = j.classes || {};
     var seen = {};
     Object.keys(j.bins).forEach(function (uid) {
       var e = j.bins[uid]; seen[uid] = 1;
@@ -364,7 +369,8 @@
     if (isNum(d.surface_mm)) rd += '<div class="rd"><span class="k">surface</span><span class="v">' + Math.round(d.surface_mm) + '<small> mm</small></span></div>';
     if (isNum(d.out_temp_c)) rd += '<div class="rd"><span class="k">room temp</span><span class="v">' + f1(d.out_temp_c) + '<small>°C</small></span></div>';
     var wifi = [d.mode, e.edge].filter(Boolean).join(' · ');
-    return '<div class="who"><span>P' + esc(periodOf(e) != null ? periodOf(e) : '?') + ' · Bin ' + esc(binNoOf(e) != null ? binNoOf(e) : '?') + '</span>' +
+    var c = classOf(e);
+    return '<div class="who"><span>P' + esc(periodOf(e) != null ? periodOf(e) : '?') + (c ? ' · ' + (c.tbin != null ? 'bin ' + esc(c.tbin) : 'group ' + esc(c.group)) + ' · Pico ' : ' · Bin ') + esc(binNoOf(e) != null ? binNoOf(e) : '?') + '</span>' +
       '<span class="lamp" title="' + esc(statusWhy(e, now)) + '"><i></i>' + STATUS_LABEL[st] + '</span></div>' +
       '<div class="team" title="' + esc(teamOf(e)) + '">' + esc(teamOf(e)) + '</div>' +
       '<div class="readings">' + rd + '</div>' +
@@ -423,8 +429,9 @@
     /* A teacher looks for a class: period first. Which Burrow a bin reports through, and which
        room its Opal is in, is plumbing; it shows small on the tile and can be filtered, but it
        never splits a class into two groups. */
-    function groupKey(e) { return 'p' + (periodOf(e) != null ? periodOf(e) : 99); }
-    function groupLabel(e) { return periodOf(e) != null ? 'Period ' + periodOf(e) : 'No period yet <small>(bin not on the roster)</small>'; }
+    function clsOf(e) { var c = classOf(e); return c ? c.cls : ''; }
+    function groupKey(e) { return 'p' + (periodOf(e) != null ? periodOf(e) : 99) + (clsOf(e) ? '-' + clsOf(e).replace(/[^A-Za-z0-9]/g, '_') : ''); }
+    function groupLabel(e) { return periodOf(e) != null ? (clsOf(e) ? esc(clsOf(e)) + ' · ' : '') + 'Period ' + esc(periodOf(e)) : 'No class yet <small>(a Pico not in the class lists)</small>'; }
     function visible(e, now) {
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
       if (filter.room && String(roomOf(e)) !== filter.room) return false;
@@ -443,6 +450,8 @@
       }
       uids.sort(function (a, b) {
         var ea = S.bins[a], eb = S.bins[b];
+        var ca = classOf(ea), cb = classOf(eb);
+        if (ca || cb) return (ca ? 0 : 1) - (cb ? 0 : 1) || clsOf(ea).localeCompare(clsOf(eb)) || cmpNum(periodOf(ea), periodOf(eb)) || cmpNum(ca.group, cb.group) || cmpNum(binNoOf(ea), binNoOf(eb));
         return cmpNum(roomOf(ea), roomOf(eb)) || cmpNum(periodOf(ea), periodOf(eb)) || cmpNum(binNoOf(ea), binNoOf(eb)) || teamOf(ea).localeCompare(teamOf(eb));
       });
       uids.forEach(function (uid) {
@@ -459,7 +468,7 @@
           var a = el('a', 'tile'); a.href = '/bin/' + encodeURIComponent(uid); a.dataset.uid = uid;
           t = tiles[uid] = { a: a, sig: null };
         }
-        var sig = (e.ts || 0) + ':' + statusOf(e, now);
+        var sig = (e.ts || 0) + ':' + statusOf(e, now) + ':' + JSON.stringify(classOf(e));
         if (t.sig !== sig) { t.a.innerHTML = tileHTML(e, now); t.a.className = 'tile ' + statusOf(e, now); t.sig = sig; }
         t.a.classList.toggle('dropped', seenState(e, now) === 'dropped');
         var v = visible(e, now); t.a.hidden = !v; if (v) shown++;
@@ -991,7 +1000,7 @@
   }
 
   /* ---- view: admin (Surface, teacher/admin) --------------------------- */
-  var TABS = [['edges', 'Devices'], ['sessions', "Who's looking"], ['visits', 'Visits'], ['cal', 'Calibrate'], ['teams', 'Teams'], ['castings', 'Castings'], ['stats', 'Stats'], ['password', 'My password']];
+  var TABS = [['edges', 'Devices'], ['sessions', "Who's looking"], ['visits', 'Visits'], ['cal', 'Calibrate'], ['classes', 'Classes'], ['teams', 'Teams'], ['castings', 'Castings'], ['stats', 'Stats'], ['password', 'My password']];
 
   /* ---- Devices: the Burrows and their Opals, as machines (not the worm data) ----------
      One card per Burrow from its status brief: the same object a Burrow serves at
@@ -1260,6 +1269,7 @@
 
     else if (tab === 'password') passwordTab(body);
     else if (tab === 'cal') calTab(body, every);
+    else if (tab === 'classes') classesTab(body, every);
 
     else if (tab === 'castings') {
       var today = new Date(), day = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
@@ -1452,6 +1462,136 @@
     every(5000, function () {
       if (busy || (last && last.indexOf('off') === 0 && tickN++ % 4)) return;      // every 5 s while the mode is on, 20 s otherwise
       api('/api/admin/cal').then(function (j) { draw(j); }).catch(function (e) { $('#calbins', body).innerHTML = '<div class="notice err">' + esc(e.message) + '</div>'; });
+    });
+  }
+
+  /* ---- Classes: which team has which Pico. Pick a teacher and a period; each row is one group of
+     that class: its number, the number the teacher gave its bin, the team's name, and the number
+     on the Pico's lid. Saving a row is all it takes: the wall uses it at once, and the Pico takes
+     its new card with its next check-in (the last column says when it has). */
+  function csvRows(text) {          // a small CSV reader: commas, "quoted, fields", "" for a quote
+    var rows = [], row = [], f = '', q = false, i, ch;
+    for (i = 0; i < text.length; i++) {
+      ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(f); f = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(function (x) { return x.trim(); })) rows.push(row); row = []; }
+      else f += ch;
+    }
+    row.push(f); if (row.some(function (x) { return x.trim(); })) rows.push(row);
+    return rows;
+  }
+  function classesTab(body, every) {
+    var J = null, busy = false, sel = { teacher: '', period: '' };
+    try { sel = JSON.parse(localStorage.getItem('dash.class') || '') || sel; } catch (x) { }
+    body.innerHTML = '<h3>Classes: which team has which Pico</h3><div class="toolbar" id="clsbar"></div><div id="clsmsg"></div><div id="clsrows"></div><div id="clsfree"></div>';
+    function say(text, bad) { $('#clsmsg', body).innerHTML = text ? '<div class="notice' + (bad ? ' err' : ' info') + '">' + esc(text) + '</div>' : ''; }
+    function post(payload, done) {
+      if (busy) return; busy = true;
+      api('/api/admin/classes', { method: 'POST', body: payload }).then(function (j) { busy = false; J = j; say(''); draw(true); if (done) done(j); })
+        .catch(function (e) { busy = false; say(e.message, true); });
+    }
+    function teachers() { var t = {}; J.rows.forEach(function (r) { t[r.teacher] = 1; }); return Object.keys(t).sort(); }
+    function periods(teacher) { var p = {}; J.rows.forEach(function (r) { if (r.teacher === teacher) p[r.period] = 1; }); return Object.keys(p).map(Number).sort(function (a, b) { return a - b; }); }
+    function shown() { return J.rows.filter(function (r) { return r.teacher === sel.teacher && String(r.period) === String(sel.period); }); }
+    /* what the Pico itself says, against the row */
+    function status(r) {
+      if (r.bin == null) return '<span class="muted">no Pico yet</span>';
+      var p = J.picos[r.bin];
+      if (!p) return '<span class="clswait">Pico ' + esc(r.bin) + ' has not been heard: is that the number on its lid?</span>';
+      var same = p.team === (r.team || 'Bin ' + r.bin) && p.period === r.period && p.teacher === r.teacher && p.group === r.grp;
+      return (same ? '<span class="clsok">✓ on the Pico</span>' : '<span class="clswait">the Pico still says “' + esc(p.team || p.name || '?') + '”: it takes the new card with its next check-in</span>') +
+        ' <span class="muted">(heard ' + ago(p.ts) + ')</span>';
+    }
+    function draw(full) {
+      var ts = teachers();
+      if (ts.indexOf(sel.teacher) < 0) sel.teacher = ts[0] || '';
+      var ps = periods(sel.teacher);
+      if (ps.map(String).indexOf(String(sel.period)) < 0) sel.period = ps.length ? ps[0] : '';
+      try { localStorage.setItem('dash.class', JSON.stringify(sel)); } catch (x) { }
+      if (full) {
+        var withPico = J.rows.filter(function (r) { return r.bin != null; }).length;
+        $('#clsbar', body).innerHTML = (ts.length
+          ? '<label for="clsteacher">teacher</label><select id="clsteacher">' + ts.map(function (t) { return '<option' + (t === sel.teacher ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
+            '<label for="clsperiod">period</label><select id="clsperiod">' + ps.map(function (p) { return '<option' + (String(p) === String(sel.period) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select>' +
+            '<button class="btn ghost sm" id="clsrename" type="button">rename this teacher</button>' : '') +
+          '<button class="btn ghost sm" id="clsadd" type="button">add a class</button>' +
+          '<label class="btn ghost sm" for="clsfile" title="A CSV file with the columns teacher, period, group, teacher_bin, team, pico. Rows already here are updated, new ones added.">import a list (CSV)</label><input type="file" id="clsfile" accept=".csv,text/csv" hidden>' +
+          '<span class="hint">' + (J.rows.length ? withPico + ' of ' + J.rows.length + ' groups have a Pico' : '') + '</span>';
+        if ($('#clsteacher', body)) $('#clsteacher', body).onchange = function () { sel.teacher = this.value; sel.period = ''; say(''); draw(true); };
+        if ($('#clsperiod', body)) $('#clsperiod', body).onchange = function () { sel.period = this.value; say(''); draw(true); };
+        if ($('#clsrename', body)) $('#clsrename', body).onclick = function () {
+          var to = prompt('The new name for ' + sel.teacher + ':', sel.teacher);
+          if (to && to.trim() && to.trim() !== sel.teacher) { var name = to.trim(); post({ action: 'rename_teacher', from: sel.teacher, to: name }, function () { sel.teacher = name; draw(true); }); }
+        };
+        $('#clsadd', body).onclick = function () {
+          var t = prompt('Teacher:', sel.teacher || ''); if (!t || !t.trim()) return;
+          var p = prompt('Period (a number):', ''); if (p == null || !/^\d+$/.test(p.trim())) return;
+          sel = { teacher: t.trim(), period: Number(p) };
+          post({ action: 'save', rows: [{ teacher: sel.teacher, period: sel.period, grp: 1, team: '', bin: null }] });
+        };
+        $('#clsfile', body).onchange = function () {
+          var file = this.files[0]; if (!file) return;
+          var rd = new FileReader();
+          rd.onload = function () {
+            var rows = csvRows(String(rd.result)), head = rows.shift().map(function (h) { return h.trim().toLowerCase().replace(/[^a-z]+/g, '_'); });
+            var col = function (names) { for (var i = 0; i < names.length; i++) { var k = head.indexOf(names[i]); if (k >= 0) return k; } return -1; };
+            var c = { teacher: col(['teacher']), period: col(['period']), grp: col(['group', 'grp']), tbin: col(['teacher_bin', 'teachers_bin', 'tbin']), team: col(['team', 'team_name', 'group_name']), bin: col(['pico', 'pico_number', 'bin']) };
+            if (c.teacher < 0 || c.period < 0 || c.grp < 0) { say('The file needs the columns teacher, period and group (then teacher_bin, team, pico).', true); return; }
+            var out = rows.map(function (r) { var o = {}; Object.keys(c).forEach(function (k) { o[k] = c[k] >= 0 ? (r[c[k]] || '').trim() : ''; }); o.period = Number(o.period); o.grp = Number(o.grp); return o; });
+            if (out.length && confirm('Import ' + out.length + ' groups from ' + file.name + '? Groups already here are updated.')) post({ action: 'save', rows: out }, function () { say(out.length + ' groups imported.'); });
+          };
+          rd.readAsText(file); this.value = '';
+        };
+        var rows = shown();
+        $('#clsrows', body).innerHTML = !J.rows.length
+          ? '<div class="empty">No classes yet. Import a list (CSV), or add a class.</div>'
+          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th></th></tr></thead><tbody>' +
+            rows.map(function (r) {
+              return '<tr data-grp="' + r.grp + '"><td>' + r.grp + '</td>' +
+                '<td><input class="cls-tbin" type="number" min="0" max="9999" value="' + esc(r.tbin == null ? '' : r.tbin) + '" aria-label="teacher\'s bin number, group ' + r.grp + '"></td>' +
+                '<td><input class="cls-team" type="text" maxlength="32" value="' + esc(r.team || '') + '" aria-label="team name, group ' + r.grp + '"></td>' +
+                '<td><input class="cls-bin" type="number" min="2" max="99" list="clsfreelist" value="' + esc(r.bin == null ? '' : r.bin) + '" aria-label="Pico number, group ' + r.grp + '"></td>' +
+                '<td class="cls-status">' + status(r) + '</td>' +
+                '<td><button class="btn ghost sm cls-del" type="button" title="remove this group">remove</button></td></tr>';
+            }).join('') + '</tbody></table></div><datalist id="clsfreelist"></datalist>' +
+            '<p><button class="btn g" type="submit">Save this class</button> <button class="btn ghost" type="button" id="clsgrp">add a group</button> ' +
+            '<span class="muted">Saving sends each team\'s name to its Pico; the Pico keeps its number, its hotspot name and its PIN.</span></p></form>';
+        if ($('#clsf', body)) {
+          $('#clsf', body).onsubmit = function (ev) {
+            ev.preventDefault();
+            var out = Array.prototype.map.call(body.querySelectorAll('#clsf tbody tr'), function (tr) {
+              return { teacher: sel.teacher, period: Number(sel.period), grp: Number(tr.dataset.grp), tbin: $('.cls-tbin', tr).value.trim(), team: $('.cls-team', tr).value, bin: $('.cls-bin', tr).value.trim() };
+            });
+            if (out.length) post({ action: 'save', rows: out }, function () { say('Saved ' + sel.teacher + ', period ' + sel.period + '.'); });
+          };
+          $('#clsgrp', body).onclick = function () {
+            var n = rows.reduce(function (m, r) { return Math.max(m, r.grp); }, 0) + 1;
+            post({ action: 'save', rows: [{ teacher: sel.teacher, period: Number(sel.period), grp: n, team: '', bin: null }] });
+          };
+          Array.prototype.forEach.call(body.querySelectorAll('.cls-del'), function (b) {
+            b.onclick = function () {
+              var g = Number(b.closest('tr').dataset.grp);
+              if (confirm('Remove group ' + g + ' from ' + sel.teacher + ', period ' + sel.period + '?')) post({ action: 'delete', teacher: sel.teacher, period: Number(sel.period), grp: g });
+            };
+          });
+        }
+      } else {            // the 10 s refresh: only what the Picos say, never the boxes someone is typing in
+        var by = {}; shown().forEach(function (r) { by[r.grp] = r; });
+        Array.prototype.forEach.call(body.querySelectorAll('#clsf tbody tr'), function (tr) { var r = by[tr.dataset.grp]; if (r) $('.cls-status', tr).innerHTML = status(r); });
+      }
+      /* Picos that are on the air and in no class: the numbers left to hand out */
+      var used = {}; J.rows.forEach(function (r) { if (r.bin != null) used[r.bin] = 1; });
+      var free = Object.keys(J.picos).map(Number).filter(function (n) { return !used[n]; }).sort(function (a, b) { return a - b; });
+      if ($('#clsfreelist', body)) $('#clsfreelist', body).innerHTML = free.map(function (n) { return '<option value="' + n + '">'; }).join('');
+      $('#clsfree', body).innerHTML = J.rows.length ? '<h3>Picos heard that are in no class yet</h3><p class="clsfree">' + (free.length
+        ? free.map(function (n) { var p = J.picos[n]; return '<span title="' + esc((p.team || p.name || '') + ' · heard ' + ago(p.ts)) + '">' + n + '</span>'; }).join(' ')
+        : '<span class="muted">none: every Pico that has been heard is in a class (or none has been heard yet)</span>') + '</p>' : '';
+    }
+    every(10000, function () {
+      if (busy) return;
+      api('/api/admin/classes').then(function (j) { var first = !J; J = j; draw(first); }).catch(function (e) { say(e.message, true); });
     });
   }
 
