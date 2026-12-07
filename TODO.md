@@ -17,9 +17,13 @@ per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334
 - [ ] Human: Devices, rollout: burrow0 to 759edad or later (it is the one that passes board log lines
       on; drops the heartbeat lines, caps a board at 40 lines per 10 min). burrow1/2/3 are still on
       5267724 (2026-11-03): bring them up too, one at a time.
-- [ ] Pico release 759edad or later (picolab 0.2.8 + main.py heartbeat to USB only): bin 67 first, check
-      "What the bins say" stays quiet, THEN every bin. Do not update the fleet from a release before 759edad:
-      every board would send 12 lines a minute.
+- [ ] Pico release 2bfba4a or later (picolab 0.2.8: heartbeat kept out of the journal; ota carries settings
+      a line at a time). It changes lib/ota.py and lib/picolab.py only, no main.py. Bin 67 first (it
+      refused 759edad: out of memory carrying settings into a new main.py), check "What the bins say"
+      stays quiet, THEN every bin. Never a release between fae2508 and 2bfba4a for the fleet.
+- [ ] After that, prove a main.py change updates on a real board (bin 67): the line-at-a-time carry
+      has only run off-hardware. Candidate change: one BME280 at either address is the bin's air sensor
+      (Adafruit boards answer at 0x77; main.py calls that "out" and reports "BME280 in" as failed).
 - [ ] Human: D1 Metrics on 12-08: rows read should be a few hundred thousand a day, rows written tens of
       thousands. If written is still near 100 k, tell Claude: something else writes.
 - [ ] Later, optional: delete the stored heartbeat lines (kind = 'bin.log' AND (text LIKE '%] screen %' OR text LIKE '%] TROUBLE:%')).
