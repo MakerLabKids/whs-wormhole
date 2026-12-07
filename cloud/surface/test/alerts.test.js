@@ -285,6 +285,19 @@ describe("re-sent batches and slow notifiers (2026-11-01)", () => {
     expect(await r.json()).toEqual({ ok: true, n: 2, new: 1, dup: 1 });
   });
 
+  it("an alert open for over 3 days is listed apart, as how things are", async () => {
+    const admin = await bootstrapAdmin();
+    const t = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO alerts (key, edge, text, opened_at, last_notified) VALUES ('tunnel:burrow7', 'burrow7', 'tunnel answers 530', ?1, ?1)").bind(t - 34 * 86400).run();
+    await env.DB.prepare("INSERT INTO alerts (key, edge, text, opened_at, last_notified) VALUES ('tunnel:burrow8', 'burrow8', 'tunnel answers 530', ?1, ?1)").bind(t - 3600).run();
+    const j = await (await get("/api/admin/alerts", { cookie: admin.cookie })).json();
+    expect(j.standing.map((x) => x.key)).toContain("tunnel:burrow7");
+    expect(j.open.map((x) => x.key)).toContain("tunnel:burrow8");
+    expect(j.open.map((x) => x.key)).not.toContain("tunnel:burrow7");
+    expect(j.standing.map((x) => x.key)).not.toContain("tunnel:burrow8");
+    await env.DB.prepare("UPDATE alerts SET closed_at = ?1 WHERE key IN ('tunnel:burrow7', 'tunnel:burrow8')").bind(t).run();
+  });
+
   it("the router watchdog's good news closes its alert, and opens none (they stayed open for weeks)", async () => {
     const open = async () => env.DB.prepare("SELECT COUNT(*) n FROM alerts WHERE key = 'event:burrow3:opal' AND closed_at IS NULL").first("n");
     await until(async () => (await open()) === 1);           // from the reboot above

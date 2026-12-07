@@ -189,6 +189,19 @@ class NetStat:
             return None
         st["at"] = util.now()
         self.ping(st, self.ping_host)
+        st.pop("ping_via", None)
+        if st.get("ms") is None:
+            # no echo came back: a network that drops ping (the school's does; every Burrow showed
+            # "no ping reply" beside a working 60 Mbit/s). Time a TCP handshake to the same address.
+            try:
+                r = self.tcp_pinger(self.ping_host, 443)
+                if r.get("ms") is not None:
+                    st.update(r)
+                    st["ping_via"] = "tcp"
+                    if (st.get("error") or "").startswith("ping:"):
+                        st["error"] = None
+            except Exception:
+                pass
         try:
             _, _, ttfb = self.http(self.inet_url + "/__down?bytes=0")
             st["ttfb_ms"] = round(ttfb * 1000)
@@ -220,5 +233,5 @@ class NetStat:
         return self.brief()
 
     def brief(self):
-        return {name: {k: st[k] for k in ("up_mbps", "down_mbps", "at", "error", "ms", "ms_max", "loss_pct", "ttfb_ms") if k in st}
+        return {name: {k: st[k] for k in ("up_mbps", "down_mbps", "at", "error", "ms", "ms_max", "loss_pct", "ttfb_ms", "ping_via") if k in st}
                 for name, st in self.state.items()}

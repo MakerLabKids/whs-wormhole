@@ -65,6 +65,19 @@ class NetStatTest(unittest.TestCase):
         self.assertIsNone(b["error"])
         self.assertEqual(n.state["internet"]["host"], "speed.cloudflare.com")
 
+    def test_a_network_that_drops_ping_is_timed_by_a_tcp_handshake(self):
+        # the school's network: the download works, no echo ever comes back
+        tcps = []
+        def tcp_pinger(host, port, count=5, timeout=1.0): tcps.append((host, port)); return {"ms": 14.2, "ms_max": 19.0, "loss_pct": 0.0}
+        n = NetStat({"room": 1, "net": {"targets": {}}}, which=lambda x: "x", http=fake_http, pinger=lambda h, c=5: PING_DEAD, tcp_pinger=tcp_pinger)
+        b = n.run_all()["internet"]
+        self.assertEqual(tcps[0], ("1.1.1.1", 443))
+        self.assertEqual((b["ms"], b["loss_pct"], b["ping_via"]), (14.2, 0.0, "tcp"))
+        self.assertIsNone(b["error"])
+        # and where ping does answer, nothing changes and nothing is marked
+        n = NetStat({"room": 1, "net": {"targets": {}}}, which=lambda x: "x", http=fake_http, pinger=lambda h, c=5: PING_OK, tcp_pinger=lambda *a, **k: self.fail("no fallback needed"))
+        self.assertNotIn("ping_via", n.run_all()["internet"])
+
     def test_internet_failure_is_an_error_row(self):
         def dead(url, data=None, timeout=25): raise OSError("Network is unreachable")
         n = NetStat({"room": 1, "net": {"targets": {}}}, which=lambda x: "x", http=dead, pinger=lambda h, c=5: PING_OK, tcp_pinger=lambda h, p, c=5, t=1.0: {"ms": 1.0, "ms_max": 1.0, "loss_pct": 0.0})

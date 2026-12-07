@@ -1098,7 +1098,7 @@
      /api/status and uploads in every snapshot, so the Surface shows it remotely. */
   function mbps(v) { return isNum(v) ? (v >= 100 ? Math.round(v) : v.toFixed(1)) : '–'; }
   function dur(s) { if (!isNum(s)) return '–'; if (s < 3600) return Math.floor(s / 60) + ' min'; if (s < 86400) return (s / 3600).toFixed(1) + ' h'; return (s / 86400).toFixed(1) + ' d'; }
-  function deviceCard(name, s, meta) {
+  function deviceCard(name, s, meta, peerNet) {
     s = s || {}; meta = meta || {};
     var now = nowS(), seen = meta.last_seen || s.ts, up = isNum(seen) && now - seen < 300;
     // the snapshot carries the watchdog's brief (upstream/signal/last_event flattened); a Burrow's own
@@ -1115,10 +1115,23 @@
     var links = netNames.map(function (p) {
       var n = net[p] || {};
       if (!n.at) return '<div><b>' + esc(p) + '</b> <span class="muted">not measured yet</span></div>';
-      var ping = isNum(n.ms) ? ' · ping ' + n.ms + ' ms' + (isNum(n.ms_max) && n.ms_max > 3 * n.ms ? ' <span class="muted">(max ' + n.ms_max + ')</span>' : '') : (isNum(n.loss_pct) ? ' · <span class="bad">no ping reply</span>' : '');
+      /* the internet row pings 1.1.1.1; a network that drops ping (the school's does) is timed by a
+         TCP handshake to it instead (ping_via tcp). A Burrow still on the old code has no such
+         fallback: with a working download, "no ping reply" only says the network drops ping. */
+      var works = isNum(n.up_mbps) && !n.error;
+      var ping = isNum(n.ms) ? ' · ping ' + n.ms + ' ms' + (n.ping_via === 'tcp' ? ' <span class="muted" title="This network drops ping; this is the time of a TCP handshake to the same address.">(tcp)</span>' : '') +
+          (isNum(n.ms_max) && n.ms_max > 3 * n.ms ? ' <span class="muted">(max ' + n.ms_max + ')</span>' : '')
+        : (isNum(n.loss_pct) ? (p === 'internet' && works ? ' · <span class="muted">ping not answered (this network drops it)</span>' : ' · <span class="bad">no ping reply</span>') : '');
+      /* where that other Burrow is: the network its Opal is on, as it reports itself */
+      var pt = peerNet && peerNet[p], where = pt && pt.upstream ? ' <span class="muted">(on ' + esc(pt.upstream) + (isNum(pt.signal) ? ' ' + pt.signal + ' dBm' : '') + ')</span>' : '';
+      var mine = (s.tunnel || {}).upstream;
+      /* a peer that cannot be reached: say so first; an old measurement is not the link's speed now */
+      if (n.error && p !== 'internet') return '<div><b>' + esc(p) + '</b>' + where + ' <span class="bad">not reachable from here</span>' +
+        (pt && pt.upstream && mine && pt.upstream !== 'WormHole-Core' && pt.upstream !== mine ? ' <span class="muted">· it is on another network</span>' : '') +
+        ' <span class="muted">' + ago(n.at) + (isNum(n.up_mbps) ? ' · when last reached: ↑ ' + mbps(n.up_mbps) + ' ↓ ' + mbps(n.down_mbps) + ' Mbit/s' : '') + '</span></div>';
       var loss = isNum(n.loss_pct) && n.loss_pct > 0 && n.loss_pct < 100 ? ' · <span class="bad">' + n.loss_pct + '% loss</span>' : '';
       if (n.error && !isNum(n.up_mbps)) return '<div><b>' + esc(p) + '</b> <span class="bad">' + esc(n.error) + '</span>' + ping + loss + ' <span class="muted">' + ago(n.at) + '</span></div>';
-      return '<div><b>' + esc(p) + '</b> ↑ ' + mbps(n.up_mbps) + ' ↓ ' + mbps(n.down_mbps) + ' Mbit/s' + ping + loss + ' <span class="muted">' + ago(n.at) + (n.error ? ' · last try failed: ' + esc(n.error) : '') + '</span></div>';
+      return '<div><b>' + esc(p) + '</b>' + where + ' ↑ ' + mbps(n.up_mbps) + ' ↓ ' + mbps(n.down_mbps) + ' Mbit/s' + ping + loss + ' <span class="muted">' + ago(n.at) + (n.error ? ' · last try failed: ' + esc(n.error) : '') + '</span></div>';
     }).join('') || '<span class="muted">no throughput targets</span>';
     var roomNo = meta.room != null ? meta.room : s.room;
     return '<div class="card device ' + cls + '"><h3><span class="lamp tile-' + cls + '"></span>' + esc(name) + ' <small class="muted">room ' + esc(roomNo) + ' · v' + esc(s.version || '?') + (s.build ? ' · <span class="mono">' + esc(String(s.build).split(' ')[0]) + '</span>' : ' · <span class="bad">no build stamp</span>') + '</small>' +
@@ -1232,6 +1245,10 @@
     if (open.length) html += '<ul class="events">' + open.map(function (x) {
       return '<li class="alert">🔴 <b>' + esc(x.edge || x.key) + '</b> ' + esc(x.text) + ' <span class="muted">since ' + esc(clock(x.opened_at)) + ' (' + esc(ago(x.opened_at)) + ')' + (x.notify_error ? ' · not delivered: ' + esc(x.notify_error) : '') + '</span></li>';
     }).join('') + '</ul>';
+    var standing = a.standing || [];
+    if (standing.length) html += '<details><summary class="muted">how things have been for over 3 days (' + standing.length + '): no more reminders, each clears itself when it is fixed</summary><ul class="events">' + standing.map(function (x) {
+      return '<li><b>' + esc(x.edge || x.key) + '</b> ' + esc(x.text) + ' <span class="muted">since ' + esc(clock(x.opened_at)) + ' (' + esc(ago(x.opened_at)) + ')</span></li>';
+    }).join('') + '</ul></details>';
     var closed = (a.closed || []).slice(0, 8);
     if (closed.length) html += '<details><summary class="muted">recently cleared (' + closed.length + ')</summary><ul class="events">' + closed.map(function (x) {
       return '<li>✅ <b>' + esc(x.edge || x.key) + '</b> ' + esc(x.text) + ' <span class="muted">' + esc(clock(x.opened_at)) + ' → ' + esc(clock(x.closed_at)) + '</span></li>';
@@ -1240,8 +1257,10 @@
   }
   function devicesHTML(list) {
     if (!list.length) return '<div class="empty">no Burrows have reported yet</div>';
+    var peerNet = {};          // name -> its Opal's link (upstream network, signal), for the other cards' rows
+    list.forEach(function (x) { if (x.status && x.status.tunnel) peerNet[x.name] = x.status.tunnel; });
     return '<p class="muted">Each Burrow reports this with every snapshot (about once a minute): its Opal through the watchdog, and every 15 minutes measured throughput: iperf3 to the other Burrows, and a timed download, upload and latency sample to the internet (speed.cloudflare.com). Signal is what the radio says; throughput is what the link actually carried.</p>' +
-      '<div class="cards devices">' + list.map(function (x) { return deviceCard(x.name, x.status, x.meta); }).join('') + '</div>';
+      '<div class="cards devices">' + list.map(function (x) { return deviceCard(x.name, x.status, x.meta, peerNet); }).join('') + '</div>';
   }
   function isTime(k, v) { return isNum(v) && v > 1e9 && /(^|_)(ts|at|seen|time|created|t0|t1|last_ok|expires)$/.test(k); }
   function fmtCell(k, v) {

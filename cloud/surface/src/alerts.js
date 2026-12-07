@@ -22,6 +22,11 @@ const LEVELS = new Set(["info", "warn", "alert"]);
 // it. (Until 2026-10-30 it re-sent every 15 min, which with four unplugged Burrows was a
 // buzz every few minutes around the clock.)
 const REMIND_S = 24 * 3600;
+// An alert open this long is not news any more: it is how things are (the school's network has
+// kept every Cloudflare tunnel down since 2026-11-03, and four "tunnel down" alerts sat open for
+// 34 days, each reminding the phone daily). It stays on record and is listed apart ("standing"),
+// stops reminding, and closes like any other when the condition clears.
+export const STANDING_S = 3 * 86400;
 
 export function alertUrl(env) {
   const u = (env.ALERT_URL || "").trim();
@@ -153,6 +158,7 @@ export async function testNotify(env) {
 export async function openAlert(env, key, edge, title, text, priority = "high", tags = "warning", t = now()) {
   const open = await env.DB.prepare("SELECT id, last_notified, opened_at FROM alerts WHERE key = ?1 AND closed_at IS NULL").bind(key).first();
   if (open && open.last_notified && t - open.last_notified < REMIND_S) return { id: open.id, notified: false };
+  if (open && t - open.opened_at > STANDING_S) return { id: open.id, notified: false, standing: true };
   const n = await notify(env, open?.last_notified ? `still: ${title}` : title,
                          open?.last_notified ? `${text} Open since ${new Date(open.opened_at * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC.` : text, priority, tags);
   if (open) {
@@ -406,9 +412,11 @@ export async function watchBuffers(env, edgeRows, t, out) {
 
 // GET /api/admin/alerts  -> open alerts first, then the last 50 closed
 export async function listAlerts(env) {
-  const open = (await env.DB.prepare("SELECT * FROM alerts WHERE closed_at IS NULL ORDER BY opened_at DESC").all()).results;
+  const all = (await env.DB.prepare("SELECT * FROM alerts WHERE closed_at IS NULL ORDER BY opened_at DESC").all()).results;
+  const t0 = now() - STANDING_S;
+  const open = all.filter((x) => (x.opened_at || 0) >= t0), standing = all.filter((x) => (x.opened_at || 0) < t0);
   const closed = (await env.DB.prepare("SELECT * FROM alerts WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 50").all()).results;
-  return json({ ok: true, ts: now(), notifier: env.ALERT_URL ? "configured" : "not configured", open, closed });
+  return json({ ok: true, ts: now(), notifier: env.ALERT_URL ? "configured" : "not configured", open, standing, closed });
 }
 
 // GET /api/admin/events?since=&edge=&level=&kind=&not=&limit=   (kind bin.log: what the boards themselves logged)
