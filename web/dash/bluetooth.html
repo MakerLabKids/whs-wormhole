@@ -9,24 +9,24 @@
 <style>
   .bt-wrap { max-width: 980px; margin: 0 auto; padding: 14px 16px 40px; }
   .bt-wrap h1 { font-size: 22px; margin: 6px 0 2px; }
-  .bt-wrap .lead { color: #94a3b8; font-size: 14px; margin: 0 0 14px; }
+  .bt-wrap .lead { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
   .bt-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-  .bt-state { color: #94a3b8; font-size: 13px; }
-  .bt-state b { color: #e2e8f0; }
+  .bt-state { color: var(--muted); font-size: 13px; }
+  .bt-state b { color: var(--text); }
   .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-  .bt-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px; }
-  .bt-card h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: #94a3b8; }
+  .bt-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .bt-card h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: var(--muted); }
   .bt-readings { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  .bt-rd { background: #0f172a; border-radius: 10px; padding: 10px 10px; text-align: center; }
-  .bt-rd .k { display: block; color: #94a3b8; font-size: 11.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-  .bt-rd .v { display: block; font-weight: 800; font-size: 30px; line-height: 1.15; color: #f8fafc; }
-  .bt-rd .v small { font-size: 14px; font-weight: 600; color: #cbd5e1; }
-  .bt-rd .s { display: block; font-size: 12.5px; color: #cbd5e1; }
-  #who { font-size: 34px; font-weight: 900; line-height: 1.1; color: #f8fafc; margin: 4px 0 2px; overflow-wrap: anywhere; }
-  #ident { font-size: 15px; font-weight: 600; color: #cbd5e1; margin: 0 0 10px; }
-  .bt-note { font-size: 12px; color: #94a3b8; margin-top: 8px; }
-  .bt-log { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #94a3b8; white-space: pre-wrap; max-height: 160px; overflow: auto; background: #0f172a; border-radius: 8px; padding: 8px; }
-  .bt-in { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 5px 7px; font-size: 13px; }
+  .bt-rd { background: var(--bg); border-radius: 10px; padding: 10px 10px; text-align: center; }
+  .bt-rd .k { display: block; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .bt-rd .v { display: block; font-weight: 800; font-size: 30px; line-height: 1.15; color: var(--text); }
+  .bt-rd .v small { font-size: 14px; font-weight: 600; color: var(--text); }
+  .bt-rd .s { display: block; font-size: 12.5px; color: var(--text); }
+  #who { font-size: 34px; font-weight: 900; line-height: 1.1; color: var(--text); margin: 4px 0 2px; overflow-wrap: anywhere; }
+  #ident { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 10px; }
+  .bt-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .bt-log { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); white-space: pre-wrap; max-height: 160px; overflow: auto; background: var(--bg); border-radius: 8px; padding: 8px; }
+  .bt-in { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font-size: 13px; }
   .bt-b { background: #334155; color: #f8fafc; border: 0; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .bt-b.go { background: #1d4ed8; }
   .bt-b:disabled { opacity: .5; cursor: default; }
@@ -34,7 +34,22 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="nav"><a class="brand" href="/">Wormhole</a><a href="/">Wall</a><a href="/bluetooth.html" aria-current="page">Bluetooth</a><a href="/about">About</a></div></header>
+<!-- the same header as index.html, filled in by app.js (which routes nothing here: no #view) -->
+<header class="top">
+  <div class="row">
+    <a class="brand" href="/" aria-label="Worm Mission Control, home"><span class="worm" aria-hidden="true">~</span> WORM MISSION CONTROL</a>
+    <nav class="nav" aria-label="pages">
+      <a href="/">Wall</a><a href="/bluetooth.html">Bluetooth</a><a href="/feed">Live</a><a id="nav-admin" href="/admin" hidden>Admin</a><a href="/about">About</a><a href="https://makerlabkids.github.io/whs-wormhole/" target="_blank" rel="noopener" title="The lab guide on GitHub Pages (it links to the code)">GitHub</a>
+    </nav>
+    <span class="spacer"></span>
+    <div id="counts" class="counts" aria-label="bin status counts"></div>
+    <div id="edges" class="edges" aria-label="edges"></div>
+    <span id="live" class="live" aria-live="off"><i></i><span>polling</span></span>
+    <span id="clock" class="clock" title="last update">loading…</span>
+    <span id="whoami" class="whoami" hidden></span>
+    <button id="proj" class="iconbtn" type="button" title="Projector mode: bigger tiles, no filters" aria-pressed="false">Projector</button>
+  </div>
+</header>
 <main class="bt-wrap">
   <h1>A bin over Bluetooth</h1>
   <p class="lead">No Wi-Fi switch: the board advertises its own name. Connect, read the bin, and set its messages
@@ -62,7 +77,7 @@
       <div class="bt-note" id="renamemsg"></div></div>
   </div>
   <div class="bt-card" style="margin-top:12px"><div id="msgbox"><div class="bt-note">connect first</div></div></div>
-  <details class="bt-card" style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;letter-spacing:1px;color:#94a3b8;font-weight:700">WHAT WENT OVER THE AIR (the raw messages)</summary><div class="bt-log" id="log" style="margin-top:8px"></div></details>
+  <details class="bt-card" style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;letter-spacing:1px;color:var(--muted);font-weight:700">WHAT WENT OVER THE AIR (the raw messages)</summary><div class="bt-log" id="log" style="margin-top:8px"></div></details>
 </main>
 <script src="/msg.js"></script>
 <script>
@@ -222,5 +237,6 @@
   }
 })();
 </script>
+<script src="/app.js"></script>
 </body>
 </html>

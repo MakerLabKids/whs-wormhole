@@ -15,6 +15,10 @@
   var POLL_MS = 15000;           // /api/now cadence; Bins post every 60 s, so this is plenty
   var STALE_S = 180;             // matches the Burrow's own stale threshold
   var LS_PROJECTOR = 'dash.projector';
+  var SEEN_S = 120;              // the wall's "seen" filter: active = heard within this, dropped = went quiet within this
+  /* A page that is its own .html file (bluetooth.html) loads this script for the header alone: the
+     same nav, counts, clock and sign-in as every other page. It has no #view, so nothing is routed. */
+  var STATIC = !document.getElementById('view');
 
   /* ---- state --------------------------------------------------------- */
   var S = {
@@ -272,7 +276,7 @@
     ck.innerHTML = S.lastNow ? '<b>' + clock(Math.floor(S.lastNow / 1000)) + '</b> <span>' + ago(Math.floor(S.lastNow / 1000)) + '</span>' : 'loading…';
     // nav highlights + who's signed in
     document.querySelectorAll('.nav a').forEach(function (a) {
-      var p = a.getAttribute('href');
+      var p = a.getAttribute('href').replace(/\.html$/, '');      // the website serves /bluetooth.html as /bluetooth, a Burrow as written
       a.classList.toggle('on', p === '/' ? location.pathname === '/' : location.pathname.indexOf(p) === 0);
     });
     var role = S.me && S.me.role;
@@ -311,6 +315,7 @@
   var NEEDS_LOGIN = { login: true, admin: true, signal: true };
   function navigate(path) { if (location.pathname !== path) history.pushState(null, '', path); render(); }
   document.addEventListener('click', function (ev) {
+    if (STATIC) return;      // a real page load brings the app
     var a = ev.target.closest && ev.target.closest('a[href]');
     if (!a || a.target || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     var href = a.getAttribute('href');
@@ -320,6 +325,11 @@
   window.addEventListener('popstate', render);
 
   function render() {
+    if (STATIC) {
+      if (S.me && !S.local && !S.me.ok) { location.reload(); return; }     // signed out on a login-only page: the server sends the login form
+      if (S.me) startPolling();
+      renderHeader(); return;
+    }
     var r = parseRoute(location.pathname);
     var main = $('#view');
     if (S.view && S.view.destroy) S.view.destroy();
@@ -367,7 +377,7 @@
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
     ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
-    var filter = { q: '', room: '', period: '' };
+    var filter = { q: '', room: '', period: '', seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
     var tiles = {};   // uid -> {a, sig, group}
     var tb = el('div', 'toolbar');
     tb.innerHTML = '<label class="sr-only" for="look">look</label><select id="look" title="How the wall looks: the standard tiles, or one of the mission-control skins for a big screen">' +
@@ -376,8 +386,12 @@
       '<span id="filters"><label class="sr-only" for="q">filter by team</label><input type="text" id="q" placeholder="filter teams…" autocomplete="off">' +
       '<label class="sr-only" for="froom">room</label><select id="froom"><option value="">all rooms</option><option>1</option><option>2</option><option>3</option></select>' +
       '<label class="sr-only" for="fper">period</label><select id="fper"><option value="">all periods</option>' + [1, 2, 3, 4, 5, 6, 7].map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
+      '<label class="sr-only" for="fseen">seen</label><select id="fseen" title="Active: a reading in the last 2 minutes. Dropped: its last reading is 2 to 4 minutes old, so it went quiet in the last 2 minutes.">' +
+      [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
       '<span class="hint" id="shown"></span></span>';
     main.appendChild(tb);
+    if (!/^(recent|active|dropped)$/.test(filter.seen)) filter.seen = '';
+    $('#fseen', tb).value = filter.seen;
     var wall = el('div', 'wall'); main.appendChild(wall);
     var empty = el('div', 'empty', 'No bins yet. When a Bin posts to this Burrow its tile appears here.'); empty.hidden = true; main.appendChild(empty);
     /* skins: wall.html in a frame under the site's own header (its skin buttons hidden, the
@@ -401,13 +415,18 @@
     $('#q', tb).oninput = function () { filter.q = this.value.trim().toLowerCase(); draw(); };
     $('#froom', tb).onchange = function () { filter.room = this.value; draw(); };
     $('#fper', tb).onchange = function () { filter.period = this.value; draw(); };
+    $('#fseen', tb).onchange = function () { filter.seen = this.value; try { localStorage.setItem('dash.seen', filter.seen); } catch (x) { } draw(); };
+    /* active: heard in the last SEEN_S. dropped: was active SEEN_S ago and is not now (its last
+       reading is SEEN_S to 2 x SEEN_S old). gone: quiet for longer than that, or never heard. */
+    function seenState(e, now) { if (!isNum(e.ts)) return 'gone'; var a = now - e.ts; return a <= SEEN_S ? 'active' : a <= 2 * SEEN_S ? 'dropped' : 'gone'; }
 
     /* A teacher looks for a class: period first. Which Burrow a bin reports through, and which
        room its Opal is in, is plumbing; it shows small on the tile and can be filtered, but it
        never splits a class into two groups. */
     function groupKey(e) { return 'p' + (periodOf(e) != null ? periodOf(e) : 99); }
     function groupLabel(e) { return periodOf(e) != null ? 'Period ' + periodOf(e) : 'No period yet <small>(bin not on the roster)</small>'; }
-    function visible(e) {
+    function visible(e, now) {
+      if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
       if (filter.room && String(roomOf(e)) !== filter.room) return false;
       if (filter.period && String(periodOf(e)) !== filter.period) return false;
       if (filter.q && teamOf(e).toLowerCase().indexOf(filter.q) < 0) return false;
@@ -442,7 +461,8 @@
         }
         var sig = (e.ts || 0) + ':' + statusOf(e, now);
         if (t.sig !== sig) { t.a.innerHTML = tileHTML(e, now); t.a.className = 'tile ' + statusOf(e, now); t.sig = sig; }
-        var v = visible(e); t.a.hidden = !v; if (v) shown++;
+        t.a.classList.toggle('dropped', seenState(e, now) === 'dropped');
+        var v = visible(e, now); t.a.hidden = !v; if (v) shown++;
         place(g.querySelector('.tiles'), t.a, cursors[gk]); cursors[gk] = t.a;
       });
       // drop tiles for bins that vanished, and empty groups
@@ -545,6 +565,7 @@
         '</div>' + '<div class="spacer"></div>' +
         (S.local ? '<a class="btn ghost sm" href="/api/undated?uid=' + encodeURIComponent(uid) + '&csv=1" title="Readings this bin buffered while it had no clock: kept, in buffer order (boot, seconds since boot)">undated readings (CSV)</a> '
                  : (isNum(room) && S.me && S.me.ok ? '<a class="btn ghost sm" href="/api/edge/' + room + '/undated?uid=' + encodeURIComponent(uid) + '&csv=1" title="Readings this bin buffered while it had no clock: kept, in buffer order (boot, seconds since boot), from its room\'s Burrow">undated readings (CSV)</a> ' : '')) +
+        (!S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin') ? '<a class="btn ghost sm" href="/admin/cal?bin=' + encodeURIComponent(uid) + '" title="Calibrate this bin\'s sensors, one step at a time">calibrate</a> ' : '') +
         '<a class="btn ghost sm" href="/">← wall</a>';
     }
     /* messages for the bin's screen (Surface only, signed in; msg.js is the same widget the board's
@@ -1289,6 +1310,33 @@
   }
   function calTab(body, every) {
     var chosen = {}, last = null, busy = false, tickN = 0;
+    var want = new URLSearchParams(location.search).get('bin');      // /admin/cal?bin=<uid>: from a bin's own page
+    function binLabel(b) { return (b.bin != null ? 'Bin ' + b.bin + ' · ' : '') + (b.team || b.name || b.uid); }
+    /* One bin at a time: the same mode, switched on for a single bin, shown as that bin's list of
+       steps. "Next bin" starts a new run for the bin after it in the table. */
+    function oneSteps(j, b) {
+      var m = j.mode, cfg = m.cfg, c = b && b.cal, inRun = !!c && c.session === m.session;
+      var pts = (inRun && c.pts) || {}, notes = (inRun && c.notes) || {}, rows = [];
+      function row(done, what, said) { rows.push('<li class="' + (done ? 'done' : said && said.bad ? 'bad' : '') + '"><b>' + what + '</b><span>' + (done || (said && said.text) || 'waiting for a steady reading') + '</span></li>'); }
+      function refused(k) { return notes[k] ? { bad: true, text: 'refused: ' + esc(notes[k]) } : null; }
+      if (cfg.do.indexOf('dist') >= 0) {
+        row('dist_long' in pts ? 'taken: the sensor read ' + esc(pts.dist_long) + ' mm for ' + cfg.dist_long_mm + ' mm' : '', 'Empty bin, lid on', refused('dist_long'));
+        row('dist_short' in pts ? 'taken: the sensor read ' + esc(pts.dist_short) + ' mm for ' + cfg.dist_short_mm + ' mm' : '', 'Short target in (' + cfg.dist_short_mm + ' mm from the lid), lid on',
+          refused('dist_short') || (m.mode === 'base' ? { text: 'dist_long' in pts ? 'put the target in, then press the button below' : 'after the empty bin' } : null));
+      }
+      if (cfg.do.indexOf('temp') >= 0) {
+        var ice = Object.keys(pts).filter(function (k) { return k.indexOf('t:') === 0; });
+        row(ice.length ? 'taken: ' + ice.map(function (k) { return 'probe …' + esc(k.slice(-4)) + ' read ' + esc(pts[k]) + ' °C'; }).join(', ') : '', 'Soil thermometer in the ice water', { text: 'waiting: steady and near freezing for 20 s' });
+      }
+      if (cfg.do.indexOf('moist') >= 0) [['_dry', 'Moisture probe dry, in air'], ['_wet', 'Moisture probe in water, up to the line']].forEach(function (x) {
+        var ks = Object.keys(pts).filter(function (k) { return k.slice(-4) === x[0]; }), nk = Object.keys(notes).filter(function (k) { return k.slice(-4) === x[0]; })[0];
+        row(ks.length ? 'taken: ' + ks.map(function (k) { return esc(pts[k]) + ' V'; }).join(', ') : '', x[1], nk ? refused(nk) : null);
+      });
+      var all = rows.length && rows.every(function (r) { return r.indexOf('class="done"') > 0; });
+      return '<p class="muted">' + (inRun ? 'The bin has joined this run (last report ' + ago(c.seen_at) + ').' : 'Not heard from the bin in this run yet: it picks the mode up with its next check-in, within about a minute. Its screen then says CALIBRATE.') +
+        (b && b.last_seen ? ' Last reading ' + ago(b.last_seen) + '.' : '') + '</p><ol class="calsteps">' + rows.join('') + '</ol>' +
+        (all ? '<p><b>Every step is taken.</b> The corrections are saved on the bin.</p>' : '');
+    }
     body.innerHTML = '<h3>Calibrate the bins</h3><div id="calmode"></div><div id="calset"></div><div id="calbins"></div>';
     function act(payload) {
       if (busy) return; busy = true;
@@ -1306,7 +1354,17 @@
         last = modeKey;
         if (on && m.uids) { chosen = {}; m.uids.forEach(function (u) { chosen[u] = true; }); }
         /* the mode */
-        $('#calmode', body).innerHTML = on
+        var one = on && m.uids && m.uids.length === 1 ? m.uids[0] : null;
+        var oneBin = one && j.bins.filter(function (b) { return b.uid === one; })[0];
+        var idx = one ? j.bins.map(function (b) { return b.uid; }).indexOf(one) : -1, next = idx >= 0 ? j.bins[idx + 1] : null;
+        $('#calmode', body).innerHTML = one
+          ? '<div class="notice info calone"><b>Calibrating one bin: ' + esc(oneBin ? binLabel(oneBin) : one) + '</b> (run ' + m.session + ', <span id="calleft"></span> left)' +
+            '<div id="calonesteps"></div>' +
+            (cfg.do.indexOf('dist') >= 0 ? (m.mode === 'base' ? '<button class="btn o" id="calshort">Short target is in: take the short distance</button> '
+              : '<button class="btn ghost" id="calbase">Back to the empty-bin step</button> ') : '') +
+            (next ? '<button class="btn g" id="calnext" data-uid="' + esc(next.uid) + '">Done: next bin (' + esc(binLabel(next)) + ')</button> ' : '') +
+            '<button class="btn r" id="calstop">' + (next ? 'Stop' : 'Done: stop') + '</button> <span id="calmsg" class="muted"></span></div>'
+          : on
           ? '<div class="notice info"><b>Calibrate mode is ON</b> (' + (m.mode === 'short' ? 'SHORT DISTANCE step' : 'general step') + ', run ' + m.session + ', ' +
             (m.uids ? m.uids.length + ' bins' : 'every bin') + ', <span id="calleft"></span> left). Bins show CALIBRATE on their screens within a minute.<br>' +
             (m.mode === 'base'
@@ -1317,10 +1375,21 @@
           : '<div class="notice"><b>Calibrate mode is off.</b> Tick the bins below, tick what to calibrate, then start. ' +
             'Only ticked bins take part: a bin in use would take its bedding for the empty distance.<br>' +
             CAL_PARTS.map(function (p) { return '<label style="margin-right:14px"><input type="checkbox" class="caldo" value="' + p[0] + '"' + (cfg.do.indexOf(p[0]) >= 0 ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('') +
-            '<br><button class="btn g" id="calstart">Start calibrate mode for the ticked bins</button> <span id="calmsg" class="muted"></span></div>';
+            '<br><button class="btn g" id="calstart">Start calibrate mode for the ticked bins</button> <span id="calmsg" class="muted"></span>' +
+            '<div class="calonepick"><b>Or one bin at a time:</b> <label class="sr-only" for="calone">bin</label><select id="calone"><option value="">choose a bin…</option>' +
+            j.bins.map(function (b) { return '<option value="' + esc(b.uid) + '"' + (want === b.uid ? ' selected' : '') + '>' + esc(binLabel(b)) + (b.last_seen ? '' : ' (never heard)') + '</option>'; }).join('') +
+            '</select> <button class="btn g" id="calonego">Calibrate this bin</button> <span class="muted">Its steps show here as the bin takes them; then on to the next bin.</span></div></div>';
         if ($('#calshort', body)) $('#calshort', body).onclick = function () { act({ action: 'short' }); };
         if ($('#calbase', body)) $('#calbase', body).onclick = function () { act({ action: 'base' }); };
         if ($('#calstop', body)) $('#calstop', body).onclick = function () { act({ action: 'stop' }); };
+        function partsTicked() { return Array.prototype.filter.call(body.querySelectorAll('.caldo'), function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+        if ($('#calonego', body)) $('#calonego', body).onclick = function () {
+          var uid = $('#calone', body).value, parts = partsTicked();
+          if (!uid) { $('#calmsg', body).textContent = 'Choose a bin.'; return; }
+          if (!parts.length) { $('#calmsg', body).textContent = 'Tick what to calibrate.'; return; }
+          want = null; act({ action: 'start', uids: [uid], do: parts });
+        };
+        if ($('#calnext', body)) $('#calnext', body).onclick = function () { act({ action: 'start', uids: [this.dataset.uid], do: cfg.do }); };
         if ($('#calstart', body)) $('#calstart', body).onclick = function () {
           var uids = Object.keys(chosen).filter(function (u) { return chosen[u]; });
           var parts = Array.prototype.filter.call(body.querySelectorAll('.caldo'), function (c) { return c.checked; }).map(function (c) { return c.value; });
@@ -1339,6 +1408,7 @@
         };
       }
       if ($('#calleft', body)) $('#calleft', body).textContent = Math.floor(left / 60) + ' min ' + (left % 60) + ' s';
+      if ($('#calonesteps', body)) $('#calonesteps', body).innerHTML = oneSteps(j, j.bins.filter(function (b) { return b.uid === m.uids[0]; })[0]);
       /* the bins */
       var facts = j.bins.map(function (b) { return calFacts(b.cal, cfg); });
       function med(get) { var v = []; facts.forEach(function (f) { var x = get(f); if (isNum(x)) v.push(x); }); return v.length >= 3 ? calMedian(v) : null; }

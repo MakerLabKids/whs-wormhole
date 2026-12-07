@@ -3,6 +3,14 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Dashboard (2026-12-06) - tested in a browser (tools/e2e/cal-e2e.sh), NOT deployed
+- Bluetooth page: the same header as every other page (app.js runs it; the page's colours follow the theme).
+- Wall: a "seen" filter: active in the last 2 min, dropped in the last 2 min (last reading 2 to 4 min old), or either.
+- Calibrate tab: "one bin at a time" (pick a bin, its steps show as the bin takes them, "next bin"); a
+  "calibrate" button on a bin's page for teachers. Same back end as calibrate mode: it rides on that deploy.
+- [ ] Human: `npx wrangler deploy` in cloud/surface (with the calibrate-mode schema step below, if not done).
+- [ ] Burrows: roll out the commit (they serve the same web/dash).
+
 ## Build day wiring (2026-12-01) - docs/build.html
 - [x] One board built and working from the breadboard drawing (Humus Heroes, bin 48): soil temp,
       moisture on GP26, distance, fan through the 2N2222, display. Faults hit on the way: no b18-b23

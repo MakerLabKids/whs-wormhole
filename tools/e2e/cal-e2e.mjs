@@ -77,6 +77,59 @@ await page.click('[data-pick="all"]'); await page.click('#calstart'); await page
 s = await snapshot();
 ok('a second run for the ice water only', JSON.stringify(s.cal.cfg.do) === '["temp"]' && s.cal.uids.length === 6, JSON.stringify(s.cal.cfg.do));
 await page.click('#calstop'); await page.waitForSelector('#calstart', { timeout: 5000 });
+
+// ---- one bin at a time: from a bin's own page link, /admin/cal?bin=<uid>
+await page.goto(W + '/admin/cal?bin=' + U(1)); await page.waitForSelector('#calonego', { timeout: 15000 });
+ok('the bin from the link is already chosen', (await page.inputValue('#calone')) === U(1));
+await page.check('.caldo[value="dist"]');
+await page.click('#calonego'); await page.waitForSelector('#calonesteps li', { timeout: 5000 });
+s = await snapshot();
+ok('one bin: the Burrow gets the mode for that bin only', s.cal && s.cal.mode === 'base' && JSON.stringify(s.cal.uids) === JSON.stringify([U(1)]) && s.cal.cfg.do.includes('dist'), JSON.stringify(s.cal));
+ok('one bin: says it has not been heard yet, and lists the steps', /Not heard from the bin/.test(await page.textContent('#calonesteps')) && (await page.$$('#calonesteps li')).length === 3 && (await page.$$('#calonesteps li.done')).length === 0, await page.textContent('#calonesteps'));
+ok('one bin: the title names it', /Calibrating one bin: Bin 31/.test(await page.textContent('#calmode')));
+await snapshot({ cal_state: { [U(1)]: { s: s.cal.session, mode: 'base', data: { distance: { scale: 1, offset: -17 } }, pts: { dist_long: 199 }, notes: {} } } });
+await page.waitForFunction(() => document.querySelectorAll('#calonesteps li.done').length === 1, null, { timeout: 12000 });
+ok('one bin: the empty distance shows as taken', /read 199 mm for 182 mm/.test(await page.textContent('#calonesteps li.done')));
+await page.click('#calshort'); await page.waitForSelector('#calbase', { timeout: 5000 });
+s = await snapshot();
+ok('one bin: the short step reaches the Burrow', s.cal.mode === 'short' && s.cal.uids.length === 1);
+await snapshot({ cal_state: { [U(1)]: { s: s.cal.session, mode: 'short', data: {}, pts: { dist_long: 199 }, notes: { dist_short: 'reads 190: like the empty bin (199)' } } } });
+await page.waitForFunction(() => document.querySelectorAll('#calonesteps li.bad').length === 1, null, { timeout: 12000 });
+ok('one bin: a refused step says why', /refused: reads 190/.test(await page.textContent('#calonesteps li.bad')));
+await page.screenshot({ path: SHOTS + '/cal-3-one-bin.png', fullPage: true });
+const before = s.cal.session;
+await page.click('#calnext'); await page.waitForFunction(() => /Calibrating one bin: Bin 32/.test(document.querySelector('#calmode').textContent), null, { timeout: 5000 });
+s = await snapshot();
+ok('one bin: "next bin" starts a new run for the bin after it', s.cal.mode === 'base' && JSON.stringify(s.cal.uids) === JSON.stringify([U(2)]) && s.cal.session === before + 1, JSON.stringify(s.cal));
+await page.click('#calstop'); await page.waitForSelector('#calonego', { timeout: 5000 });
+ok('one bin: stopped', (await snapshot()).cal === undefined);
+
+// ---- the wall's "seen" filter: active in the last 2 minutes, or dropped off in the last 2 minutes
+const t = Math.floor(Date.now() / 1000), rd = (ts) => ({ ts, clk: 'ntp', room: 1, edge: 'burrow1', d: { in_temp_c: 21, in_hum_pct: 60, moist1_pct: 40 } });
+await snapshot({ bins: { [U(0)]: rd(t - 20), [U(1)]: rd(t - 170), [U(2)]: rd(t - 900) } });
+await page.goto(W + '/?skin='); await page.waitForSelector('.tile', { timeout: 15000 });
+const shown = async (v) => { await page.selectOption('#fseen', v); return page.$$eval('.tile', (a) => a.filter((x) => !x.hidden).map((x) => x.dataset.uid)); };
+ok('wall: all bins by default', (await shown('')).length === 3);
+ok('wall: active or just dropped', JSON.stringify((await shown('recent')).sort()) === JSON.stringify([U(0), U(1)]));
+ok('wall: active only', JSON.stringify(await shown('active')) === JSON.stringify([U(0)]));
+ok('wall: dropped only', JSON.stringify(await shown('dropped')) === JSON.stringify([U(1)]));
+ok('wall: the dropped bin is marked, the others are not', (await page.$$eval('.tile.dropped', (a) => a.map((x) => x.dataset.uid))).join() === U(1));
+await page.selectOption('#fseen', 'recent'); await page.screenshot({ path: SHOTS + '/wall-seen-filter.png', fullPage: true });
+await page.reload(); await page.waitForSelector('.tile', { timeout: 15000 });
+ok('wall: the choice is remembered', (await page.inputValue('#fseen')) === 'recent');
+await page.selectOption('#fseen', '');
+
+// ---- the Bluetooth page carries the same header as every other page
+const head = () => page.evaluate(() => ({ brand: document.querySelector('.top .brand').textContent.trim(), nav: [...document.querySelectorAll('.top .nav a')].filter((a) => !a.hidden).map((a) => a.textContent), on: [...document.querySelectorAll('.top .nav a.on')].map((a) => a.textContent).join(),
+  ids: ['counts', 'edges', 'live', 'clock', 'whoami', 'proj'].filter((i) => document.getElementById(i)).join(), who: document.querySelector('#whoami').textContent, counts: document.querySelectorAll('#counts .count').length }));
+const hw = await head();
+await page.goto(W + '/bluetooth.html'); await page.waitForFunction(() => document.querySelectorAll('#counts .count').length === 4 && /signed in/.test(document.querySelector('#whoami').textContent), null, { timeout: 15000 });
+const hb = await head();
+ok('bluetooth: same brand, same links, same status parts as the wall', hb.brand === hw.brand && hb.nav.join() === hw.nav.join() && hb.ids === hw.ids && hb.who === hw.who, JSON.stringify(hb));
+ok('bluetooth: its own link is the lit one', hb.on === 'Bluetooth' && hw.on === 'Wall', hb.on + ' / ' + hw.on);
+await page.screenshot({ path: SHOTS + '/bluetooth-header.png' });
+await page.click('.top .nav a[href="/about"]'); await page.waitForSelector('#view h1', { timeout: 10000 });
+ok('bluetooth: its links leave the page', new URL(page.url()).pathname === '/about');
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await browser.close();
 console.log(fails ? fails + ' FAILED' : 'all passed');

@@ -164,6 +164,9 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 3px
 @media (prefers-color-scheme: dark) { .rd .v.meh { color: #F4A86E; } }
 .tile .foot { margin-top: 8px; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .tile .foot .parts.bad { color: var(--alarm); font-weight: bold; }
+.tile.dropped { outline: 2px dashed var(--alarm); outline-offset: -2px; }
+.tile.dropped .age { color: var(--alarm); font-weight: bold; }
+.tile.dropped .age::before { content: "dropped off · "; }
 .tile.flash { animation: flash 0.9s ease-out; }
 @keyframes flash { 0% { box-shadow: 0 0 0 4px var(--blue); } 100% { box-shadow: var(--shadow); } }
 @media (prefers-reduced-motion: reduce) { .tile.flash { animation: none; } .live.on i { animation: none; } }
@@ -327,4 +330,16 @@ textarea { width: 100%; min-height: 120px; }
 .device details.bins td .lamp { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 
 /* Calibrate page: a value far from the other bins' */
+.calonepick { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.calsteps { list-style: none; margin: 8px 0 12px; padding: 0; max-width: 760px; }
+.calsteps li { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; padding: 9px 12px 9px 40px; margin: 6px 0; border-radius: 8px;
+  background: var(--bg); border-left: 4px solid var(--stale); position: relative; font-size: 16px; }
+.calsteps li::before { content: "…"; position: absolute; left: 12px; top: 8px; font-weight: bold; color: var(--muted); }
+.calsteps li span { color: var(--muted); font-size: 14px; }
+.calsteps li.done { border-left-color: var(--ok); background: var(--ok-tint); }
+.calsteps li.done::before { content: "✓"; color: var(--ok); }
+.calsteps li.done span { color: var(--text); }
+.calsteps li.bad { border-left-color: var(--alarm); background: var(--alarm-tint); }
+.calsteps li.bad::before { content: "!"; color: var(--alarm); }
+.calsteps li.bad span { color: var(--text); }
 .calodd { background: var(--alarm-tint); border-bottom: 2px solid var(--alarm); padding: 0 3px; border-radius: 3px; font-weight: 700; }
