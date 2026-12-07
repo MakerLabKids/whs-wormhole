@@ -23,6 +23,10 @@ assert len(lines2) == 1 and "on its way" in lines2[0] and seq2 > seq
 picolab.journal_sent(seq2)
 assert picolab.journal_take() == (0, [])
 
+# say() is for the USB port only: nothing for a push to carry (a show finishing, all day long)
+picolab.say("worm: 12 of 12 frames in 2400 ms")
+assert picolab.journal_take() == (0, []), "say() must not reach the journal"
+
 # a flood: the oldest lines go, a push carries a few at a time, in order
 for i in range(100):
   picolab.log("line", i, "x" * 30)

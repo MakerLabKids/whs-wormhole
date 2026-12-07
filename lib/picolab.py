@@ -30,7 +30,7 @@ from machine import I2C, Pin, unique_id
 #   1.0.0  go-live: after this, no breaking changes.
 # Shown by the self-test (header + healthy message + OLED) and the worm-bin
 # startup screen, so a board tells you what it runs with no computer attached.
-VERSION = "0.2.7"
+VERSION = "0.2.8"
 
 _i2c = None
 
@@ -152,6 +152,13 @@ def log(*args):
       del _journal[0]
   except Exception:
     pass
+
+
+def say(*args):
+  """Print only (the USB port): for lines that repeat all day, like a show that finished
+  playing. They must never ride on a push: in 0.2.7 the show line went through log(), every
+  board sent 12 lines a minute, and the website ran out of its database's daily rows."""
+  print("[%4ds] " % _uptime() + " ".join([str(a) for a in args]))
 
 
 def journal_take():
@@ -706,7 +713,7 @@ class Display:
     period = 1000 // getattr(s, "fps", self.SHOW_FPS)               # a kid's video sets its own speed
     elapsed = time.ticks_diff(now, self._show_at)
     if elapsed >= (s.frames - 1) * period + getattr(s, "hold_ms", self.SHOW_HOLD_MS):   # and a picture its time
-      log("%s: %d of %d frames in %d ms" % (getattr(s, "name", "show"), self._show_drawn, s.frames, elapsed))
+      say("%s: %d of %d frames in %d ms" % (getattr(s, "name", "show"), self._show_drawn, s.frames, elapsed))
       self._show, self._hold_at, self._x = None, now, None
       if self._boot is not None:
         self._boot_next(now)

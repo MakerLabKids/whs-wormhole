@@ -2,6 +2,7 @@
 together and runs the background loops."""
 import json
 import os
+import re
 import threading
 import time
 
@@ -17,6 +18,17 @@ from .netstat import NetStat
 from .opal import OpalLink
 from .watch import Watch
 from .util import Every, log
+
+
+# A board's log lines the website never needs: a show that finished playing on its screen
+# (picolab 0.2.7 logged one each time; shows loop all day, so every board sent 12 lines a minute,
+# and on 2026-12-07 the website's database ran out of its daily rows). The same rule is in the
+# Surface (src/alerts.js BIN_LOG_NOISE).
+BIN_LOG_NOISE = re.compile(r": \d+ of \d+ frames in \d+ ms$")
+# And whatever a board says, at most this many of its lines per window go on to the website; the
+# next chatty line nobody foresaw then costs 40 rows, not thousands.
+BIN_LOG_MAX = 40
+BIN_LOG_WINDOW_S = 600
 
 
 class Service:
@@ -39,6 +51,7 @@ class Service:
         self.msg_state = {}      # uid -> {"rev", "slots", "at"}: what each Bin last reported is on its screen
         self.cloud.msg_state_fn = lambda: self.msg_state
         self.cal_state = {}      # uid -> what each Bin last reported about its calibration (+ "at")
+        self._bin_log = {}       # uid -> [window start, lines passed on in it]
         self.cloud.cal_state_fn = lambda: dict(self.cal_state)
         self.events = Events(cfg, send=self.cloud.send_events)
         self.quietwatch = QuietWatch(cfg, self.now, self.peers.state, self.cloud.state, self.events)
@@ -76,6 +89,22 @@ class Service:
     def clk(self):
         return clock.quality()
 
+    def _bin_log_allowed(self, uid, who):
+        """May one more log line of this board go on to the website? BIN_LOG_MAX per
+        BIN_LOG_WINDOW_S; the line that goes over is replaced by one that says so."""
+        t = time.time()
+        w = self._bin_log.get(uid)
+        if not w or t - w[0] >= BIN_LOG_WINDOW_S or t < w[0]:
+            w = self._bin_log[uid] = [t, 0]
+        w[1] += 1
+        if w[1] == BIN_LOG_MAX + 1:
+            try:
+                self.events.emit("bin.log", "%s (more than %d log lines in %d min: the rest are not passed on until it calms down)"
+                                 % (who, BIN_LOG_MAX, BIN_LOG_WINDOW_S // 60), "warn", {"uid": uid})
+            except Exception:
+                pass
+        return w[1] <= BIN_LOG_MAX
+
     def ingest(self, d, src="push", ip=None):
         uid = d.get("id")
         if not uid or not isinstance(uid, str) or len(uid) > 64:
@@ -105,6 +134,8 @@ class Service:
                 who = "Bin %s" % card["bin"] if card.get("bin") is not None else (d.get("name") or uid)
                 for ln in lines[:20]:
                     if isinstance(ln, str) and ln.strip():
+                        if BIN_LOG_NOISE.search(ln.strip()) or not self._bin_log_allowed(uid, who):
+                            continue
                         try:
                             self.events.emit("bin.log", "%s %s" % (who, ln.strip()[:200]), "info", {"uid": uid, "bin": card.get("bin")})
                         except Exception:

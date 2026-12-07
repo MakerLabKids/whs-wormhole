@@ -34,6 +34,35 @@ class BinLogTest(unittest.TestCase):
         entry = self.svc.now.snapshot()[UID]
         self.assertNotIn("log", entry["d"], "the lines are not part of the reading")
 
+    def test_a_finished_show_is_not_passed_on(self):
+        # picolab 0.2.7 logged this each time a show ended: 12 lines a minute from every board
+        p = bin_payload()
+        p["log"] = ["[ 312s] worm: 12 of 12 frames in 2400 ms", "[ 315s] show: 1 of 1 frames in 3000 ms", "[ 316s] code: started on abc1234"]
+        st, r = http("POST", self.svc.url + "/ingest", p)
+        self.assertEqual(st, 200)
+        ev = [e["text"] for e in self.svc.events.recent if e["kind"] == "bin.log"]
+        self.assertEqual(len(ev), 1)
+        self.assertTrue(ev[0].endswith("code: started on abc1234"))
+
+    def test_a_chatty_board_is_capped(self):
+        from burrow import service
+        said = []
+        self.svc.events.emit = lambda kind, text, level="info", data=None: said.append((kind, text, level))
+        for push in range(6):
+            p = bin_payload()
+            p["log"] = ["[%4ds] something new %d" % (push, push * 100 + i) for i in range(12)]
+            self.assertEqual(http("POST", self.svc.url + "/ingest", p)[0], 200)
+        logs = [x for x in said if x[0] == "bin.log"]
+        self.assertEqual(len(logs), service.BIN_LOG_MAX + 1, "40 lines, then one that says the rest are held back")
+        self.assertIn("more than 40 log lines in 10 min", logs[-1][1])
+        self.assertEqual(logs[-1][2], "warn")
+        # the window over: its lines pass again
+        self.svc._bin_log[UID][0] -= service.BIN_LOG_WINDOW_S + 1
+        p = bin_payload()
+        p["log"] = ["[ 900s] calm again"]
+        self.assertEqual(http("POST", self.svc.url + "/ingest", p)[0], 200)
+        self.assertTrue(said[-1][1].endswith("calm again"))
+
     def test_a_push_without_a_log_or_with_junk_is_a_normal_push(self):
         for junk in (None, "not a list", {"a": 1}):
             p = bin_payload()
