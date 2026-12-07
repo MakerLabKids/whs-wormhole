@@ -13,19 +13,23 @@ through burrow0, the only Burrow on fae2508): the worm bin's heartbeat in main.p
 events. NOT accounted for: most of the 143 k rows written (50 bins were plugged in that morning; the
 per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334d, 26ec9c9, 6053789,
 0e7a191, 5d9135f, 759edad.
-- [ ] Human: `cd cloud/surface && npx wrangler deploy` once more (759edad: refuses the heartbeat lines).
-- [ ] Human: Devices, rollout: burrow0 to 759edad or later (it is the one that passes board log lines
-      on; drops the heartbeat lines, caps a board at 40 lines per 10 min). burrow1/2/3 are still on
-      5267724 (2026-11-03): bring them up too, one at a time.
-- [ ] Pico release 2bfba4a or later (picolab 0.2.8: heartbeat kept out of the journal; ota carries settings
-      a line at a time). It changes lib/ota.py and lib/picolab.py only, no main.py. Bin 67 first (it
-      refused 759edad: out of memory carrying settings into a new main.py), check "What the bins say"
-      stays quiet, THEN every bin. Never a release between fae2508 and 2bfba4a for the fleet.
-- [ ] After that, prove a main.py change updates on a real board (bin 67): the line-at-a-time carry
-      has only run off-hardware. Candidate change: one BME280 at either address is the bin's air sensor
-      (Adafruit boards answer at 0x77; main.py calls that "out" and reports "BME280 in" as failed).
+- [x] 12-07 afternoon: Surface deployed (759edad code; the wall filters of 74203b5 need one more `npx wrangler
+      deploy` if not run since), burrow0/1/2/3 on bb6f8f7, Pico release 2bfba4a on 42 of 44 reporting bins.
 - [ ] Human: D1 Metrics on 12-08: rows read should be a few hundred thousand a day, rows written tens of
       thousands. If written is still near 100 k, tell Claude: something else writes.
+- [ ] Bin 38 (bench board, 01c5491, hand-tuned main.py) refused 2bfba4a: its old updater cannot carry
+      settings into a new main.py (out of memory). It needs its files put on over USB; patch its
+      main.py, never overwrite it.
+- [ ] Bin 73: silent since ~15:38 on 12-07, the minute the fleet update went out (was on 7235aa1, no log
+      lines from it). Look at its screen first thing: stuck mid-update, or just dropped again?
+- [ ] Bins 42, 77, 78: one reading 15-17 s after power-up on 12-07 morning, then nothing. Unplugged in
+      the chaos, or hanging after the first push? (They left the wall when the Burrows restarted.)
+- [ ] Bin 67 keeps "buffered 22": readings on its flash that do not drain, also through an updated Burrow.
+- [ ] All four Burrows: tunnel alerts open (Live page, signal meter, 1/s view dead) and on Wi-Fi fallback;
+      peers flap between the hall rooms. Not looked into.
+- [ ] Every board logs "show lost: 'NoneType' object has no attribute 'fill'" once at start (0.2.8).
+- [ ] Prove a main.py change updates on a real board (bin 67): the line-at-a-time carry (2bfba4a) has only
+      run off-hardware. Candidate: one BME280 at either address is the bin's air sensor (Adafruit = 0x77).
 - [ ] Later, optional: delete the stored heartbeat lines (kind = 'bin.log' AND (text LIKE '%] screen %' OR text LIKE '%] TROUBLE:%')).
 - [ ] Still unbounded: the events table is never pruned. Decide a keep-time (30 days?) before spring.
 
