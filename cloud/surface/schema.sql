@@ -266,3 +266,19 @@ CREATE TABLE IF NOT EXISTS bin_cal (
   edge    TEXT,
   seen_at INTEGER
 );
+
+-- The class lists (the Classes page, src/classes.js): which team of which class has which Pico.
+-- grp is the group (1, 2, ...); tbin the number the teacher gave the bin; bin is the Pico's number
+-- (on its lid), in one row only.
+CREATE TABLE IF NOT EXISTS classes (
+  teacher    TEXT NOT NULL,
+  period     INTEGER NOT NULL,
+  grp        INTEGER NOT NULL,
+  tbin       INTEGER,
+  team       TEXT,
+  bin        INTEGER,
+  updated_at INTEGER,
+  updated_by TEXT,
+  PRIMARY KEY (teacher, period, grp)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS classes_bin ON classes (bin) WHERE bin IS NOT NULL;

@@ -1,5 +1,6 @@
 import { makeRelease, picoStatus, setTarget } from "./picocode.js";
 import { apiCal } from "./cal.js";
+import { apiClasses } from "./classes.js";
 // Admin API: team management, visitors, sessions, castings export, stats,
 // and the one-time bootstrap. Roles are enforced here.
 // teacher: read-only endpoints. admin: everything.
@@ -59,6 +60,7 @@ export async function handleAdmin(request, env, ctx, path, session) {
   if (sub === "/rollout" && m === "POST") return adminOnly || requestRollout(request, env, session);
   if (sub === "/rollout/cancel" && m === "POST") return adminOnly || cancelRollout(request, env);
   if (sub === "/cal") return readOnly || apiCal(request, env, session);   // the Calibrate page: teachers run it
+  if (sub === "/classes") return readOnly || apiClasses(request, env, session);   // the class lists: which team has which Pico
   if (sub === "/pico" && m === "GET") return readOnly || picoStatus(env);
   if (sub === "/pico/release" && m === "POST") return adminOnly || makeRelease(request, env, session);
   if (sub === "/pico/target" && m === "POST") return adminOnly || setTarget(request, env, session);

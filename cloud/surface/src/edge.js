@@ -9,6 +9,7 @@ import { ackStatements, boardStateStatements, pendingMessages } from "./messages
 import { ackShowStatements, edgeShowFile, pendingShows } from "./shows.js";
 import { edgeCodeFile, pendingCode } from "./picocode.js";
 import { calFor, calStateStatements } from "./cal.js";
+import { identFor } from "./classes.js";
 
 const CASTING_CAP = 8 * 1024 * 1024;   // gz bytes per PUT
 const VERIFY_CAP = 40;                 // R2 reads per verify (free Workers: 50 subrequests)
@@ -229,6 +230,8 @@ async function snapshot(request, env, edge) {
   if (upd) reply.update_to = upd;           // this Burrow's turn: download, verify, install, report
   const cal = await calFor(env);
   if (cal) reply.cal = cal;                 // a teacher has calibrate mode on: the Burrow hands it to the listed bins
+  const ident = await identFor(env, bins, t);
+  if (ident) reply.ident = ident;           // bins whose own team card differs from the class lists: the Burrow hands each its card
   return json(reply);
 }
 
