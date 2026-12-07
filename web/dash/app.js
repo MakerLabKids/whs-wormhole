@@ -215,6 +215,16 @@
       return '/live/' + r + watchParam(w.filter(function (uid) { var e = S.bins[uid]; return e && String(e.room) === String(r); }));
     });
   }
+  /* the live stream of the room a bin is in: 'on' | 'connecting' | 'down' (the website could not
+     open it: that room's Burrow cannot be reached from outside, e.g. its tunnel is down) */
+  function liveStateFor(uid) {
+    var e = S.bins[uid], room = S.local ? 'local' : (e && e.room != null ? String(e.room) : null);
+    var mine = S.sse.sources.filter(function (es) { return room === null || es._room === room; });
+    if (mine.some(function (es) { return es._open; })) return 'on';
+    var bad = S.sse.bad || {};
+    if (room === null ? Object.keys(bad).length : bad[room]) return 'down';
+    return 'connecting';
+  }
   function setWatch(uid, on) {
     if (!!S.watch[uid] === !!on) return;
     if (on) S.watch[uid] = true; else delete S.watch[uid];
@@ -234,10 +244,12 @@
       });
       es.addEventListener('row', function (ev) { try { onRow(JSON.parse(ev.data)); } catch (e) { console.warn('bad row', e); } });
       es.addEventListener('live', function (ev) { try { onRow(JSON.parse(ev.data)); } catch (e) { console.warn('bad live row', e); } });
-      es.onopen = function () { if (!es._open) { es._open = true; S.sse.connected++; } S.sse.failures = 0; renderHeader(); if (S.view && S.view.onSSE) S.view.onSSE(); };
+      var rm = (url.match(/^\/live\/(\d)/) || [])[1]; es._room = rm === undefined ? 'local' : rm;     // which room's stream this is
+      S.sse.bad = S.sse.bad || {};
+      es.onopen = function () { if (!es._open) { es._open = true; S.sse.connected++; } S.sse.failures = 0; delete S.sse.bad[es._room]; renderHeader(); if (S.view && S.view.onSSE) S.view.onSSE(); };
       es.onerror = function () {
         if (es._open) { es._open = false; S.sse.connected--; }
-        S.sse.failures++;
+        S.sse.failures++; S.sse.bad[es._room] = (S.sse.bad[es._room] || 0) + 1;
         renderHeader(); if (S.view && S.view.onSSE) S.view.onSSE();
         if (es.readyState === 2) {
           // a non-200 (the Surface says 502 for a dark room) closes the source for good;
@@ -736,16 +748,34 @@
     /* the 1 Hz live view: while the button is on, this page's stream carries ?watch=<uid> and the
        Burrow polls the bin every second; the readings above and the ticker update each second.
        Only the status text is redrawn per reading, so the button keeps focus. */
+    /* What the live view is doing, always said in so many words (HTML): a beating dot and a count
+       while readings arrive; how long it has been trying; and, when the website cannot open this
+       room's stream, that live is not available (2026-12-07: "connecting to the live stream…"
+       stood there for ever at the school, where no Burrow can be reached from outside). */
+    var watchSince = 0, liveCount = 0, lastLiveAt = 0;
+    var NOT_AVAILABLE = '<b class="bad">Live is not available right now.</b> The website cannot reach the Burrow in this bin\'s room ' +
+      '(its link for live viewing is down). The readings above and the charts still update about once a minute.';
     function watchInfo() {
       if (!S.watch[uid]) return 'the Burrow asks this bin for a fresh reading every second while you watch; nothing extra is stored';
-      var e = S.bins[uid];
-      if (e && e.src === 'live') return 'live reading ' + ago(e.ts) + (e.d && isNum(e.d.surface_mm) ? ' · surface ' + Math.round(e.d.surface_mm) + ' mm' : '');
-      return S.sse.connected ? 'waiting for the first live reading…' : 'connecting to the live stream…';
+      var e = S.bins[uid], st = liveStateFor(uid), waited = Math.max(0, Math.round(Date.now() / 1000 - watchSince));
+      if (st === 'down') return NOT_AVAILABLE;
+      if (st === 'on' && liveCount) {
+        var quiet = Math.round(Date.now() / 1000 - lastLiveAt);
+        return '<span class="beat' + (quiet > 5 ? ' late' : '') + '"></span> <b>live</b> · ' + liveCount + ' reading' + (liveCount === 1 ? '' : 's') + ' so far · ' +
+          (quiet > 5 ? '<span class="bad">none for ' + quiet + ' s</span>' : 'last one ' + (quiet <= 1 ? 'just now' : quiet + ' s ago')) +
+          (e && e.d && isNum(e.d.surface_mm) ? ' · surface ' + Math.round(e.d.surface_mm) + ' mm' : '');
+      }
+      if (st === 'on') return '<span class="beat late"></span> connected: waiting for the first reading from the bin… <span class="muted">(' + waited + ' s)</span>' +
+        (waited > 15 ? ' <span class="bad">The Burrow is not getting an answer from this bin.</span>' : '');
+      return '<span class="beat late"></span> connecting to the live stream, please stand by… <span class="muted">(' + waited + ' s)</span>';
     }
+    function showInfo() { var i = $('#watchinfo', watchbar); if (i) i.innerHTML = watchInfo(); }
     function drawWatch() {
       var on = !!S.watch[uid];
+      if (on && !watchSince) { watchSince = Date.now() / 1000; liveCount = 0; lastLiveAt = 0; }
+      if (!on) watchSince = 0;
       watchbar.innerHTML = '<button type="button" class="btn sm ' + (on ? 'on' : 'ghost') + '" id="watch" aria-pressed="' + on + '">' +
-        (on ? '■ stop watching' : '▶ watch live (1 reading/s)') + '</button> <span class="muted" id="watchinfo">' + esc(watchInfo()) + '</span>';
+        (on ? '■ stop watching' : '▶ watch live (1 reading/s)') + '</button> <span class="muted" id="watchinfo">' + watchInfo() + '</span>';
       $('#watch', watchbar).onclick = function () { selectRange(on ? ((function () { try { return localStorage.getItem('dash.range') || '24h'; } catch (x) { return '24h'; } })()) : 'live'); };
     }
     function drawRanges(step, n) {
@@ -787,7 +817,8 @@
       var metrics = Object.keys(byMetric).sort(), sig = metrics.join(',');
       drawRanges('live', liveRows.length);
       if (!metrics.length) {
-        if (!charts.length) out.innerHTML = '<div class="card empty">Waiting for the first live reading…<br><span class="muted">one point per second for the last 10 minutes; the Burrow polls the bin while you watch</span></div>';
+        if (!charts.length) out.innerHTML = '<div class="card empty">' + (liveStateFor(uid) === 'down' ? NOT_AVAILABLE + '<br><span class="muted">Pick 6h or 24h above for the stored readings.</span>'
+          : 'Waiting for the first live reading…<br><span class="muted">one point per second for the last 10 minutes; the Burrow polls the bin while you watch</span>') + '</div>';
         return;
       }
       if (sig !== liveSig) {            // first reading, or a part appeared/vanished: rebuild the cards
@@ -881,14 +912,15 @@
     startPolling(); startSSE();
     S.rowListeners.push(function (row) {
       if (row.uid !== uid) return;
-      drawHead(); var i = $('#watchinfo', watchbar); if (i) i.textContent = watchInfo();
+      if (row.src === 'live') { liveCount++; lastLiveAt = Date.now() / 1000; }
+      drawHead(); showInfo();
       if (S.watch[uid] || row.src === 'live') {          // every reading while watching feeds the live range
         liveRows.push({ t: row.ts, f: flattenNumeric(row.d) });
         if (curRange === 'live') drawLive();
       }
     });
-    var watchTick = setInterval(function () { var i = $('#watchinfo', watchbar); if (i && S.watch[uid]) i.textContent = watchInfo(); }, 1000);
-    return { onNow: drawHead, onSSE: function () { var i = $('#watchinfo', watchbar); if (i) i.textContent = watchInfo(); },
+    var watchTick = setInterval(function () { if (S.watch[uid]) showInfo(); }, 1000);
+    return { onNow: drawHead, onSSE: function () { showInfo(); if (curRange === 'live' && !charts.length) drawLive(); },
       destroy: function () { clearInterval(watchTick); setWatch(uid, false); destroyCharts(); } };
   }
 
