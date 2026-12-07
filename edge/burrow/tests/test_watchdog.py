@@ -816,6 +816,16 @@ class ReturnHomeTest(unittest.TestCase):
         self.assertIsNone(wd.return_home(r, {"off_home_since": 1}, 99999, portal, self.LOKI, True))
         self.assertFalse(r.calls)
 
+class EventLevel(unittest.TestCase):
+    def test_a_recovery_is_never_an_alert(self):
+        self.assertEqual(wd.event_level("cable healthy again: Wi-Fi fallback dropped"), "info")
+        self.assertEqual(wd.event_level("recovered after 8 min (0 reboots)"), "info")
+        self.assertEqual(wd.event_level("back to the backhaul: 335 min on BYLD with good internet"), "info")
+        self.assertEqual(wd.event_level("Wi-Fi fallback up via Loki"), "alert")
+        self.assertEqual(wd.event_level("down 12 min: rebooted the Opal (#1)"), "alert")
+        self.assertEqual(wd.event_level("repeater connecting: joined BYLD"), "warn")
+
+
 if __name__ == "__main__":
     unittest.main()
 

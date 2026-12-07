@@ -714,11 +714,22 @@ def save_state(st):
 ALERT_WORDS = ("rebooted", "no configured upstream", "reboot request failed", "fallback")
 
 
+GOOD_NEWS = ("recovered after ", "cable healthy again", "back to the backhaul", "backhaul offered")
+
+
+def event_level(text):
+    """alert when the Opal is being rebooted or nothing is reachable; a recovery is never one
+    ("cable healthy again: Wi-Fi fallback dropped" was, for the word "fallback")."""
+    if text.startswith(GOOD_NEWS):
+        return "info"
+    return "alert" if any(w in text for w in ALERT_WORDS) else "warn"
+
+
 def tell_burrow(text, now):
     """Hand the event to the Burrow on this Pi so it reaches the Surface now, not at the next
     snapshot. Level: alert when the Opal is being rebooted or nothing is reachable, else warn."""
     import urllib.request
-    level = "alert" if any(w in text for w in ALERT_WORDS) else "warn"
+    level = event_level(text)
     body = json.dumps({"kind": "opal", "level": level, "text": text, "data": {"at": int(now)}}).encode()
     try:
         req = urllib.request.Request("http://127.0.0.1:8080/api/event", data=body, method="POST",
