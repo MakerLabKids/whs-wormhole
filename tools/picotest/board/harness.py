@@ -82,6 +82,17 @@ check("the name and PIN stay the board's own", app.name == "Dirt Vader" and app.
 with open("bin.json", "w") as _f:
   _f.write(_card_text)
 app.bin = _card
+# a Burrow that took the reading but whose reply cannot be read is still a Burrow that hears us
+# (2026-12-07: a reply too long for the board made it say "No Burrow hears this bin" and hop Burrows)
+_real_post, _kept = picolab._http_post_json, (app.buffer.pending() if app.buffer else 0)
+picolab._http_post_json = lambda *a, **k: (200, None)
+app._push_due = 0
+step(5)
+check("an unreadable 200 reply: the Burrow still counts as hearing us", app.edge_ok is True and app.link() != "none" and app._edge_i == 0)
+check("and nothing is kept back to send again", (app.buffer.pending() if app.buffer else 0) == _kept)
+picolab._http_post_json = _real_post
+app._push_due = 0
+step(5)
 check("pin follows the rule (Dirt Vader @ .7: i=9+7, e=5+7)", pin == picolab.pin_for("Dirt Vader", "192.168.81.7") == "1612")
 r = http_get("/set?angle=90")
 check("/set without the PIN is refused", r.startswith(b"HTTP/1.0 403") and b'"pin"' in r and SETS == [])

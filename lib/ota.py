@@ -1,7 +1,8 @@
 """Code updates over Wi-Fi for a Bin (the worm-bin project). The admin picks a version on the
 website; the Burrow's reply to a push carries {"version", "files": [{"path", "sha256", "size"}]}
 when this board runs something else. Ota downloads each file from that Burrow into .ota/new/
-(GET /code/<sha256>, checked), a few per push; when all are here it carries this board's settings
+(GET /code/<sha256>, checked), all of them on that push (one that fails is fetched on the next);
+the running code is not touched while they arrive. When all are here it carries this board's settings
 into the new main.py (carry_config), writes ota.json "pending" and soft-resets. boot.py swaps the
 files in and starts a trial; main.py calls confirm() after a minute of running, or boot.py puts
 the old files back (see boot.py). A version that failed is never tried again.
@@ -20,7 +21,7 @@ import os
 STATE = "ota.json"
 STAGE = ".ota/new"
 PREV = ".ota/prev"
-FILES_PER_PUSH = 4
+FILES_PER_PUSH = 100      # every file of an update in one go (it was 4 a push until 2026-12-07); an update names only the changed files
 CONFIG_END = "===== end of config"
 
 
@@ -30,6 +31,14 @@ def _log(*a):
     log(*a)
   except Exception:
     print(*a)
+
+
+def _feed():
+  try:
+    from picolab import feed
+    feed()
+  except Exception:
+    pass
 
 
 def code_path_ok(p):
@@ -249,6 +258,7 @@ class Ota:
     for f in todo[:FILES_PER_PUSH]:
       dest = self._p(self.stage + "/" + f["path"])
       _makedirs(dest.rsplit("/", 1)[0])
+      _feed()                 # the sensor loop waits while the files arrive: the watchdog must not bite
       try:
         fetch(addr[0], addr[1], "/code/%s" % f["sha256"], dest, f["sha256"])
       except Exception as e:

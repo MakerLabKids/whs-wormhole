@@ -125,6 +125,9 @@ RESETS = []
 REPLY = {"code": {"version": "abc1234", "files": [{"path": p, "sha256": sha(v), "size": len(v)} for p, v in NEWFILES.items()]}}
 
 KIDS = setup()
+ALL_AT_ONCE = ota.FILES_PER_PUSH
+assert ALL_AT_ONCE >= 40, "every file of an update is fetched on one push"
+ota.FILES_PER_PUSH = 4          # first the split path (what the boards flashed 2026-12-01 do): it must still resume
 o = ota.Ota(fetcher=fetcher, reset=lambda: RESETS.append(1))
 assert o.version() == "unknown" and o.push_fields() == {"code": "unknown"}
 assert o.on_reply(REPLY, ("10.0.0.1", 8080)) is False                    # 4 of 6 this push
@@ -150,6 +153,57 @@ assert o.confirm() is True and o.confirm() is False
 assert ota._load()["current"] == "abc1234" and "trial" not in ota._load()
 assert ".ota" not in os.listdir(".") or "prev" not in os.listdir(".ota")
 assert boot.boot(arm=False) == "ok"
+kids_untouched(KIDS)
+ota.FILES_PER_PUSH = ALL_AT_ONCE
+
+# ---- every file on one push; the running code is not touched until all of them are here ----
+KIDS = setup()
+CALLS.clear(); RESETS.clear()
+o = ota.Ota(fetcher=fetcher, reset=lambda: RESETS.append(1))
+assert o.on_reply(REPLY, ("h", 1)) is True and len(CALLS) == 6 and RESETS == [1]
+assert read("lib/picolab.py") == "VERSION = 'old'\n" and read("main.py") == OLD      # still the old code: boot.py switches
+assert boot.boot(arm=False) == "swapped" and read("lib/picolab.py") == "VERSION = 'new'\n"
+
+# ---- a file that does not arrive: nothing is switched, the next push fetches only what is missing ----
+KIDS = setup()
+CALLS.clear(); RESETS.clear()
+FAIL = [sha(NEWFILES["index.html"])]
+
+
+def flaky(host, port, path, dest, want):
+  if want in FAIL:
+    raise OSError("timed out")
+  return fetcher(host, port, path, dest, want)
+
+
+o = ota.Ota(fetcher=flaky, reset=lambda: RESETS.append(1))
+assert o.on_reply(REPLY, ("h", 1)) is False and not RESETS
+assert "pending" not in ota._load() and read("lib/picolab.py") == "VERSION = 'old'\n" and read("main.py") == OLD
+kids_untouched(KIDS)
+got = len(CALLS)
+FAIL.clear()
+assert o.on_reply(REPLY, ("h", 1)) is True and RESETS == [1]
+assert 1 <= len(CALLS) - got <= 6 - got, "only the files still missing are fetched again"
+assert sorted(ota._load()["pending"]["files"]) == sorted(NEWFILES)
+
+# ---- an update that names only the changed file (what the website sends): only that file moves ----
+KIDS = setup()
+CALLS.clear(); RESETS.clear()
+ONE = {"code": {"version": "def5678", "files": [{"path": "lib/picolab.py", "sha256": sha(NEWFILES["lib/picolab.py"]), "size": 16}]}}
+o = ota.Ota(fetcher=fetcher, reset=lambda: RESETS.append(1))
+assert o.on_reply(ONE, ("h", 1)) is True and len(CALLS) == 1 and RESETS == [1]
+assert ota._load()["pending"] == {"version": "def5678", "files": ["lib/picolab.py"]}
+assert boot.boot(arm=False) == "swapped"
+assert read("lib/picolab.py") == "VERSION = 'new'\n" and read("main.py") == OLD and read("lib/old_only.py") == "x = 1\n"
+kids_untouched(KIDS)
+o = ota.Ota(fetcher=fetcher, reset=lambda: RESETS.append(1))
+assert o.version() == "def5678" and o.confirm() is True and ota._load()["current"] == "def5678"
+# and it rolls back to exactly what was there
+KIDS = setup()
+o = ota.Ota(fetcher=fetcher, reset=lambda: None)
+o.on_reply(ONE, ("h", 1))
+boot.boot(arm=False); boot.boot(arm=False)
+assert boot.boot(arm=False) == "rolled back" and read("lib/picolab.py") == "VERSION = 'old'\n" and read("main.py") == OLD
 kids_untouched(KIDS)
 
 # ---- a version that never confirms rolls back, and is never tried again ----

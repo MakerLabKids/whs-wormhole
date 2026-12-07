@@ -30,7 +30,7 @@ from machine import I2C, Pin, unique_id
 #   1.0.0  go-live: after this, no breaking changes.
 # Shown by the self-test (header + healthy message + OLED) and the worm-bin
 # startup screen, so a board tells you what it runs with no computer attached.
-VERSION = "0.2.4"
+VERSION = "0.2.5"
 
 _i2c = None
 
@@ -1954,6 +1954,12 @@ def _send_all(s, data):
     mv = mv[n:]
 
 
+# The most of a Burrow's reply that is read. It was 2048 until 2026-12-07: a reply carrying a
+# code update's whole file list (2.6 KB) was cut off, did not parse, and the board took that for
+# "no Burrow" and never updated. A reply is a few hundred bytes; this is room to spare.
+REPLY_MAX = 32 * 1024
+
+
 def _http_post_json(host, port, path, body, timeout=PUSH_TIMEOUT_S):
   """Tiny blocking POST. Returns (status, parsed-json-or-None). Raises on
   network trouble; the caller decides what that means."""
@@ -1967,7 +1973,7 @@ def _http_post_json(host, port, path, body, timeout=PUSH_TIMEOUT_S):
     _send_all(s, head.encode())
     _send_all(s, body)
     resp = b""
-    while len(resp) < 2048:
+    while len(resp) < REPLY_MAX:      # to the end: the Burrow closes the connection after its reply
       chunk = s.recv(512)
       if not chunk:
         break
@@ -2530,6 +2536,17 @@ class WebApp:
             self._take_ident(reply["ident"])
         except Exception as e:
           log("team card:", e)
+        return
+      if status == 200 and reply is None:
+        # The Burrow answers 200 only after keeping the reading: it heard us, whatever became
+        # of its reply. So this is not "no Burrow": stay with it, keep nothing back to resend,
+        # and say what happened once.
+        if not getattr(self, "_reply_warned", False):
+          log("push: Burrow at", target, "took the reading but its reply could not be read")
+          self._reply_warned = True
+        self.edge = target
+        self.edge_ok = True
+        self.last_push = up
         return
       log("push:", target, "answered", status)
     except Exception as e:
