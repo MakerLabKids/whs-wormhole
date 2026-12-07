@@ -5,7 +5,6 @@
 // /api/public/now (CORS for the project's GitHub Pages site).
 
 import { classesForNow } from "./classes.js";
-import { classesForNow } from "./classes.js";
 import { err, json, now, safeParse, toInt } from "./util.js";
 
 const NOW_TTL_S = 10;
