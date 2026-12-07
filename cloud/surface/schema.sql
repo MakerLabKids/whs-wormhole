@@ -114,9 +114,10 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_received ON events (received_at);
 CREATE INDEX IF NOT EXISTS events_edge_ts ON events (edge, ts);
--- one kind's newest events (the boards' log lines, bin.log), and the wall's 24-hour drop numbers
--- (bin.quiet / bin.back), without reading the other kinds
-CREATE INDEX IF NOT EXISTS events_kind_received ON events (kind, received_at);
+-- the wall's 24-hour drop numbers (bin.quiet / bin.back) without reading the other kinds. Only
+-- those rows are in it: building it writes a few rows, and a board's log line pays nothing for it.
+-- (The query must spell the condition as here.)
+CREATE INDEX IF NOT EXISTS events_drops ON events (received_at) WHERE kind IN ('bin.quiet', 'bin.back');
 -- everything but the boards' log lines, newest first, without walking past the log lines
 CREATE INDEX IF NOT EXISTS events_notlog ON events (received_at) WHERE kind != 'bin.log';
 

@@ -105,7 +105,7 @@ describe("D1 rows per request", () => {
   });
 
   it("code deployed before schema.sql was applied: no drop numbers, and still no walk through the events", async () => {
-    await env.DB.prepare("DROP INDEX events_kind_received").run();
+    await env.DB.prepare("DROP INDEX events_drops").run();
     forgetDropIndex(); await forgetDropStats();
     const r = await cost("/api/now?budget=4");
     expect(r.status).toBe(200);

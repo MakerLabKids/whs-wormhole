@@ -416,7 +416,7 @@ export async function listEvents(request, env) {
     if (!(await hasIndex(env, "events_notlog"))) return json({ ok: true, ts: now(), events: [], note: "apply schema.sql (index events_notlog)" });
     where.push("kind != 'bin.log'");
   } else if (not) { where.push(`kind != ?${params.length + 1}`); params.push(not); }
-  // The newest `limit` to ARRIVE, walked backwards along an index (received_at, or kind + received_at),
+  // The newest `limit` to ARRIVE, walked backwards along an index on received_at,
   // so the query reads about `limit` rows; then put in the order they happened. It used to sort by
   // the Burrow's clock, which no index gives: every row of the week was read, twice a minute, by
   // the Devices page.

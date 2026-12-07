@@ -12,10 +12,14 @@ after. D1 answers again at 00:00 UTC (19:00 Eastern) on the free plan, or at onc
 - [ ] Human, BEFORE 19:00 Eastern (the old code would use the quota up again at once): `cd cloud/surface && npx wrangler deploy` (needs no D1: pages are served again, the
       show lines are refused, the wall shows no drop numbers until the index below exists).
 - [ ] Human, after 19:00 Eastern (or after upgrading): `npx wrangler d1 execute wormhole --remote --file schema.sql`
-      (six new indexes; building the events ones writes about one row per event already stored).
+      (six new indexes, cheap to build: the two on events hold only the few non-log rows).
 - [ ] Human: D1 Metrics the next day: rows read and written should both be far under the limits.
-- [ ] Burrows to 62e334d or later (Devices, rollout, one at a time): they drop the show lines and cap a
-      board at 40 log lines per 10 min. Not urgent: the Surface refuses the lines already.
+- [ ] Burrows to 62e334d or later (Devices, rollout, one at a time), the evening of 12-07 or the next
+      morning: they drop the show lines and cap a board at 40 log lines per 10 min. Until then every
+      push of every 0.2.7 board makes its Burrow POST to the Surface (about 72 k requests a day with
+      50 boards; the Surface refuses the lines without touching D1, but Workers' free plan allows
+      100 k requests a day, and past that the whole site answers with an error page).
+- [ ] Human: Workers & Pages, wormhole-surface, Metrics: requests per day (the free limit is 100 k).
 - [ ] Pico release 0.2.8 (62e334d or later) to every bin, after bin 67 first. Not urgent either.
 - [ ] Later, optional: the ~36 k stored show lines (`kind = 'bin.log' AND text LIKE '%frames in%'`)
       can be deleted, but a delete costs about 4 written rows each: in slices of 15 k a day at most.

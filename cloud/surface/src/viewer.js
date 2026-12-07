@@ -52,7 +52,7 @@ export async function apiNow(request, env, ctx, session) {
 
 // The last 24 hours of "a bin went quiet" / "it is reporting again" (the Burrows' events), for the
 // wall's numbers: how many bins dropped off, how many of those came back, how many drops in all.
-// Rows read: only the quiet/back events of the day (index events_kind_received), never the rest
+// Rows read: only the quiet/back events of the day (index events_drops), never the rest
 // of the events table. 2026-12-07: this read EVERY event of the day on every uncached /api/now;
 // once the boards' log lines became events (tens of thousands a day) that used up D1's 5 million
 // rows a day in minutes and took the site down.
@@ -82,7 +82,7 @@ export async function dropStatsCached(env, ctx, t = now()) {
   if (hit) return hit.json();
   // Without its index the query reads every event of the day (what took the site down): until
   // schema.sql has been applied the wall goes without these numbers.
-  const stats = (await hasIndex(env, "events_kind_received")) ? await dropStats(env, t) : null;
+  const stats = (await hasIndex(env, "events_drops")) ? await dropStats(env, t) : null;
   const put = cache.put(DROPS_KEY, json(stats, 200, { "cache-control": `public, max-age=${DROPS_TTL_S}` }));
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
   return stats;
