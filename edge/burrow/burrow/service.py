@@ -127,6 +127,13 @@ class Service:
         p = self.cloud.show_path(sha)
         return p if os.path.exists(p) else None
 
+    def ident_for(self, uid):
+        """The Bin's team card from the website's class lists, when its own differs."""
+        try:
+            return self.cloud.ident_for(uid)
+        except Exception:
+            return None
+
     def cal_for(self, uid=None):
         """Calibrate mode for a Bin, while a teacher has it on (rides on the /ingest reply)."""
         try:

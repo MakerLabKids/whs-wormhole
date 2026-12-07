@@ -53,6 +53,11 @@ class Cloud:
         # from the last snapshot reply, for every Bin of this Burrow. It rides on each /ingest
         # reply until `until` (our clock), so a Burrow that loses the Surface still ends it.
         self.cal = None
+        # Team cards from the website's class lists ({uid: {team, period, teacher, group}}), for the
+        # Bins of ours whose own card says something else. Replaced by every snapshot reply; each
+        # rides on that Bin's /ingest replies until the Bin reports the same and the website stops.
+        self.ident = {}
+        self._ident_at = 0
         self.cal_state_fn = None        # set by the service: () -> {uid: {..., at}} (what each Bin reported)
         self._cal_seen = {}             # uid -> the "at" the Surface already has
 
@@ -141,6 +146,9 @@ class Cloud:
                 self._cal_seen[uid] = st.get("at")
             c = j.get("cal")
             self.cal = c if isinstance(c, dict) and c.get("mode") in ("base", "short") else None
+            i = j.get("ident")
+            self.ident = {u: v for u, v in i.items() if isinstance(v, dict)} if isinstance(i, dict) else {}
+            self._ident_at = util.now()
         if isinstance(j, dict) and isinstance(j.get("update_to"), dict):
             self._request_update(j["update_to"])
         if isinstance(j, dict) and isinstance(j.get("messages"), list):
@@ -247,6 +255,13 @@ class Cloud:
             log("update: asked to move to %s; handing it to the updater" % build)
         except Exception as e:
             log("update: could not write the request:", e)
+
+    def ident_for(self, uid):
+        """This Bin's team card from the website, while the website still sends it (15 minutes
+        without a snapshot reply and it is forgotten: a later reply brings it back)."""
+        if util.now() - self._ident_at > 900:
+            return None
+        return self.ident.get(uid)
 
     def cal_for(self, uid=None):
         """Calibrate mode for a Bin right now ({session, mode, cfg}), or None. With a `uids`
