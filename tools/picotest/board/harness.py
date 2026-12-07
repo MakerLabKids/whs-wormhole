@@ -73,6 +73,15 @@ d = json.loads(http_get("/data").split(b"\r\n\r\n", 1)[1])
 check("/data has bin + edge + mode", d.get("bin", {}).get("bin") == 7 and d.get("edge") == "127.0.0.1:8211" and d["mode"] == "joined")
 # the PIN: changes need it, reads do not, five misses lock the door for a minute
 pin = app.pin()
+# the website's class lists name the bin: the card rides on a push reply and is kept in bin.json
+_card_text, _card = open("bin.json").read(), dict(app.bin)
+check("team card from the website is taken and saved", app._take_ident({"team": "Cucumber Bush", "period": 2, "teacher": "Sliger", "group": 1, "bin": 99}) is True
+      and json.load(open("bin.json")) == app.bin and app.bin["team"] == "Cucumber Bush" and app.bin["teacher"] == "Sliger" and app.bin["bin"] == 7)
+check("the same card again writes nothing", app._take_ident({"team": "Cucumber Bush", "period": 2, "teacher": "Sliger", "group": 1}) is False)
+check("the name and PIN stay the board's own", app.name == "Dirt Vader" and app.identity()["bin"]["team"] == "Cucumber Bush")
+with open("bin.json", "w") as _f:
+  _f.write(_card_text)
+app.bin = _card
 check("pin follows the rule (Dirt Vader @ .7: i=9+7, e=5+7)", pin == picolab.pin_for("Dirt Vader", "192.168.81.7") == "1612")
 r = http_get("/set?angle=90")
 check("/set without the PIN is refused", r.startswith(b"HTTP/1.0 403") and b'"pin"' in r and SETS == [])

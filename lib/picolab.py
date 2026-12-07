@@ -30,7 +30,7 @@ from machine import I2C, Pin, unique_id
 #   1.0.0  go-live: after this, no breaking changes.
 # Shown by the self-test (header + healthy message + OLED) and the worm-bin
 # startup screen, so a board tells you what it runs with no computer attached.
-VERSION = "0.2.3"
+VERSION = "0.2.4"
 
 _i2c = None
 
@@ -1515,6 +1515,28 @@ def valid_octet(n):
     return False
   return 2 <= n <= 99 and n != 10 and not 16 <= n <= 23
 
+
+def ident_card(card, ident):
+  """The team card after the website's class lists had their say, or None when
+  nothing changes. `ident` rides on the Burrow's reply to a push: {"team",
+  "period", "teacher", "group"}, set on the website's Classes page. Only those
+  four are taken: the board's number (its address), room, edges and teacher
+  PIN are the flash script's, and the hotspot name and PIN (name.txt) stay."""
+  if not isinstance(ident, dict):
+    return None
+  new = dict(card or {})
+  for k, kind, most in (("team", str, 32), ("teacher", str, 24), ("period", int, 12), ("group", int, 40)):
+    v = ident.get(k)
+    if kind is str:
+      if not isinstance(v, str) or not v.strip():
+        continue
+      v = " ".join(v.split())[:most]
+    else:
+      if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= most:
+        continue
+    new[k] = v
+  return None if new == (card or {}) else new
+
 PORT = 80                  # web port (tests override)
 PUSH_EVERY_S = 60          # how often a joined station POSTs /ingest to its Burrow
 PUSH_TIMEOUT_S = 3         # per attempt; the loop stalls at most this long
@@ -2495,6 +2517,8 @@ class WebApp:
           self._save_clock(int(reply["ts"]), up)
         if self.buffer and self.buffer.pending():
           self._drain(host, int(port or 8080))
+        if reply.get("ident"):
+          self._take_ident(reply["ident"])
         if self.on_reply:
           try:
             self.on_reply(reply)
@@ -2630,6 +2654,25 @@ class WebApp:
       except Exception:
         return 0
     return board_num()
+
+  def _take_ident(self, ident):
+    """The class lists on the website say whose bin this is: keep it in
+    bin.json (written whole to a second file, then renamed over the first, so
+    a power cut leaves the old card or the new one). The next push reports the
+    new card, and the website stops sending it."""
+    new = ident_card(self.bin, ident)
+    if new is None:
+      return False
+    try:
+      with open(BIN_FILE + ".new", "w") as f:
+        json.dump(new, f)
+      os.rename(BIN_FILE + ".new", BIN_FILE)
+    except Exception as e:
+      log("team card: could not save bin.json:", e)
+      return False
+    self.bin = new
+    log("team card from the website: %s, period %s, %s, group %s" % (new.get("team"), new.get("period"), new.get("teacher"), new.get("group")))
+    return True
 
   def identity(self):
     """Who this board is, for the dashboard and the wall to label by."""
