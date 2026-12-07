@@ -112,6 +112,11 @@ describe("D1 rows per request", () => {
     expect(r.json().stats).toBeNull();
     expect(Object.keys(r.json().classes).length).toBe(50);
     expect(r.read).toBeLessThanOrEqual(150);
+    await env.DB.prepare("DROP INDEX events_notlog").run();
+    const ev = await cost("/api/admin/events?limit=60&not=bin.log", { headers: { cookie: admin.cookie } });
+    expect(ev.json().events).toEqual([]);
+    expect(ev.json().note).toMatch(/schema\.sql/);
+    expect(ev.read).toBeLessThanOrEqual(60);
     await applySchema();
     forgetDropIndex(); await forgetDropStats();
     expect((await cost("/api/now?budget=5")).json().stats.drops).toBe(11);
@@ -123,7 +128,15 @@ describe("D1 rows per request", () => {
     expect(r.json().events.length).toBe(60);
     expect(r.json().events[0].text).toBe("Bin 40 line " + (LOG_LINES - 1));
     expect(r.read).toBeLessThanOrEqual(200);
+    // 3000 log lines NEWER than every other event (2026-12-07: 36 thousand show lines on top)
+    const t = T(), top = [];
+    for (let i = 0; i < 3000; i += 30) {
+      top.push(env.DB.prepare("INSERT INTO events (ts, edge, kind, level, text, data, received_at) VALUES " + Array.from({ length: 30 }, () => "(?, 'burrow1', 'bin.log', 'info', 'Bin 41 top', NULL, ?)").join(", "))
+        .bind(...Array.from({ length: 30 }, () => [t, t + 5]).flat()));
+    }
+    await env.DB.batch(top);
     r = await cost("/api/admin/events?limit=60&not=bin.log", h);
+    expect(r.read).toBeLessThanOrEqual(200);
     expect(r.json().events.length).toBeGreaterThan(5);
     expect(r.json().events.some((e) => e.kind === "bin.log")).toBe(false);
     const ts = r.json().events.map((e) => e.ts);

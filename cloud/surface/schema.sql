@@ -117,6 +117,8 @@ CREATE INDEX IF NOT EXISTS events_edge_ts ON events (edge, ts);
 -- one kind's newest events (the boards' log lines, bin.log), and the wall's 24-hour drop numbers
 -- (bin.quiet / bin.back), without reading the other kinds
 CREATE INDEX IF NOT EXISTS events_kind_received ON events (kind, received_at);
+-- everything but the boards' log lines, newest first, without walking past the log lines
+CREATE INDEX IF NOT EXISTS events_notlog ON events (received_at) WHERE kind != 'bin.log';
 
 -- Alerts: one row per condition the Surface itself watches (a silent Burrow) or an
 -- alert-level event it relayed; closed_at is set when the condition clears.

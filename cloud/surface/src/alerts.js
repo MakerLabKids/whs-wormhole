@@ -9,7 +9,7 @@
 // ALERT_BINS=1 also notifies bin.quiet events (off by default: unplugged bins are normal).
 
 import { chunks, err, isInt, json, now, readJson, safeParse } from "./util.js";
-import { forgetDropStats } from "./viewer.js";
+import { forgetDropStats, hasIndex } from "./viewer.js";
 
 export const BUFFER_ALERT_ROWS = 60;   // a Bin adds a flash row per push no Burrow took (every 15-60 s): ~15-60 min cut off
 export const BUFFER_FRESH_S = 15 * 60;  // only judge a Bin by a reading this recent
@@ -408,7 +408,14 @@ export async function listEvents(request, env) {
   if (level) { where.push(`level = ?${params.length + 1}`); params.push(level); }
   const kind = u.searchParams.get("kind") || null, not = u.searchParams.get("not") || null;     // one kind only, or all but one
   if (kind) { where.push(`kind = ?${params.length + 1}`); params.push(kind); }
-  if (not) { where.push(`kind != ?${params.length + 1}`); params.push(not); }
+  if (not === "bin.log") {
+    // Everything but the boards' log lines (the Devices page, every minute): along the index
+    // that leaves them out (events_notlog; the condition must be spelled as in the index), or
+    // the walk passes every log line newer than the 60th other event: tens of thousands after
+    // 2026-12-07. Without the index (schema.sql not applied yet): nothing, and a note.
+    if (!(await hasIndex(env, "events_notlog"))) return json({ ok: true, ts: now(), events: [], note: "apply schema.sql (index events_notlog)" });
+    where.push("kind != 'bin.log'");
+  } else if (not) { where.push(`kind != ?${params.length + 1}`); params.push(not); }
   // The newest `limit` to ARRIVE, walked backwards along an index (received_at, or kind + received_at),
   // so the query reads about `limit` rows; then put in the order they happened. It used to sort by
   // the Burrow's clock, which no index gives: every row of the week was read, twice a minute, by

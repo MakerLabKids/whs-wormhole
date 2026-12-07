@@ -82,19 +82,21 @@ export async function dropStatsCached(env, ctx, t = now()) {
   if (hit) return hit.json();
   // Without its index the query reads every event of the day (what took the site down): until
   // schema.sql has been applied the wall goes without these numbers.
-  const stats = (await hasDropIndex(env)) ? await dropStats(env, t) : null;
+  const stats = (await hasIndex(env, "events_kind_received")) ? await dropStats(env, t) : null;
   const put = cache.put(DROPS_KEY, json(stats, 200, { "cache-control": `public, max-age=${DROPS_TTL_S}` }));
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
   return stats;
 }
 export const forgetDropStats = () => caches.default.delete(DROPS_KEY);
-let dropIndexSeen = false;          // once seen it stays; looked for again at most once per DROPS_TTL_S (the cached null)
-export function forgetDropIndex() { dropIndexSeen = false; }
-async function hasDropIndex(env) {
-  if (dropIndexSeen) return true;
-  const r = await env.DB.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'index' AND name = 'events_kind_received'").first();
-  dropIndexSeen = !!r;
-  return dropIndexSeen;
+// Is this index there yet (schema.sql applied)? Once seen it stays seen; while missing it is
+// looked for again on each ask (a few rows of the schema table).
+const indexSeen = new Set();
+export function forgetDropIndex() { indexSeen.clear(); }
+export async function hasIndex(env, name) {
+  if (indexSeen.has(name)) return true;
+  const r = await env.DB.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'index' AND name = ?1").bind(name).first();
+  if (r) indexSeen.add(name);
+  return !!r;
 }
 
 // Roster: {uid: {name, team, period, bin, room, seen}}.

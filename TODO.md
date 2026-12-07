@@ -9,10 +9,10 @@ updated board sent 12 log lines a minute; each became an events row + 3 index en
 written), and every uncached /api/now read every event of the day for the wall's drop numbers (5 M
 rows read within minutes). Fixed in f433e27 (Surface), 62e334d (Burrow, picolab 0.2.8) and the commit
 after. D1 answers again at 00:00 UTC (19:00 Eastern) on the free plan, or at once on Workers Paid.
-- [ ] Human, now: `cd cloud/surface && npx wrangler deploy` (needs no D1: pages are served again, the
+- [ ] Human, BEFORE 19:00 Eastern (the old code would use the quota up again at once): `cd cloud/surface && npx wrangler deploy` (needs no D1: pages are served again, the
       show lines are refused, the wall shows no drop numbers until the index below exists).
 - [ ] Human, after 19:00 Eastern (or after upgrading): `npx wrangler d1 execute wormhole --remote --file schema.sql`
-      (five new indexes; building the events one writes about one row per event already stored).
+      (six new indexes; building the events ones writes about one row per event already stored).
 - [ ] Human: D1 Metrics the next day: rows read and written should both be far under the limits.
 - [ ] Burrows to 62e334d or later (Devices, rollout, one at a time): they drop the show lines and cap a
       board at 40 log lines per 10 min. Not urgent: the Surface refuses the lines already.
