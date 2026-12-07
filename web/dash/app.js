@@ -1112,6 +1112,16 @@
       (isNum(t.clients) ? ' · ' + t.clients + ' clients' : '') + (reboots ? ' · ' + reboots + ' reboots' : '') +
       (t.down_since ? ' · <span class="bad">down since ' + esc(clock(t.down_since)) + '</span>' : '') +
       (lastEvent ? '<div class="muted small">' + esc(lastEvent) + (lastEventAt ? ' (' + ago(lastEventAt) + ')' : '') + '</div>' : '') : '<span class="muted">no Opal watchdog</span>';
+    /* this Pi's Cloudflare tunnel (Live page, signal meter, 1/s view, ssh), as the Burrow itself finds it */
+    var cf = s.cf, cfLine = '';
+    if (cf && !cf.error) {
+      var portOk = cf.tcp7844 === true;
+      cfLine = (cf.service === 'active' ? 'service running' : '<span class="bad">service ' + esc(cf.service || '?') + '</span>') + ' · ' +
+        (portOk ? '<span class="good">port 7844 open</span>'
+          : '<span class="bad">port 7844 to Cloudflare blocked</span>' + (cf.tcp443 ? ' <span class="muted">(443 to the same hosts works: this network lets only web ports out)</span>' : ' <span class="muted">(443 fails too: ' + esc(cf.tcp7844_error || 'no route') + ')</span>')) +
+        (cf.log && !(portOk && cf.service === 'active') ? '<div class="muted small mono">' + esc(cf.log) + '</div>' : '') +
+        (cf.at ? ' <span class="muted">' + ago(cf.at) + '</span>' : '');
+    } else if (cf && cf.error) cfLine = '<span class="muted">could not look: ' + esc(cf.error) + '</span>';
     var links = netNames.map(function (p) {
       var n = net[p] || {};
       if (!n.at) return '<div><b>' + esc(p) + '</b> <span class="muted">not measured yet</span></div>';
@@ -1145,6 +1155,7 @@
       ((s.quiet && s.quiet.length) ? '<dt>quiet</dt><dd><span class="bad">' + s.quiet.length + ' bin' + (s.quiet.length > 1 ? 's' : '') + ' silent over 10 min</span></dd>' : '') +
       ((s.events && s.events.queued) ? '<dt>events</dt><dd><span class="bad">' + s.events.queued + ' queued, not yet delivered</span>' + (s.events.last_error ? ' <span class="muted">' + esc(s.events.last_error) + '</span>' : '') + '</dd>' : '') +
       '<dt>Opal</dt><dd>' + tun + '</dd>' +
+      (cfLine ? '<dt>tunnel</dt><dd>' + cfLine + '</dd>' : '') +
       '<dt>throughput</dt><dd>' + links + '</dd>' +
       (isNum(s.castings) ? '<dt>castings</dt><dd>' + s.castings + (s.unverified ? ' <span class="bad">(' + s.unverified + ' unverified)</span>' : '') + '</dd>' : '') +
       '</dl>' + binsUnder(meta.bins) + '</div>';
