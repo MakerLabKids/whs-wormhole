@@ -24,11 +24,12 @@ per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334
          "buffered 22" should fall to 0 within a few minutes; then every bin.
 - [ ] Human: Admin, Stats, "What the database costs" on 12-08: which requests read and write the rows.
       (D1 Metrics too.) Most of the 143 k rows written on 12-07 were never traced.
-- [ ] Cloudflare tunnels are down at the school since 2026-11-03 (530 on all four): no Live page, signal
-      meter, 1/s view, or ssh from the container. cloudflared needs outbound TCP 7844; the Burrows' new
-      "tunnel" line will confirm. Then either the school's IT allows outbound 7844 (TCP and UDP) to
-      Cloudflare, or the live features are rebuilt to dial out on 443 (a WebSocket from the Burrow to the
-      Worker; needs a Durable Object, possible now on the paid plan). Decide.
+- [ ] Live features over the web port. DECIDED by the human 2026-12-07: the school's IT will change
+      nothing for us and we will not ask; they also did not object to what we do, so leave them be.
+      Cloudflare tunnels (TCP 7844) stay dead at the school: no Live page, signal meter, 1/s view, ssh.
+      To have them there, the Burrow must dial OUT on 443 (a WebSocket to the Worker, a Durable Object
+      per room relaying to viewers; possible on the paid plan). Not built. Until then the bin page says
+      "Live is not available right now" instead of "connecting…" for ever.
 - [ ] TWO boards say they are bin 48: uid adaa9057... (running, updated) and uid e4fa01a0... (Humus Heroes,
       the first breadboard build; heard once 12-07 10:31; its buffer alert is still open). The bin number
       sets the board's address, so two 48s on one network fight over 192.168.x.48. Renumber one.
