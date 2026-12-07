@@ -3,6 +3,24 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Site down 2026-12-07 ~13:40: D1's daily rows used up (free plan: 5 million read, 100 thousand written)
+Why: picolab 0.2.7 logged a line each time a show finished on a board's screen; shows loop, so every
+updated board sent 12 log lines a minute; each became an events row + 3 index entries (143 k rows
+written), and every uncached /api/now read every event of the day for the wall's drop numbers (5 M
+rows read within minutes). Fixed in f433e27 (Surface), 62e334d (Burrow, picolab 0.2.8) and the commit
+after. D1 answers again at 00:00 UTC (19:00 Eastern) on the free plan, or at once on Workers Paid.
+- [ ] Human, now: `cd cloud/surface && npx wrangler deploy` (needs no D1: pages are served again, the
+      show lines are refused, the wall shows no drop numbers until the index below exists).
+- [ ] Human, after 19:00 Eastern (or after upgrading): `npx wrangler d1 execute wormhole --remote --file schema.sql`
+      (five new indexes; building the events one writes about one row per event already stored).
+- [ ] Human: D1 Metrics the next day: rows read and written should both be far under the limits.
+- [ ] Burrows to 62e334d or later (Devices, rollout, one at a time): they drop the show lines and cap a
+      board at 40 log lines per 10 min. Not urgent: the Surface refuses the lines already.
+- [ ] Pico release 0.2.8 (62e334d or later) to every bin, after bin 67 first. Not urgent either.
+- [ ] Later, optional: the ~36 k stored show lines (`kind = 'bin.log' AND text LIKE '%frames in%'`)
+      can be deleted, but a delete costs about 4 written rows each: in slices of 15 k a day at most.
+- [ ] Still unbounded: the events table is never pruned. Decide a keep-time (30 days?) before spring.
+
 ## Pico updates fixed (2026-12-07) - first real fleet update, bin 67 is the test
 Found on bin 67: boards flashed 12-01 (code 7235aa1) read at most ~2.5 KB of a Burrow's reply; the
 update's 20-file list made it 2.6 KB, so the board could not parse it, showed "No Burrow hears this

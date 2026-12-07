@@ -5,6 +5,7 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import worker from "../src/index.js";
+import { forgetDropIndex, forgetDropStats } from "../src/viewer.js";
 import { applySchema, bearer, bootstrapAdmin } from "./helpers.js";
 
 const T = () => Math.floor(Date.now() / 1000);
@@ -101,6 +102,19 @@ describe("D1 rows per request", () => {
     const ev = JSON.stringify({ edge: "burrow1", events: [{ ts: T(), kind: "bin.quiet", level: "warn", text: "Bin 99 quiet", data: { uid: "zzz" } }] });
     expect((await cost("/v1/edge/events", post(ev))).status).toBe(200);
     expect((await cost("/api/now?budget=3")).json().stats.drops).toBe(11);
+  });
+
+  it("code deployed before schema.sql was applied: no drop numbers, and still no walk through the events", async () => {
+    await env.DB.prepare("DROP INDEX events_kind_received").run();
+    forgetDropIndex(); await forgetDropStats();
+    const r = await cost("/api/now?budget=4");
+    expect(r.status).toBe(200);
+    expect(r.json().stats).toBeNull();
+    expect(Object.keys(r.json().classes).length).toBe(50);
+    expect(r.read).toBeLessThanOrEqual(150);
+    await applySchema();
+    forgetDropIndex(); await forgetDropStats();
+    expect((await cost("/api/now?budget=5")).json().stats.drops).toBe(11);
   });
 
   it("the Devices page's event lists read about as many rows as they show", async () => {

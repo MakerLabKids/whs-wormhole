@@ -268,9 +268,10 @@ describe("re-sent batches and slow notifiers (2026-11-01)", () => {
       { ts: T - 30, kind: "opal", level: "alert", text: "cable healthy again: Wi-Fi fallback dropped" }] };
     const count = async () => [await env.DB.prepare("SELECT COUNT(*) n FROM events WHERE edge = 'burrow3'").first("n"),
                                await env.DB.prepare("SELECT COUNT(*) n FROM alerts WHERE edge IN ('burrow3', 'burrow9')").first("n")];
+    const had = (await count())[1];                           // alerts the tests above left for burrow3
     let r = await edgeFetch("burrow3", "/v1/edge/events", { method: "POST", body: JSON.stringify(batch) });
     expect(await r.json()).toEqual({ ok: true, n: 3, new: 3, dup: 0 });
-    await until(async () => (await count())[1] === 2);       // edge:burrow9 (opened, closed) + event:burrow3:opal
+    await until(async () => (await count())[1] === had + 2);       // edge:burrow9 (opened, closed) + event:burrow3:opal
     const after = await count();
     for (let i = 0; i < 3; i++) {
       r = await edgeFetch("burrow3", "/v1/edge/events", { method: "POST", body: JSON.stringify(batch) });
