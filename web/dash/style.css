@@ -386,6 +386,9 @@ textarea { width: 100%; min-height: 120px; }
 @keyframes picoflash { 0%, 33%, 66% { background: var(--from); } 16%, 50%, 83%, 100% { background: var(--to); } }
 .picotable tr.pico-flash > td { animation: picoflash 3s steps(1, end) 1; }
 @media (prefers-reduced-motion: reduce) { .picotable tr.pico-flash > td { animation: none; } }
+/* the Burrow cell of a bin whose Burrow is being updated or silent: not the moment to update that bin */
+.picotable td.pico-hold { background: var(--orange) !important; color: #fff; font-weight: 600; }
+.picotable td.pico-hold small { display: block; font-weight: 400; }
 .picolegend { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .picolegend .chip { border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 13px; }
 .picolegend .chip.pico-ok { background: var(--pico-ok); } .picolegend .chip.pico-one { background: var(--pico-one); }

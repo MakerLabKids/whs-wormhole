@@ -19,7 +19,8 @@ let step = 0;
 const b = (bin, code, more = {}) => ({ uid: 'u' + bin, name: 'Bin ' + bin, bin, ts: T() - 20, edge: 'burrow1', code, trial: false, error: null, ...more });
 const pico = () => ({ ok: true, releases, targets: step === 0 ? [{ uid: 'u35', version: 'ccc3333' }] : [{ uid: 'u35', version: 'ccc3333' }, { uid: 'u32', version: 'ccc3333' }],
   bins: [
-    b(30, 'ccc3333'),                                                     // newest: white
+    b(30, 'ccc3333', { edge: 'burrow0' }),                                // newest: white; its Burrow is being updated
+    b(38, 'ccc3333', { edge: 'burrow3' }),                                // its Burrow has not reported for 15 min
     b(31, 'bbb2222'),                                                     // one behind: gray
     step === 0 ? b(32, 'aaa1111') : b(32, 'aaa1111'),                     // two behind: yellow; then asked to update: green
     b(33, '7235aa1'),                                                     // older than every release: yellow
@@ -33,10 +34,12 @@ const srv = http.createServer((q, s) => {
   const json = (o, code = 200) => { s.writeHead(code, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
   if (u.pathname === '/api/me') return json({ ok: true, role: 'admin', team: { id: 1, name: 'admin' }, first_name: 'admin' });
   if (u.pathname === '/api/now') return json({ ts: T(), edges: {}, classes: {}, bins: {}, stats: null });
-  if (u.pathname === '/api/admin/edges') return json({ ok: true, edges: [] });
+  if (u.pathname === '/api/admin/edges') return json({ ok: true, edges: [{ edge: 'burrow0', room: 0, last_seen: T() - 20, status: {}, bins: [] },
+    { edge: 'burrow1', room: 1, last_seen: T() - 20, status: {}, bins: [] }, { edge: 'burrow3', room: 3, last_seen: T() - 900, status: {}, bins: [] }] });
   if (u.pathname === '/api/admin/alerts') return json({ ok: true, open: [], standing: [], closed: [] });
   if (u.pathname === '/api/admin/events') return json({ ok: true, events: [] });
-  if (u.pathname === '/api/admin/rollout') return json({ ok: true, rollouts: [], open: null });
+  if (u.pathname === '/api/admin/rollout') return json({ ok: true, open: 'burrow0', rollouts: [{ edge: 'burrow0', build: '3b3d50c', done_at: null, error: null },
+    { edge: 'burrow1', build: '3b3d50c', done_at: T() - 500, error: null }] });
   if (u.pathname === '/api/admin/pico') return json(pico());
   if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/live')) return json({}, 404);
   let f = path.join(DASH, u.pathname);
@@ -53,10 +56,11 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, co
 const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
 await page.goto(W + '/admin/edges'); await page.waitForSelector('.picotable tbody tr', { timeout: 15000 });
 const rows = () => page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[0].textContent, {
-  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[4].textContent.trim(), bg: getComputedStyle(tr.cells[1]).backgroundColor }])));
+  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[5].textContent.trim(), bg: getComputedStyle(tr.cells[1]).backgroundColor,
+  burrow: tr.cells[2].textContent.trim(), hold: tr.cells[2].classList.contains('pico-hold'), burrowBg: getComputedStyle(tr.cells[2]).backgroundColor }])));
 let r = await rows();
 const states = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.state]));
-ok('each row has its state', JSON.stringify(states) === JSON.stringify({ 30: 'ok', 31: 'one', 32: 'old', 33: 'old', 34: 'fail', 35: 'busy', 36: 'silent', 37: 'busy' }), JSON.stringify(states));
+ok('each row has its state', JSON.stringify(states) === JSON.stringify({ 30: 'ok', 31: 'one', 32: 'old', 33: 'old', 34: 'fail', 35: 'busy', 36: 'silent', 37: 'busy', 38: 'ok' }), JSON.stringify(states));
 ok('newest is white', r[30].bg === 'rgb(255, 255, 255)' && r[30].text === 'up to date', r[30].bg + ' ' + r[30].text);
 ok('one behind is gray', r[31].bg === 'rgb(238, 240, 243)' && r[31].text === '1 release behind', r[31].bg + ' ' + r[31].text);
 ok('two or more behind is yellow', r[32].bg === 'rgb(251, 241, 199)' && r[32].text === '2 releases behind', r[32].bg + ' ' + r[32].text);
@@ -67,7 +71,22 @@ ok('trying it is green', r[37].bg === r[35].bg && /^trying it/.test(r[37].text),
 ok('silent is orange and says since when', r[36].bg === 'rgb(253, 240, 228)' && /^silent: last heard 1 h ago$/.test(r[36].text), r[36].bg + ' ' + r[36].text);
 ok('nothing flashes on the first look', Object.values(r).every((x) => !x.flash));
 const legend = await page.$$eval('.picolegend .chip', (c) => c.map((x) => x.textContent.trim()));
-ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 1 on the newest', legend.join(' | '));
+ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 2 on the newest', legend.join(' | '));
+
+// which Burrow, and whether it is safe to update through it now
+ok('each row names its Burrow', r[31].burrow === 'burrow1' && !r[31].hold, r[31].burrow);
+ok('a Burrow being updated: that cell is orange and says so; the row keeps its own colour', r[30].hold && /^burrow0 being updated to 3b3d50c$/.test(r[30].burrow.replace(/\s+/g, ' ')) && r[30].burrowBg === 'rgb(232, 118, 44)' && r[30].bg === 'rgb(255, 255, 255)', r[30].burrow + ' ' + r[30].burrowBg);
+ok('a Burrow not heard for a while: orange too', r[38].hold && /^burrow3 not heard for 15 min$/.test(r[38].burrow.replace(/\s+/g, ' ')), r[38].burrow);
+ok('a Burrow whose update is done is not marked', !r[32].hold);
+ok('a note above the table names them', /Wait before updating bins on burrow0 \(being updated to 3b3d50c\), burrow3 \(not heard for 15 min\)/.test(await page.textContent('#pico-hold')), await page.textContent('#pico-hold'));
+let asked = '';
+page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+await page.click('.picotable tbody tr[data-state="ok"] button[data-pico="u30"]');
+ok('updating such a bin asks first, and says why to wait', /^WAIT: burrow0 is being updated to 3b3d50c\./.test(asked) && /Update anyway\?$/.test(asked), asked.slice(0, 120));
+asked = '';
+page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+await page.click('.picotable tbody tr button[data-pico="u31"]');
+ok('a bin on a steady Burrow is asked the usual question', !/WAIT/.test(asked) && /Go\?$/.test(asked), asked.slice(0, 60));
 
 // the next refresh: bin 35 arrived (green -> white), bin 32 was asked to update (yellow -> green)
 step = 1;

@@ -1410,7 +1410,16 @@
     var i = real.indexOf(b.code);
     return i === 0 ? 'ok' : i === 1 ? 'one' : 'old';
   }
-  function picoHTML(j) {
+  /* The Burrows a bin should not be updated through right now: {name: why}. One that is being
+     updated itself (it restarts in the middle of handing the bin its files), and one that has not
+     reported for 3 minutes. */
+  function burrowsBusy(rollout, edges, now) {
+    var out = {};
+    ((rollout && rollout.rollouts) || []).forEach(function (r) { if (r && !r.done_at && !r.error) out[r.edge] = 'being updated to ' + r.build; });
+    (edges || []).forEach(function (x) { var seen = x.last_seen; if (x.edge && !out[x.edge] && isNum(seen) && now - seen > 180) out[x.edge] = 'not heard for ' + ago(seen).replace(/ ago$/, ''); });
+    return out;
+  }
+  function picoHTML(j, rollout, edges) {
     if (!j) return '<h3>Update the Bins\' code</h3><div class="empty">not available (deploy the Surface and run schema.sql)</div>';
     var rel = j.releases || [], tg = {}, star = null;
     (j.targets || []).forEach(function (t) { if (t.uid === '*') star = t.version; else tg[t.uid] = t.version; });
@@ -1427,7 +1436,7 @@
       '';
     /* the releases made on purpose, newest first (a "baseline" is only what some board was found running) */
     var real = rel.filter(function (r) { return r.created_by !== 'baseline'; }).map(function (r) { return r.version; });
-    var now = nowS(), rows = '', counts = {}, seenNow = {};
+    var now = nowS(), rows = '', counts = {}, seenNow = {}, busy = burrowsBusy(rollout, edges, now);
     (j.bins || []).forEach(function (b) {
       var want = tg[b.uid] || star || '';
       var ps = picoState(b, want, real, now), behind = real.indexOf(b.code);
@@ -1440,14 +1449,19 @@
         : ps === 'ok' ? 'up to date'
         : ps === 'one' ? '1 release behind'
         : behind > 1 ? behind + ' releases behind' : 'older than every release';
-      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') + ' data-state="' + ps + '"><td>' + esc(b.bin != null ? b.bin : '?') + '</td><td>' + esc(b.name || b.uid) + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
-        '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '">Update</button>' : '') +
+      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') + ' data-state="' + ps + '"><td>' + esc(b.bin != null ? b.bin : '?') + '</td><td>' + esc(b.name || b.uid) + '</td>' +
+        '<td' + (busy[b.edge] ? ' class="pico-hold" title="' + esc(b.edge + ' is ' + busy[b.edge] + ': wait before updating this bin') + '"' : '') + ' data-burrow="' + esc(b.edge || '') + '">' + esc(b.edge || '–') +
+        (busy[b.edge] ? ' <small>' + esc(busy[b.edge]) + '</small>' : '') + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
+        '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '"' + (busy[b.edge] ? ' data-hold="' + esc(b.edge + ' is ' + busy[b.edge]) + '"' : '') + '>Update</button>' : '') +
         (tg[b.uid] ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
     });
     picoWas = seenNow;
     h += '<div class="picolegend" aria-label="what the row colours mean">' + ['fail', 'silent', 'busy', 'old', 'one', 'ok'].map(function (k) {
       return '<span class="chip pico-' + k + '"><b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</span>'; }).join('') + '</div>' +
-      '<div class="tablewrap"><table class="picotable"><thead><tr><th>bin</th><th>name</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
+      '<div class="tablewrap"><table class="picotable"><thead><tr><th>bin</th><th>name</th><th>Burrow</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
+    var held = Object.keys(busy);
+    if (held.length) h = h.replace('<div class="picolegend"', '<div class="notice" id="pico-hold">Wait before updating bins on ' +
+      held.map(function (k) { return '<b>' + esc(k) + '</b> (' + esc(busy[k]) + ')'; }).join(', ') + ': their Burrow cell is marked.</div><div class="picolegend"');
     return h + rows + '</tbody></table></div>';
   }
   /* what the boards themselves logged (their Burrow passes it on): joins, pushes that failed, every
@@ -1565,7 +1579,7 @@
           '<h3>Devices <small class="muted">(refreshes every 60 s)</small></h3>' +
           devicesHTML(rows.map(function (x) { return { name: x.edge, status: x.status || {}, meta: { room: x.room, last_seen: x.last_seen, bins: x.bins, enrolled: x.enrolled } }; })) +
           (isAdmin ? '<div class="card" id="rollout">' + rolloutHTML(r[3], rows) + '</div>' : '') +
-          (isAdmin ? '<div class="card" id="pico">' + picoHTML(r[4]) + '</div>' : '') +
+          (isAdmin ? '<div class="card" id="pico">' + picoHTML(r[4], r[3], rows) + '</div>' : '') +
           '<div class="card" id="binlog">' + binLogHTML((r[5] && r[5].events) || []) + '</div>' +
           '<div class="card">' + eventsHTML((r[2] && r[2].events) || [], 'Recent events, all rooms') + '</div>';
         var blq = body.querySelector('#binlog-q'), blEvents = (r[5] && r[5].events) || [];
@@ -1597,7 +1611,9 @@
         Array.prototype.forEach.call(body.querySelectorAll('#pico [data-pico]'), function (b) {
           b.onclick = function () {
             var uid = b.getAttribute('data-pico'), v = (body.querySelector('#pico-version') || {}).value;
-            if (!confirm((uid === '*' ? 'Every bin' : 'This bin') + ' gets ' + v + ' on its next push (a few minutes). Its name, shows, messages and settings stay. Go?')) return;
+            var hold = uid === '*' ? ((body.querySelector('#pico-hold') || {}).textContent || '') : (b.getAttribute('data-hold') || '');
+            if (!confirm((hold ? 'WAIT: ' + (uid === '*' ? hold : hold + '.') + ' A bin updated through a Burrow that restarts can fail half way and roll back.\n\n' : '') +
+              (uid === '*' ? 'Every bin' : 'This bin') + ' gets ' + v + ' on its next push (a few minutes). Its name, shows, messages and settings stay. ' + (hold ? 'Update anyway?' : 'Go?'))) return;
             api('/api/admin/pico/target', { method: 'POST', body: { uid: uid, version: v } }).then(function () { render(); }).catch(function (e) { pout(e.message, 'bad'); });
           };
         });
