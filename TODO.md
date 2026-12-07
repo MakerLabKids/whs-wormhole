@@ -3,6 +3,17 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Pico updates fixed (2026-12-07) - first real fleet update, bin 67 is the test
+Found on bin 67: boards flashed 12-01 (code 7235aa1) read at most ~2.5 KB of a Burrow's reply; the
+update's 20-file list made it 2.6 KB, so the board could not parse it, showed "No Burrow hears this
+bin", hopped Burrows and never updated. Fix (b3362fa): the Surface sends a board only the files that
+differ from the commit it reports (baseline fetched from GitHub when a target is set); picolab 0.2.5
+reads the whole reply and ota fetches all files on one push.
+- [ ] Human: `npx wrangler deploy`; Devices, Update the Bins' code: Make release b3362fa (or later),
+      Update bin 67 only, wait for "up to date", then a second small release on 67 to prove the new
+      updater updates, then "Update every bin".
+- [ ] Keep every reply to an un-updated board under 2 KB (a board still on 7235aa1 cannot read more).
+
 ## Classes: which team has which Pico (2026-12-06) - built and tested off-hardware, NOT deployed
 What: Admin, Classes (cloud/surface/src/classes.js, web/dash/app.js classesTab): teacher + period, a row
 per group (group, the teacher's own bin number, team name, the Pico's number). Saved rows name the wall
