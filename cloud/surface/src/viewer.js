@@ -169,8 +169,11 @@ export async function apiPublicNow(request, env, ctx) {
       const parts = Array.isArray(d.parts) ? d.parts : [];
       const dd = {};
       for (const k of PUBLIC_FIELDS) if (d[k] !== undefined) dd[k] = d[k];
+      // the board's two BME280 places ("in" 0x76, "out" 0x77) are one air sensor, good when either answers
+      const bme = parts.filter((p) => p && /^BME280/.test(p.name || "")), bmeOk = bme.filter((p) => p.ok).length;
+      const merged = bme.length >= 2 && bmeOk < 2 ? bme.length - 1 : 0;      // places that are not a part of their own
       dd.parts_ok = parts.filter((p) => p && p.ok).length;
-      dd.parts_total = parts.length;
+      dd.parts_total = parts.length - merged;
       bins[uid] = { ts: e.ts, clk: e.clk, edge: e.edge || r.edge_id, room: e.room ?? r.room,
         team: e.team || e.name || null, period: e.period ?? null, bin: e.bin ?? null,
         stale: t - (e.ts || 0) > STALE_S, d: dd };

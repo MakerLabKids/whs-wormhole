@@ -11,10 +11,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const T = () => Math.floor(Date.now() / 1000);
 const bin = (n, age, d) => ({ ts: T() - age, clk: 'ntp', edge: 'burrow1', room: 1, bin: n, team: 'Bin ' + n, period: 1,
   d: { moist1_pct: 40, probe_temps_c: [20.5], parts: [], bin: { bin: n, team: 'Bin ' + n, period: 1 }, ...d } });
+const PARTS = (i, o) => [{ name: 'BME280 in (0x76)', ok: i }, { name: 'BME280 out (0x77)', ok: o }, { name: 'moisture probe (GP26)', ok: true },
+  { name: 'VL53L0X compaction (0x29)', ok: true }, { name: 'DS18B20 bus (GP22)', ok: true }];
 const now = () => ({ ts: T(), edges: {}, classes: {},
   bins: {
-    u31: bin(31, 20, {}),                                                        // no air sensor
-    u33: bin(33, 20, { out_temp_c: 22.4, out_hum_pct: 41, out_press_hpa: 1012 }),  // one sensor, at the "out" address
+    u31: bin(31, 20, { parts: PARTS(false, false) }),                            // no air sensor
+    u33: bin(33, 20, { out_temp_c: 22.4, out_hum_pct: 41, out_press_hpa: 1012, parts: PARTS(false, true) }),  // one sensor, at the "out" address
     u34: bin(34, 20, { out_temp_c: 23.1, out_hum_pct: 39 }),
     u35: bin(35, 20, { in_temp_c: 26.5, in_hum_pct: 80, out_temp_c: 21.0 }),      // both: air and room
     u36: bin(36, 900, {}),                                                       // quiet for 15 min
@@ -76,6 +78,11 @@ const tile = (n) => page.$eval('.wall .tile[data-uid="u' + n + '"]', (e) => e.te
 ok('a board with one sensor at the "out" address shows it as air temp', /air temp ?22\.4 ?°c/.test(await tile(33)) && /air humidity ?41/.test(await tile(33)) && !/room temp/.test(await tile(33)), await tile(33));
 ok('a board with both keeps air and room apart', /air temp ?26\.5/.test(await tile(35)) && /room temp ?21/.test(await tile(35)), await tile(35));
 ok('a board with none shows a dash', /air temp ?– ?°c/.test(await tile(31)), await tile(31));
+// parts: the two BME280 places are one air sensor
+const partsTitle = (n) => page.$eval('.wall .tile[data-uid="u' + n + '"] .parts', (e) => e.textContent + ' | ' + e.title.replace(/\n/g, '; ') + ' | ' + e.className);
+ok('one BME280 answering at 0x77 is 4 parts of 4, no failure listed', /^parts 4\/4 \|/.test(await partsTitle(33)) && !/FAIL/.test(await partsTitle(33)) && !/bad/.test(await partsTitle(33)), await partsTitle(33));
+ok('and that bin is not in WARN for it', await page.$eval('.wall .tile[data-uid="u33"]', (e) => !/warn/.test(e.className)), await page.$eval('.wall .tile[data-uid="u33"]', (e) => e.className));
+ok('no BME280 at all is one missing part of 4, not two of 5', /^parts 3\/4 \|/.test(await partsTitle(31)) && (await partsTitle(31)).split('FAIL').length === 2, await partsTitle(31));
 await stat('off');
 ok('a number clears the sensor filter too', (await page.inputValue('#fhas')) === '' && (await shown()).length === 2);
 await page.selectOption('#fhas', 'air');

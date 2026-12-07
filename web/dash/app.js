@@ -93,8 +93,21 @@
   function binNoOf(e) { var b = (e.d && e.d.bin) || {}; return e.bin != null ? e.bin : b.bin; }
   function roomOf(e) { var b = (e.d && e.d.bin) || {}; return e.home_room != null ? e.home_room : (b.room != null ? b.room : e.room); }
   function moistures(d) { return [d.moist1_pct, d.moist2_pct].filter(isNum); }
+  /* A bin's parts as the wall counts them. The board lists two BME280 places, "in" (0x76) and "out"
+     (0x77); a bin has ONE air sensor, at either address (Adafruit's answer at 0x77), so the two
+     places count as one part, good when either answers. Only a board where both answer has two. */
+  function partsOf(d) {
+    var parts = (Array.isArray(d.parts) ? d.parts : []).filter(function (x) { return x && typeof x === 'object'; });
+    var bme = parts.filter(function (x) { return /^BME280/.test(x.name || ''); });
+    var good = bme.filter(function (x) { return x.ok; });
+    if (bme.length < 2 || good.length >= 2) return parts;
+    var one = good.length ? { name: good[0].name.replace(/^BME280 (in|out)/, 'BME280 air sensor'), ok: true } : { name: 'BME280 air sensor (0x76 or 0x77)', ok: false };
+    var out = [], put = false;
+    parts.forEach(function (x) { if (/^BME280/.test(x.name || '')) { if (!put) { out.push(one); put = true; } } else out.push(x); });
+    return out;
+  }
   function partsOk(d) {
-    var parts = Array.isArray(d.parts) ? d.parts : [];
+    var parts = partsOf(d);
     var ok = parts.filter(function (p) { return p && p.ok; }).length;
     return { ok: ok, total: parts.length };
   }
@@ -127,7 +140,7 @@
       if (x[1] < 15) why.push(x[0] + ' ' + f1(x[1]) + ' %, under 15 (alarm)');
       else if (x[1] < 25) why.push(x[0] + ' ' + f1(x[1]) + ' %, under 25 (warn)');
     });
-    (d.parts || []).forEach(function (pt) { if (pt && pt.ok === false) why.push(pt.name + ' not responding (warn)'); });
+    partsOf(d).forEach(function (pt) { if (pt && pt.ok === false) why.push(pt.name + ' not responding (warn)'); });
     return why.length ? why.join('\n') : 'air temp 15–27 °C, soil moisture 25 % or more, every part reporting';
   }
 
@@ -397,7 +410,7 @@
       '<span class="lamp" title="' + esc(statusWhy(e, now)) + '"><i></i>' + STATUS_LABEL[st] + '</span></div>' +
       '<div class="team" title="' + esc(teamOf(e)) + '">' + esc(teamOf(e)) + '</div>' +
       '<div class="readings">' + rd + '</div>' +
-      '<div class="foot"><span class="parts ' + (p.total && p.ok < p.total ? 'bad' : '') + '" title="' + esc((d.parts || []).map(function (x) { return (x.ok ? 'ok ' : 'FAIL ') + x.name; }).join('\n')) + '">' +
+      '<div class="foot"><span class="parts ' + (p.total && p.ok < p.total ? 'bad' : '') + '" title="' + esc(partsOf(d).map(function (x) { return (x.ok ? 'ok ' : 'FAIL ') + x.name; }).join('\n')) + '">' +
       (p.total ? 'parts ' + p.ok + '/' + p.total : 'parts –') + '</span>' +
       '<span title="Wi-Fi mode · edge">' + esc(wifi || '–') + (isNum(d.rssi) ? ' ' + d.rssi + ' dBm' : '') + '</span>' +
       '<span class="age" data-ts="' + (e.ts || 0) + '">' + ago(e.ts) + '</span></div>';
