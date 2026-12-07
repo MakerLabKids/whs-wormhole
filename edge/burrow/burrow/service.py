@@ -20,11 +20,11 @@ from .watch import Watch
 from .util import Every, log
 
 
-# A board's log lines the website never needs: a show that finished playing on its screen
-# (picolab 0.2.7 logged one each time; shows loop all day, so every board sent 12 lines a minute,
-# and on 2026-12-07 the website's database ran out of its daily rows). The same rule is in the
-# Surface (src/alerts.js BIN_LOG_NOISE).
-BIN_LOG_NOISE = re.compile(r": \d+ of \d+ frames in \d+ ms$")
+# A board's log lines the website never needs: the ones it prints all day (the worm bin's
+# heartbeat every few seconds: its parts and what is on its screen; a show that finished). With
+# picolab 0.2.7 they filled every push of bin 67 with 12 lines (2026-12-07). The same rule is in
+# the Surface (src/alerts.js BIN_LOG_NOISE).
+BIN_LOG_NOISE = re.compile(r"(?:: \d+ of \d+ frames in \d+ ms$|\] (?:all parts OK$|TROUBLE: |screen \d+/\d+:))")
 # And whatever a board says, at most this many of its lines per window go on to the website; the
 # next chatty line nobody foresaw then costs 40 rows, not thousands.
 BIN_LOG_MAX = 40

@@ -37,7 +37,8 @@ class BinLogTest(unittest.TestCase):
     def test_a_finished_show_is_not_passed_on(self):
         # picolab 0.2.7 logged this each time a show ended: 12 lines a minute from every board
         p = bin_payload()
-        p["log"] = ["[ 312s] worm: 12 of 12 frames in 2400 ms", "[ 315s] show: 1 of 1 frames in 3000 ms", "[ 316s] code: started on abc1234"]
+        p["log"] = ["[ 312s] worm: 12 of 12 frames in 2400 ms", "[ 315s] show: 1 of 1 frames in 3000 ms", "[ 316s] code: started on abc1234",
+                    "[ 318s] TROUBLE: BME280 in (0x76)", "[ 318s] screen 2/4: Bin 67 | AIR: 21.5C 40% | PRESS: 1012 hPa | SOIL: 20.1", "[ 320s] all parts OK"]
         st, r = http("POST", self.svc.url + "/ingest", p)
         self.assertEqual(st, 200)
         ev = [e["text"] for e in self.svc.events.recent if e["kind"] == "bin.log"]

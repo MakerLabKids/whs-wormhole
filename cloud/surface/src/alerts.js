@@ -217,12 +217,13 @@ export async function postEvents(request, env, edge, ctx = null) {
   return json(out);
 }
 
-// Board log lines that are never stored. picolab 0.2.7 logged a line each time a show finished
-// playing ("worm: 12 of 12 frames in 2400 ms"); shows loop all day, so every board sent 12 lines
-// a minute, each one a row and three index entries: 143 thousand rows written on 2026-12-07,
-// over D1's 100 thousand a day. The boards stopped in 0.2.8 and the Burrows drop them too; this
-// is for a board or a Burrow still on the old code.
-export const BIN_LOG_NOISE = /: \d+ of \d+ frames in \d+ ms$/;
+// Board log lines that are never stored: the ones a board prints all day. With picolab 0.2.7
+// everything a board logged began to ride on its pushes, and the worm bin's heartbeat (its parts,
+// "all parts OK" / "TROUBLE: ...", and what is on its screen, every few seconds) filled bin 67's
+// every push with 12 lines, each a row here (seen 2026-12-07, the day D1's daily rows ran out).
+// A finished show is the same kind of line. The boards stopped in 0.2.8 and the Burrows drop
+// them too; this is for a board or a Burrow still on the old code.
+export const BIN_LOG_NOISE = /(?:: \d+ of \d+ frames in \d+ ms$|\] (?:all parts OK$|TROUBLE: |screen \d+\/\d+:))/;
 
 const eventKey = (r) => `${r.ts}|${r.kind}|${r.text}`;
 

@@ -152,9 +152,12 @@ describe("D1 rows per request", () => {
     const ev = JSON.stringify({ edge: "burrow1", events: [
       { ts: T(), kind: "bin.log", level: "info", text: "Bin 40 [ 312s] worm: 12 of 12 frames in 2400 ms", data: { uid: uid(1), bin: 40 } },
       { ts: T(), kind: "bin.log", level: "info", text: "Bin 40 [ 315s] show: 1 of 1 frames in 3000 ms", data: { uid: uid(1), bin: 40 } },
+      { ts: T(), kind: "bin.log", level: "info", text: "Bin 67 [ 318s] TROUBLE: BME280 in (0x76)", data: { uid: uid(1), bin: 67 } },
+      { ts: T(), kind: "bin.log", level: "info", text: "Bin 67 [ 318s] screen 2/4: Bin 67 | AIR: 21.5C 40% | PRESS: 1012 hPa | SOIL: 20.1", data: { uid: uid(1), bin: 67 } },
+      { ts: T(), kind: "bin.log", level: "info", text: "Bin 67 [ 320s] all parts OK", data: { uid: uid(1), bin: 67 } },
       { ts: T(), kind: "bin.log", level: "info", text: "Bin 40 [ 316s] code: update b3362fa offered", data: { uid: uid(1), bin: 40 } }] });
     const r = await cost("/v1/edge/events", post(ev));
-    expect(r.json()).toEqual({ ok: true, n: 1, new: 1, dup: 0, noise: 2 });
+    expect(r.json()).toEqual({ ok: true, n: 1, new: 1, dup: 0, noise: 5 });
     expect(await n()).toBe(before + 1);
   });
 });

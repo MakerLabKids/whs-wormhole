@@ -998,8 +998,12 @@ try:
 
     if heartbeat.ready():
       bad = [s.name for s in PARTS if not s.ok] + ([] if DS.ok else [DS.name])
-      picolab.log("all parts OK" if not bad else "TROUBLE: " + ", ".join(bad))
-      picolab.log("screen %d/%d:" % (page + 1, len(pages)), " | ".join(lines))
+      # The heartbeat is for the USB port only (say), never the journal that rides on the pushes
+      # (log): with picolab 0.2.7 these two lines, every few seconds, were bin 67's whole journal,
+      # 12 lines on every push, each one a row in the website's database.
+      say = getattr(picolab, "say", print)
+      say("all parts OK" if not bad else "TROUBLE: " + ", ".join(bad))
+      say("screen %d/%d:" % (page + 1, len(pages)), " | ".join(lines))
 
     gc.collect()
 finally:
