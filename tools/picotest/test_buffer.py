@@ -101,5 +101,33 @@ assert b.total() < 1500 and b.total() > 100, b.total()
 # records still decode in order with sane timestamps after thinning
 ts = [r[0] for r in b.records(first)]
 assert ts == sorted(ts) and ts[0] >= 1700000000
+# 2026-12-07, bin 67 ("buffered 22" for hours): every row of the open file delivered, then a restart
+# (a code update), then new rows kept. The finished file stayed first in line and the new rows,
+# in the file behind it, were never offered.
+wipe()
+b = Buffer(DIR, max_bytes=100000)
+for i in range(5):
+    b.add(1700000000 + i * 60, "ok", 1, {"a": i})
+name, start, rows = b.batch(10)
+assert len(rows) == 5
+b.ack(name, start + len(rows))                     # all delivered; the file stays: it is the open one
+assert b.pending() == 0 and b.files == [name]
+b = Buffer(DIR, max_bytes=100000)                  # the board restarts
+assert b.pending() == 0
+for i in range(22):
+    b.add(1700001000 + i * 60, "ok", 2, {"a": 100 + i})
+assert b.pending() == 22 and len(b.files) == 2
+name2, start2, rows2 = b.batch(60)
+assert name2 != name and start2 == 0 and len(rows2) == 22 and rows2[0]["d"]["a"] == 100, (name2, start2, len(rows2))
+assert name not in b.files and name not in os.listdir(DIR), "the finished file is gone"
+b.ack(name2, start2 + len(rows2))
+assert b.pending() == 0
+b.add(1700009000, "ok", 2, {"a": 1})               # and the open file still takes rows and gives them
+assert b.pending() == 1 and len(b.batch(60)[2]) == 1
+# a restart with nothing new: the finished file is cleared on the first look, nothing is offered
+b = Buffer(DIR, max_bytes=100000)
+n3, s3, r3 = b.batch(60); b.ack(n3, s3 + len(r3))
+b = Buffer(DIR, max_bytes=100000)
+assert b.batch(60) == (None, 0, []) and b.files == [] and b.pending() == 0
 wipe()
 print("buffer OK")

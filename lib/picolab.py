@@ -734,8 +734,11 @@ class Display:
     t = min(elapsed // period, s.frames - 1)
     if t < self._show_t:
       return
+    o = self.oled
+    if o is None:                               # no screen on this board: there is no show to lose
+      self._show = None                         # (every such board logged "show lost: 'NoneType' ..." at each start)
+      return
     try:
-      o = self.oled
       o.fill(0)
       s.draw(o, t)
       o.show()
@@ -1874,38 +1877,51 @@ class Buffer:
   def batch(self, n=BUF_BATCH):
     """(file, start_index, rows) for the oldest unsent rows, rows being
     dicts ready for /ingest/batch. ([], when nothing is waiting.)"""
-    if not self.files:
-      return None, 0, []
-    name = self.files[0]
-    start = self.cursor["i"] if self.cursor and self.cursor.get("file") == name else 0
-    rows = []
-    k = 0
-    for ts, clk, boot, d in self.records(name):
-      if k >= start:
-        rows.append({"ts": ts, "clk": clk, "boot": boot, "d": d})
-        if len(rows) >= n:
-          break
-      k += 1
-    return name, start, rows
+    while self.files:
+      name = self.files[0]
+      start = self.cursor["i"] if self.cursor and self.cursor.get("file") == name else 0
+      rows = []
+      k = 0
+      for ts, clk, boot, d in self.records(name):
+        if k >= start:
+          rows.append({"ts": ts, "clk": clk, "boot": boot, "d": d})
+          if len(rows) >= n:
+            break
+        k += 1
+      if rows or (self._cur and self._cur[0] == name):
+        return name, start, rows
+      # Nothing left to send in the oldest file, and it is not the one being written: it is done
+      # with. Without this the rows in the files behind it waited for ever: a board that had
+      # delivered every row of its open file and then restarted (a code update) kept that file
+      # first in line, and whatever it buffered afterwards was never sent ("buffered 22" on bin
+      # 67 for hours, 2026-12-07; bins 38 and 48 the same).
+      self._drop(name)
+    return None, 0, []
+
+  def _drop(self, name):
+    """Forget a file whose rows are all delivered (or unreadable)."""
+    try:
+      os.remove(self._p(name))
+    except OSError:
+      pass
+    self.size -= self._size_of(name)
+    if name in self.files:
+      self.files.remove(name)
+    self.counts.pop(name, None)
+    if self.cursor and self.cursor.get("file") == name:
+      self.cursor = None
+      try:
+        os.remove(self._p("cursor.json"))
+      except OSError:
+        pass
+    self._write_json("index.json", self.counts)
 
   def ack(self, name, upto):
     """Rows [0, upto) of `name` were accepted."""
     if name not in self.counts:
       return
     if upto >= self.counts[name] and (self._cur is None or self._cur[0] != name):
-      try:
-        os.remove(self._p(name))
-      except OSError:
-        pass
-      self.size -= self._size_of(name)
-      self.files.remove(name)
-      self.counts.pop(name, None)
-      self.cursor = None
-      self._write_json("index.json", self.counts)
-      try:
-        os.remove(self._p("cursor.json"))
-      except OSError:
-        pass
+      self._drop(name)
     else:
       self.cursor = {"file": name, "i": upto}
       self._write_json("cursor.json", self.cursor)

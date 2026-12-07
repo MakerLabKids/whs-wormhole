@@ -423,3 +423,14 @@ assert d._card and d._card[0] == "READINGS ONLY"
 run(d, 1600); assert d._card is None
 print("next show + flash OK")
 
+
+# a board with no screen: a show that starts simply ends, and nothing is logged about it
+# (0.2.8 and before: "show lost: 'NoneType' object has no attribute 'fill'" from every such board at each start)
+class OneFrame:
+    frames, name = 1, "one"
+    def draw(self, o, t): pass
+d = D(); d.oled = None
+del picolab._journal[:]
+d._start_show(OneFrame, faketime.ticks_ms())
+assert d._show is None and picolab._journal == [], picolab._journal
+print("no screen, no show OK")
