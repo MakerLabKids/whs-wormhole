@@ -182,6 +182,10 @@ async function verify(request, env) {
   return json({ verified, rollups: rollupsDone, missing });
 }
 
+const REPEAT_S = 600;
+const repeats = new Map();      // "m:<uid>" | "s:<uid>" | "r:<uid>" -> {val, at}: what was last put through, per running Worker
+export function forgetRepeats() { repeats.clear(); }
+
 async function snapshot(request, env, edge) {
   const body = await readJson(request, 2 << 20);
   // A token may only speak for its own Burrow.
@@ -219,12 +223,30 @@ async function snapshot(request, env, edge) {
       stmts.push(env.DB.prepare(sql).bind(...params));
     }
   }
-  // the Bins' acks for website messages ride in their data; the reply lists what is still waiting
-  stmts.push(...ackStatements(env, bins, t));
-  stmts.push(...boardStateStatements(env, body.messages_state, edge, t));
-  stmts.push(...ackShowStatements(env, bins, t));          // the boards' shows_rev
+  // the Bins' acks for website messages ride in their data; the reply lists what is still waiting.
+  // A board repeats the same acks and the same screen state on every push: what this running
+  // Worker already put through in the last REPEAT_S is not sent to D1 again (it was three
+  // look-ups per board per Burrow per minute, all day, to change nothing).
+  const fresh = [];
+  const news = (kind, obj, pick) => {
+    const out = {};
+    for (const uid of Object.keys(obj || {})) {
+      const v = pick(obj[uid]);
+      if (v === undefined) continue;
+      const key = kind + uid, val = JSON.stringify(v), had = repeats.get(key);
+      if (had && had.val === val && t - had.at < REPEAT_S && t >= had.at) continue;
+      fresh.push([key, val]);
+      out[uid] = obj[uid];
+    }
+    return out;
+  };
+  stmts.push(...ackStatements(env, news("m:", bins, (e) => e?.d?.msg_seq), t));
+  stmts.push(...boardStateStatements(env, news("s:", body.messages_state && typeof body.messages_state === "object" ? body.messages_state : {}, (s) => (s && typeof s === "object" ? [s.rev, s.slots] : undefined)), edge, t));
+  stmts.push(...ackShowStatements(env, news("r:", bins, (e) => e?.d?.shows_rev), t));          // the boards' shows_rev
   stmts.push(...calStateStatements(env, body.cal_state, edge, t));   // the boards' corrections and calibration points
   await env.DB.batch(stmts);
+  if (repeats.size > 5000) repeats.clear();
+  for (const [key, val] of fresh) repeats.set(key, { val, at: t });   // only once D1 has taken them
   const reply = { ok: true, messages: await pendingMessages(env), shows: await pendingShows(env), code: await pendingCode(env, bins) };
   const upd = await rolloutFor(env, edge, body.status, t);
   if (upd) reply.update_to = upd;           // this Burrow's turn: download, verify, install, report

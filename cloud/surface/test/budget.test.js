@@ -84,7 +84,7 @@ describe("D1 rows per request", () => {
     expect(r.status).toBe(200);
     expect(r.json().ident).toBeUndefined();
     expect(r.written).toBeLessThanOrEqual(2);                        // the Burrow's own row
-    expect(r.read).toBeLessThanOrEqual(BINS * 3 + 20);               // three look-ups by key per board (message ack, show ack, screen state), never a table
+    expect(r.read).toBeLessThanOrEqual(15);                          // the boards said nothing new: no look-up per board
   });
 
   it("the wall (/api/now): the events table is not read, however many log lines it holds", async () => {
