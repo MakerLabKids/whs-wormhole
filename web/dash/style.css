@@ -120,6 +120,10 @@ label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 3px
 .stat { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--stale); border-radius: 8px; padding: 6px 12px; font-size: 14px; color: var(--muted); }
 .stat b { font-size: 22px; color: var(--text); margin-right: 4px; }
 .stat.ok { border-left-color: var(--ok); } .stat.bad { border-left-color: var(--alarm); }
+button.stat { font-family: inherit; cursor: pointer; text-align: left; }
+button.stat:hover { border-color: var(--muted); }
+button.stat.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); color: var(--text); }
+button.stat:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 body.projector .stat b { font-size: 30px; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px; }
 .toolbar input[type=text] { min-width: 220px; }

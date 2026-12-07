@@ -456,7 +456,7 @@ function avgOf(xs) { xs = xs.filter(fin); return xs.length ? xs.reduce(function 
 function avg2(a, b) { return avgOf([a, b]); }
 function liveStatus(e, d) {              // the same thresholds as the dashboard
   if (e.stale) return 'STALE';
-  var t = d.in_temp_c, ms = [d.moist1_pct, d.moist2_pct].filter(fin);
+  var t = fin(d.in_temp_c) ? d.in_temp_c : d.out_temp_c, ms = [d.moist1_pct, d.moist2_pct].filter(fin);   // a board with one air sensor may have it at the "out" address
   if ((fin(t) && (t > 30 || t < 10)) || ms.some(function (m) { return m < 15; })) return 'ALARM';
   var missing = fin(d.parts_total) ? d.parts_ok < d.parts_total
     : (d.parts || []).some(function (p) { return p && p.ok === false; });
@@ -486,9 +486,11 @@ function applyLive(j) {
     s.cs = s.cls + '-' + (bn != null ? bn : '?');
     s.room = e.room; s.edge = e.edge; s.ts = e.ts;
     e.stale = !!e.stale || (fin(e.ts) && tnow - e.ts > 180);
-    s.tin = fin(d.in_temp_c) ? d.in_temp_c : null;
-    s.tout = fin(d.out_temp_c) ? d.out_temp_c : null;
-    s.hum = fin(d.in_hum_pct) ? d.in_hum_pct : null;
+    // one air sensor on a board is its air reading whichever address it answers at (as on the board's own screen)
+    var oneOut = !fin(d.in_temp_c) && !fin(d.in_hum_pct) && (fin(d.out_temp_c) || fin(d.out_hum_pct));
+    s.tin = fin(d.in_temp_c) ? d.in_temp_c : oneOut && fin(d.out_temp_c) ? d.out_temp_c : null;
+    s.tout = !oneOut && fin(d.out_temp_c) ? d.out_temp_c : null;
+    s.hum = fin(d.in_hum_pct) ? d.in_hum_pct : oneOut && fin(d.out_hum_pct) ? d.out_hum_pct : null;
     s.m1 = fin(d.moist1_pct) ? d.moist1_pct : null;
     s.m2 = fin(d.moist2_pct) ? d.moist2_pct : null;
     s.light = fin(d.light_pct) ? d.light_pct : null;

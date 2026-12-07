@@ -90,7 +90,8 @@ describe("D1 rows per request", () => {
   it("the wall (/api/now): the events table is not read, however many log lines it holds", async () => {
     let r = await cost("/api/now?budget=1");
     expect(r.status).toBe(200);
-    expect(r.json().stats).toEqual({ hours: 24, drops: 10, dropped: 5, recovered: 3 });
+    expect(r.json().stats).toMatchObject({ hours: 24, drops: 10, dropped: 5, recovered: 3 });
+    expect(r.json().stats.recovered_uids.length).toBe(3);
     expect(r.read).toBeLessThanOrEqual(120);                         // 20 quiet/back events, the Burrows, the class lists at most once
     r = await cost("/api/now?budget=2");                             // the next uncached one: the drop numbers and class lists are remembered
     expect(r.status).toBe(200);

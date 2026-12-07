@@ -9,7 +9,7 @@ describe("the wall's 24-hour numbers (/api/now stats)", () => {
 
   it("counts drops, bins that dropped, and bins that came back", async () => {
     let j = await (await get("/api/now?a=0")).json();
-    expect(j.stats).toEqual({ hours: 24, drops: 0, dropped: 0, recovered: 0 });
+    expect(j.stats).toEqual({ hours: 24, drops: 0, dropped: 0, recovered: 0, dropped_uids: [], recovered_uids: [] });
     const r = await edgeFetch("burrow1", "/v1/edge/events", { method: "POST", body: JSON.stringify({ edge: "burrow1", events: [
       ev("bin.back", "ccc", 500),                                // back with no drop inside the day: not a recovery
       ev("bin.quiet", "aaa", 400), ev("bin.back", "aaa", 300),   // dropped and recovered
@@ -19,7 +19,8 @@ describe("the wall's 24-hour numbers (/api/now stats)", () => {
     ] }) });
     expect(r.status).toBe(200);
     j = await (await get("/api/now?a=1")).json();
-    expect(j.stats).toEqual({ hours: 24, drops: 4, dropped: 3, recovered: 1 });
+    expect(j.stats).toMatchObject({ hours: 24, drops: 4, dropped: 3, recovered: 1, recovered_uids: ["aaa"] });
+    expect([...j.stats.dropped_uids].sort()).toEqual(["aaa", "bbb", "ddd"]);
   });
 
   it("the boards' own log lines (kind bin.log) can be listed alone, or left out", async () => {

@@ -68,8 +68,9 @@ export async function dropStats(env, t = now()) {
     if (r.kind === "bin.quiet") { drops++; last[uid] = last[uid] || { dropped: false }; last[uid].dropped = true; last[uid].back = false; }
     else if (last[uid] && last[uid].dropped) last[uid].back = true;      // a "back" with no drop inside the day is not a recovery
   }
-  const v = Object.values(last);
-  return { hours: 24, drops, dropped: v.length, recovered: v.filter((x) => x.back).length };
+  const uids = Object.keys(last), back = uids.filter((u) => last[u].back);
+  // dropped_uids / recovered_uids: which bins, so a click on the wall's number can show them
+  return { hours: 24, drops, dropped: uids.length, recovered: back.length, dropped_uids: uids, recovered_uids: back };
 }
 
 // The same numbers, worked out at most once in DROPS_TTL_S (they move slowly); a Burrow's post

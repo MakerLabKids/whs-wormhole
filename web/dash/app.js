@@ -103,7 +103,7 @@
   function statusOf(e, now) {
     now = now || nowS();
     if (e.stale || !isNum(e.ts) || now - e.ts > STALE_S) return 'stale';
-    var d = e.d || {}, t = d.in_temp_c, ms = moistures(d);
+    var d = e.d || {}, t = airOf(d).t, ms = moistures(d);
     if ((isNum(t) && (t > 30 || t < 10)) || ms.some(function (m) { return m < 15; })) return 'alarm';
     var p = partsOk(d);
     if ((isNum(t) && (t > 27 || t < 15)) || ms.some(function (m) { return m < 25; }) || p.ok < p.total) return 'warn';
@@ -115,7 +115,7 @@
     now = now || nowS();
     if (e.stale || !isNum(e.ts)) return 'no reading yet';
     if (now - e.ts > STALE_S) return 'last reading ' + ago(e.ts) + ' ago';
-    var d = e.d || {}, t = d.in_temp_c, why = [];
+    var d = e.d || {}, t = airOf(d).t, why = [];
     if (isNum(t)) {
       if (t > 30) why.push('air temp ' + f1(t) + ' °C, above 30 (alarm)');
       else if (t < 10) why.push('air temp ' + f1(t) + ' °C, below 10 (alarm)');
@@ -354,21 +354,43 @@
   }
 
   /* ---- view: status wall --------------------------------------------- */
+  /* A bin's air sensor (BME280). A board with ONE of them shows it as AIR on its screen whichever
+     address it answers at (0x76 "in" or 0x77 "out"), and so does the wall; only a board with both
+     has an inside (air) and an outside (room) reading. 2026-12-07: every sensor fitted so far
+     answers at 0x77, and the wall, reading "in" only, showed no air temperature for any bin. */
+  function airOf(d) {
+    var hasIn = isNum(d.in_temp_c) || isNum(d.in_hum_pct) || isNum(d.in_press_hpa);
+    var hasOut = isNum(d.out_temp_c) || isNum(d.out_hum_pct) || isNum(d.out_press_hpa);
+    var w = hasIn || !hasOut ? 'in' : 'out';
+    return { t: d[w + '_temp_c'], h: d[w + '_hum_pct'], p: d[w + '_press_hpa'], room: hasIn && hasOut ? d.out_temp_c : null };
+  }
+  /* what a bin can be filtered by: a sensor that is sending a number right now */
+  var SENSORS = [
+    ['air', 'air temp', function (d) { return isNum(airOf(d).t); }],
+    ['hum', 'air humidity', function (d) { return isNum(airOf(d).h); }],
+    ['press', 'air pressure', function (d) { return isNum(airOf(d).p); }],
+    ['moist', 'soil moisture', function (d) { return moistures(d).length > 0; }],
+    ['soil', 'soil temp', function (d) { return Array.isArray(d.probe_temps_c) && d.probe_temps_c.some(isNum); }],
+    ['surface', 'surface distance', function (d) { return isNum(d.surface_mm); }],
+    ['light', 'light', function (d) { return isNum(d.light_pct) || isNum(d.lux); }],
+    ['sound', 'sound', function (d) { return isNum(d.sound_pct); }]
+  ];
+  function hasSensor(key, e) { for (var i = 0; i < SENSORS.length; i++) if (SENSORS[i][0] === key) return SENSORS[i][2]((e && e.d) || {}); return true; }
   function tileHTML(e, now) {
     var d = e.d || {}, st = statusOf(e, now), p = partsOk(d), ms = moistures(d);
     var probes = Array.isArray(d.probe_temps_c) ? d.probe_temps_c.filter(isNum) : [];
-    var t = d.in_temp_c;
+    var air = airOf(d), t = air.t;
     var tCls = isNum(t) ? (t > 30 || t < 10 ? 'bad' : t > 27 || t < 15 ? 'meh' : '') : '';
     function mCls(m) { return !isNum(m) ? '' : m < 15 ? 'bad' : m < 25 ? 'meh' : ''; }
     var rd = '';
     rd += '<div class="rd"><span class="k">air temp</span><span class="v ' + tCls + '">' + f1(t) + '<small>°C</small></span></div>';
-    rd += '<div class="rd"><span class="k">air humidity</span><span class="v">' + f1(d.in_hum_pct) + '<small>%</small></span></div>';
-    if (isNum(d.in_press_hpa)) rd += '<div class="rd"><span class="k">air pressure</span><span class="v">' + Math.round(d.in_press_hpa) + '<small> hPa</small></span></div>';
+    rd += '<div class="rd"><span class="k">air humidity</span><span class="v">' + f1(air.h) + '<small>%</small></span></div>';
+    if (isNum(air.p)) rd += '<div class="rd"><span class="k">air pressure</span><span class="v">' + Math.round(air.p) + '<small> hPa</small></span></div>';
     rd += '<div class="rd"><span class="k">soil moisture</span><span class="v">' +
       (ms.length ? [d.moist1_pct, d.moist2_pct].filter(isNum).map(function (m) { return '<span class="' + mCls(m) + '">' + f1(m) + '</span>'; }).join('<small> · </small>') : '–') + '<small>%</small></span></div>';
     rd += '<div class="rd"><span class="k">soil temp</span><span class="v">' + (probes.length ? probes.map(function (x) { return f1(x); }).join('<small> · </small>') : '–') + '<small>°C</small></span></div>';
     if (isNum(d.surface_mm)) rd += '<div class="rd"><span class="k">surface</span><span class="v">' + Math.round(d.surface_mm) + '<small> mm</small></span></div>';
-    if (isNum(d.out_temp_c)) rd += '<div class="rd"><span class="k">room temp</span><span class="v">' + f1(d.out_temp_c) + '<small>°C</small></span></div>';
+    if (isNum(air.room)) rd += '<div class="rd"><span class="k">room temp</span><span class="v">' + f1(air.room) + '<small>°C</small></span></div>';
     var wifi = [d.mode, e.edge].filter(Boolean).join(' · ');
     var c = classOf(e);
     return '<div class="who"><span>P' + esc(periodOf(e) != null ? periodOf(e) : '?') + (c ? ' · ' + (c.tbin != null ? 'bin ' + esc(c.tbin) : 'group ' + esc(c.group)) + ' · Pico ' : ' · Bin ') + esc(binNoOf(e) != null ? binNoOf(e) : '?') + '</span>' +
@@ -384,7 +406,7 @@
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
     ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
-    var filter = { q: '', room: '', period: '', seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
+    var filter = { q: '', room: '', period: '', stat: '', has: '', seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
     var tiles = {};   // uid -> {a, sig, group}
     var tb = el('div', 'toolbar');
     tb.innerHTML = '<label class="sr-only" for="look">look</label><select id="look" title="How the wall looks: the standard tiles, or one of the mission-control skins for a big screen">' +
@@ -395,6 +417,8 @@
       '<label class="sr-only" for="fper">period</label><select id="fper"><option value="">all periods</option>' + [1, 2, 3, 4, 5, 6, 7].map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fseen">seen</label><select id="fseen" title="Active: a reading in the last 2 minutes. Dropped: its last reading is 2 to 4 minutes old, so it went quiet in the last 2 minutes.">' +
       [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<label class="sr-only" for="fhas">sensor</label><select id="fhas" title="Show only the bins whose board is sending this reading right now. The number is how many bins have it.">' +
+      '<option value="">any sensor</option>' + SENSORS.map(function (s) { return '<option value="' + s[0] + '">has ' + s[1] + '</option>'; }).join('') + '</select>' +
       '<span class="hint" id="shown"></span></span>';
     var statbar = el('div', 'statbar'); statbar.setAttribute('aria-label', 'bins on the air'); main.appendChild(statbar);
     main.appendChild(tb);
@@ -423,6 +447,7 @@
     $('#q', tb).oninput = function () { filter.q = this.value.trim().toLowerCase(); draw(); };
     $('#froom', tb).onchange = function () { filter.room = this.value; draw(); };
     $('#fper', tb).onchange = function () { filter.period = this.value; draw(); };
+    $('#fhas', tb).onchange = function () { filter.has = this.value; draw(); };
     $('#fseen', tb).onchange = function () { filter.seen = this.value; try { localStorage.setItem('dash.seen', filter.seen); } catch (x) { } draw(); };
     /* active: heard in the last SEEN_S. dropped: was active SEEN_S ago and is not now (its last
        reading is SEEN_S to 2 x SEEN_S old). gone: quiet for longer than that, or never heard. */
@@ -434,7 +459,31 @@
     function clsOf(e) { var c = classOf(e); return c ? c.cls : ''; }
     function groupKey(e) { return 'p' + (periodOf(e) != null ? periodOf(e) : 99) + (clsOf(e) ? '-' + clsOf(e).replace(/[^A-Za-z0-9]/g, '_') : ''); }
     function groupLabel(e) { return periodOf(e) != null ? (clsOf(e) ? esc(clsOf(e)) + ' · ' : '') + 'Period ' + esc(periodOf(e)) : 'No class yet <small>(a Pico not in the class lists)</small>'; }
-    function visible(e, now) {
+    /* a click on one of the numbers above the wall shows just those bins (and a second click, or
+       "heard in 24 h", shows all again). The numbers count every bin, so the click also clears
+       the other filters: "4 dropped off" then shows exactly 4. */
+    var statSets = { recovered: {}, drops: {} };
+    function inStat(e, uid, now) {
+      if (filter.stat === 'active') return seenState(e, now) === 'active';
+      if (filter.stat === 'off') return seenState(e, now) !== 'active';
+      if (filter.stat === 'recovered' || filter.stat === 'drops') return !!statSets[filter.stat][uid];
+      return true;
+    }
+    statbar.onclick = function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-stat]') : null; if (!b) return;
+      var k = b.getAttribute('data-stat');
+      filter.stat = (k === 'all' || filter.stat === k) ? '' : k;
+      if (filter.stat) {
+        filter.q = ''; filter.room = ''; filter.period = ''; filter.seen = ''; filter.has = '';
+        $('#q', tb).value = ''; $('#froom', tb).value = ''; $('#fper', tb).value = ''; $('#fseen', tb).value = ''; $('#fhas', tb).value = '';
+        try { localStorage.setItem('dash.seen', ''); } catch (x) { }
+      }
+      statSig = null; draw();
+    };
+    var statSig = null;
+    function visible(e, now, uid) {
+      if (filter.stat && !inStat(e, uid, now)) return false;
+      if (filter.has && !hasSensor(filter.has, e)) return false;
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
       if (filter.room && String(roomOf(e)) !== filter.room) return false;
       if (filter.period && String(periodOf(e)) !== filter.period) return false;
@@ -473,7 +522,7 @@
         var sig = (e.ts || 0) + ':' + statusOf(e, now) + ':' + JSON.stringify(classOf(e));
         if (t.sig !== sig) { t.a.innerHTML = tileHTML(e, now); t.a.className = 'tile ' + statusOf(e, now); t.sig = sig; }
         t.a.classList.toggle('dropped', seenState(e, now) === 'dropped');
-        var v = visible(e, now); t.a.hidden = !v; if (v) shown++;
+        var v = visible(e, now, uid); t.a.hidden = !v; if (v) shown++;
         place(g.querySelector('.tiles'), t.a, cursors[gk]); cursors[gk] = t.a;
       });
       // drop tiles for bins that vanished, and empty groups
@@ -489,12 +538,28 @@
          own "went quiet" / "reporting again" events, on the website only */
       var active = 0; uids.forEach(function (uid) { if (seenState(S.bins[uid], now) === 'active') active++; });
       var st = S.stats, off = uids.length - active;
-      function stat(n, cls, label, tip) { return '<span class="stat ' + cls + '" title="' + esc(tip) + '"><b>' + n + '</b> ' + label + '</span>'; }
-      statbar.innerHTML = stat(active, 'ok', 'active now', 'Bins with a reading in the last 2 minutes') +
-        stat(off, off ? 'bad' : '', 'dropped off, not back', 'Bins heard in the last 24 hours that have sent nothing for 2 minutes or more') +
-        (st ? stat(st.recovered, '', 'dropped and recovered', 'Bins that went quiet (several minutes, by their Burrow\'s count) and came back, in the last 24 hours') +
-              stat(st.drops, '', 'drops in all', 'How many times a bin went quiet in the last 24 hours; one bin can count more than once') : '') +
-        stat(uids.length, '', 'heard in 24 h', 'Every bin with a reading in the last 24 hours');
+      function stat(key, n, cls, label, tip) {
+        var on = filter.stat === key;
+        return '<button type="button" class="stat ' + cls + (on ? ' on' : '') + '" data-stat="' + key + '" aria-pressed="' + on + '" title="' + esc(tip + (on ? '. Showing just these: click again for all.' : '. Click to show just these.')) + '"><b>' + n + '</b> ' + label + '</button>';
+      }
+      var hasSets = !!(st && st.recovered_uids && st.dropped_uids);      // which bins, not only how many (the website)
+      if (hasSets) {
+        statSets = { recovered: {}, drops: {} };
+        st.recovered_uids.forEach(function (u) { statSets.recovered[u] = 1; }); st.dropped_uids.forEach(function (u) { statSets.drops[u] = 1; });
+      } else if (filter.stat === 'recovered' || filter.stat === 'drops') filter.stat = '';
+      var html = stat('active', active, 'ok', 'active now', 'Bins with a reading in the last 2 minutes') +
+        stat('off', off, off ? 'bad' : '', 'dropped off, not back', 'Bins heard in the last 24 hours that have sent nothing for 2 minutes or more') +
+        (st ? stat(hasSets ? 'recovered' : 'all', st.recovered, '', 'dropped and recovered', 'Bins that went quiet (several minutes, by their Burrow\'s count) and came back, in the last 24 hours') +
+              stat(hasSets ? 'drops' : 'all', st.drops, '', 'drops in all', 'How many times a bin went quiet in the last 24 hours; one bin can count more than once. A click shows every bin that dropped') : '') +
+        '<button type="button" class="stat' + (filter.stat ? '' : ' on') + '" data-stat="all" aria-pressed="' + !filter.stat + '" title="Every bin with a reading in the last 24 hours. Click to show all."><b>' + uids.length + '</b> heard in 24 h</button>';
+      if (html !== statSig) { statbar.innerHTML = html; statSig = html; }       // only when something changed: a button being clicked is not replaced under the finger
+      // how many bins have each sensor, in the list itself: "has air temp (5)"
+      var hasSel = $('#fhas', tb);
+      SENSORS.forEach(function (s, i) {
+        var n = 0; uids.forEach(function (uid) { if (s[2](S.bins[uid].d || {})) n++; });
+        var o = hasSel.options[i + 1], txt = 'has ' + s[1] + ' (' + n + ')';
+        if (o && o.textContent !== txt) o.textContent = txt;
+      });
       $('#shown', tb).textContent = uids.length ? shown + ' of ' + uids.length + ' bins' : '';
     }
     // "2 min ago" and stale-ness change without any new data: re-evaluate every 10 s
@@ -579,7 +644,7 @@
         ' · Room ' + esc(room != null ? room : '?') + ' · <span class="mono">' + esc(uid) + '</span>' + (d.name && d.name !== name ? ' · ' + esc(d.name) : '') + '</div>' +
         '<div class="meta"><span class="lamp tile-' + st + '" title="' + (e ? esc(statusWhy(e)) : '') + '">' + STATUS_LABEL[st] + '</span> · last reading ' + (e ? ago(e.ts) + ' (' + clock(e.ts) + ', clock ' + esc(e.clk || '?') + ')' : 'none yet') +
         (d.ip ? ' · <span class="mono">' + esc(d.ip) + '</span>' : '') + (isNum(d.rssi) ? ' · ' + d.rssi + ' dBm' : '') + '</div></div>' +
-        '<div class="nowrow">' + [['air temp', d.in_temp_c, '°C'], ['air humidity', d.in_hum_pct, '%'], ['air pressure', isNum(d.in_press_hpa) ? Math.round(d.in_press_hpa) : null, ' hPa'], ['room temp', d.out_temp_c, '°C'], ['soil moisture 1', d.moist1_pct, '%'], ['soil moisture 2', d.moist2_pct, '%'],
+        '<div class="nowrow">' + [['air temp', airOf(d).t, '°C'], ['air humidity', airOf(d).h, '%'], ['air pressure', isNum(airOf(d).p) ? Math.round(airOf(d).p) : null, ' hPa'], ['room temp', airOf(d).room, '°C'], ['soil moisture 1', d.moist1_pct, '%'], ['soil moisture 2', d.moist2_pct, '%'],
           ['soil temp', Array.isArray(d.probe_temps_c) ? d.probe_temps_c.filter(isNum).map(function (x) { return f1(x); }).join(' · ') : null, '°C'],
           ['surface', isNum(d.surface_mm) ? Math.round(d.surface_mm) : null, ' mm'], ['light', d.light_pct, '%'], ['parts', (function () { var p = partsOk(d); return p.total ? p.ok + '/' + p.total : null; })(), ''], ['buffered', isNum(d.buffered) && d.buffered > 0 ? d.buffered : null, ' rows']]
           .filter(function (x) { return x[1] != null && x[1] !== ''; })
