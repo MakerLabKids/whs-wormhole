@@ -114,6 +114,9 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_received ON events (received_at);
 CREATE INDEX IF NOT EXISTS events_edge_ts ON events (edge, ts);
+-- one kind's newest events (the boards' log lines, bin.log), and the wall's 24-hour drop numbers
+-- (bin.quiet / bin.back), without reading the other kinds
+CREATE INDEX IF NOT EXISTS events_kind_received ON events (kind, received_at);
 
 -- Alerts: one row per condition the Surface itself watches (a silent Burrow) or an
 -- alert-level event it relayed; closed_at is set when the condition clears.
@@ -128,6 +131,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   notify_error  TEXT
 );
 CREATE INDEX IF NOT EXISTS alerts_key_open ON alerts (key, closed_at);
+CREATE INDEX IF NOT EXISTS alerts_closed ON alerts (closed_at);   -- the open ones, and the last 50 closed
 
 -- Messages for a Bin's screen, set on the website: one row per (bin, slot), seq bumped on every
 -- change. Listed to every Burrow (snapshot reply) until the Bin acks the seq in its push data
@@ -150,6 +154,8 @@ CREATE TABLE IF NOT EXISTS messages (
   result       TEXT,
   PRIMARY KEY (uid, slot)
 );
+-- every snapshot reply asks for the undelivered ones: read those, not the table
+CREATE INDEX IF NOT EXISTS messages_pending ON messages (set_at) WHERE delivered_at IS NULL;
 
 -- What each Bin says is on its screen (its message slots), as the Burrows relay it; rev is the
 -- Bin's own revision counter. The website shows this as the current state and refuses a save
@@ -193,6 +199,7 @@ CREATE TABLE IF NOT EXISTS enrolled (
   enrolled_at INTEGER,
   replaced    TEXT              -- the serial this Pi replaced, if any
 );
+CREATE INDEX IF NOT EXISTS enrolled_token ON enrolled (token_hash);   -- looked up on every request of an enrolled Burrow
 
 -- Shows for a Bin's screen, sent from the website (lib/pbmshow.py plays them): show_files holds
 -- each PBM (base64, small: <= 128x64, <= 100 frames); show_lists the bin's playlist and a revision
@@ -222,6 +229,8 @@ CREATE TABLE IF NOT EXISTS show_lists (
   board_rev INTEGER,              -- what the board last reported having
   board_at  INTEGER
 );
+-- every snapshot reply asks which boards are behind: read those, not the table
+CREATE INDEX IF NOT EXISTS show_lists_pending ON show_lists (set_at) WHERE board_rev IS NULL OR board_rev != rev;
 
 -- Pico code over Wi-Fi (lib/ota.py on the Bins): a release is one commit's worm-bin code files
 -- (code paths only, never boot.py or data); targets say which bins should run which release

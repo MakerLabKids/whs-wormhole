@@ -86,6 +86,7 @@ export async function apiClasses(request, env, session) {
   const body = await readJson(request, 256 << 10);
   const who = session?.first_name || session?.team?.name || null;
   const t = now();
+  forgetAssigned();           // whatever this changes, the next snapshot reply reads it afresh
   if (body.action === "save") {
     if (!Array.isArray(body.rows) || !body.rows.length) return err(400, "rows required");
     if (body.rows.length > ROWS_MAX) return err(400, "too many rows");
@@ -128,12 +129,22 @@ export async function apiClasses(request, env, session) {
   } else {
     return err(400, "unknown action");
   }
+  forgetAssigned();
   return json(await page(env));
 }
 
+// Asked for by every Burrow snapshot and every uncached /api/now, and it changes a few times a
+// term: read from D1 at most once in ASSIGNED_TTL_S per running Worker. A save on the Classes page
+// forgets the copy where the save landed; another running Worker catches up within the TTL.
+const ASSIGNED_TTL_S = 60;
+let assignedMemo = null;      // {at, rows}
+export function forgetAssigned() { assignedMemo = null; }
 async function assigned(env) {
+  const t = now();
+  if (assignedMemo && t - assignedMemo.at < ASSIGNED_TTL_S && t >= assignedMemo.at) return assignedMemo.rows;
   try {
     const { results } = await env.DB.prepare("SELECT teacher, period, grp, tbin, team, bin FROM classes WHERE bin IS NOT NULL").all();
+    assignedMemo = { at: t, rows: results };
     return results;
   } catch (e) {
     return [];            // no table yet (schema not applied): nothing is assigned

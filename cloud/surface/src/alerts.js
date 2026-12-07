@@ -9,6 +9,7 @@
 // ALERT_BINS=1 also notifies bin.quiet events (off by default: unplugged bins are normal).
 
 import { chunks, err, isInt, json, now, readJson, safeParse } from "./util.js";
+import { forgetDropStats } from "./viewer.js";
 
 export const BUFFER_ALERT_ROWS = 60;   // a Bin adds a flash row per push no Burrow took (every 15-60 s): ~15-60 min cut off
 export const BUFFER_FRESH_S = 15 * 60;  // only judge a Bin by a reading this recent
@@ -188,8 +189,10 @@ export async function postEvents(request, env, edge, ctx = null) {
   if (body.events.length > EVENT_CAP) return err(400, `at most ${EVENT_CAP} events per post`);
   const t = now();
   const rows = [];
+  let noise = 0;
   for (const e of body.events) {
     if (!e || typeof e !== "object" || typeof e.text !== "string" || !e.text) return err(400, "each event needs text");
+    if (e.kind === "bin.log" && BIN_LOG_NOISE.test(e.text)) { noise++; continue; }
     rows.push({
       ts: isInt(e.ts) ? e.ts : t, kind: String(e.kind || "note").slice(0, 40),
       level: LEVELS.has(e.level) ? e.level : "info", text: e.text.slice(0, 300),
@@ -197,6 +200,7 @@ export async function postEvents(request, env, edge, ctx = null) {
     });
   }
   const fresh = await newEventsOnly(env, edge, rows);
+  if (fresh.some((r) => r.kind === "bin.quiet" || r.kind === "bin.back")) await forgetDropStats().catch(() => {});
   const stmts = [];
   for (const part of chunks(fresh, 12)) {
     const sql = "INSERT INTO events (ts, edge, kind, level, text, data, received_at) VALUES " + part.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ");
@@ -208,8 +212,17 @@ export async function postEvents(request, env, edge, ctx = null) {
   const work = notifyEvents(env, edge, fresh).catch((e) => console.error("notifyEvents", e?.stack || e));
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(work);
   else await work;
-  return json({ ok: true, n: rows.length, new: fresh.length, dup: rows.length - fresh.length });
+  const out = { ok: true, n: rows.length, new: fresh.length, dup: rows.length - fresh.length };
+  if (noise) out.noise = noise;
+  return json(out);
 }
+
+// Board log lines that are never stored. picolab 0.2.7 logged a line each time a show finished
+// playing ("worm: 12 of 12 frames in 2400 ms"); shows loop all day, so every board sent 12 lines
+// a minute, each one a row and three index entries: 143 thousand rows written on 2026-12-07,
+// over D1's 100 thousand a day. The boards stopped in 0.2.8 and the Burrows drop them too; this
+// is for a board or a Burrow still on the old code.
+export const BIN_LOG_NOISE = /: \d+ of \d+ frames in \d+ ms$/;
 
 const eventKey = (r) => `${r.ts}|${r.kind}|${r.text}`;
 
@@ -391,11 +404,16 @@ export async function listEvents(request, env) {
   const level = u.searchParams.get("level") || null;
   const limit = Math.min(500, Number(u.searchParams.get("limit")) || 200);
   const where = ["received_at >= ?1"]; const params = [since];
-  if (edge) { where.push(`edge = ?${params.length + 1}`); params.push(edge); }
+  if (edge) { where.push(`+edge = ?${params.length + 1}`); params.push(edge); }      // "+": walk by time, not by the (edge, ts) index and a sort
   if (level) { where.push(`level = ?${params.length + 1}`); params.push(level); }
   const kind = u.searchParams.get("kind") || null, not = u.searchParams.get("not") || null;     // one kind only, or all but one
   if (kind) { where.push(`kind = ?${params.length + 1}`); params.push(kind); }
   if (not) { where.push(`kind != ?${params.length + 1}`); params.push(not); }
-  const { results } = await env.DB.prepare(`SELECT * FROM events WHERE ${where.join(" AND ")} ORDER BY ts DESC, id DESC LIMIT ${limit}`).bind(...params).all();
+  // The newest `limit` to ARRIVE, walked backwards along an index (received_at, or kind + received_at),
+  // so the query reads about `limit` rows; then put in the order they happened. It used to sort by
+  // the Burrow's clock, which no index gives: every row of the week was read, twice a minute, by
+  // the Devices page.
+  const { results } = await env.DB.prepare(`SELECT * FROM events WHERE ${where.join(" AND ")} ORDER BY received_at DESC, id DESC LIMIT ${limit}`).bind(...params).all();
+  results.sort((a, b) => (b.ts - a.ts) || (b.id - a.id));
   return json({ ok: true, ts: now(), events: results.map((r) => ({ ...r, data: safeParse(r.data, null) })) });
 }

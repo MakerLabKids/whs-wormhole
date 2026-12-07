@@ -54,6 +54,10 @@ async function slotsOf(env, uid) {
 
 // A snapshot's messages_state: {uid: {rev, slots, at}} -> upserts into bin_messages (newest rev wins
 // when two Burrows relay the same Bin).
+// Every Burrow sends every board's state on every snapshot: the row is rewritten only when the
+// state changed, or to refresh seen_at every BOARD_SEEN_EVERY_S (it was one row written per board
+// per Burrow per minute: most of a day's 100 thousand D1 writes with 50 boards).
+const BOARD_SEEN_EVERY_S = 900;
 export function boardStateStatements(env, state, edge, t) {
   const out = [];
   if (!state || typeof state !== "object") return out;
@@ -64,7 +68,9 @@ export function boardStateStatements(env, state, edge, t) {
     out.push(env.DB.prepare(
       `INSERT INTO bin_messages (uid, rev, slots, edge, seen_at) VALUES (?1, ?2, ?3, ?4, ?5)
        ON CONFLICT(uid) DO UPDATE SET rev = excluded.rev, slots = excluded.slots, edge = excluded.edge, seen_at = excluded.seen_at
-       WHERE excluded.rev >= bin_messages.rev OR bin_messages.rev IS NULL`,
+       WHERE (excluded.rev >= bin_messages.rev OR bin_messages.rev IS NULL)
+         AND (bin_messages.rev IS NOT excluded.rev OR bin_messages.slots IS NOT excluded.slots
+              OR bin_messages.seen_at IS NULL OR excluded.seen_at - bin_messages.seen_at >= ${BOARD_SEEN_EVERY_S})`,
     ).bind(uid, rev, JSON.stringify(s.slots.slice(0, SLOTS)), edge, t));
   }
   return out;

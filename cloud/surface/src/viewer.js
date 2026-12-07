@@ -44,7 +44,7 @@ export async function apiNow(request, env, ctx, session) {
   }
   // the class lists, by Pico number: the wall labels a bin by these before the board's own card
   const classes = await classesForNow(env, session).catch(() => ({}));
-  const stats = await dropStats(env, t).catch(() => null);
+  const stats = await dropStatsCached(env, ctx, t).catch(() => null);
   const resp = json({ ts: t, edges, bins, classes, stats }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
   ctx.waitUntil(cache.put(key, resp.clone()));
   return resp;
@@ -52,9 +52,13 @@ export async function apiNow(request, env, ctx, session) {
 
 // The last 24 hours of "a bin went quiet" / "it is reporting again" (the Burrows' events), for the
 // wall's numbers: how many bins dropped off, how many of those came back, how many drops in all.
+// Rows read: only the quiet/back events of the day (index events_kind_received), never the rest
+// of the events table. 2026-12-07: this read EVERY event of the day on every uncached /api/now;
+// once the boards' log lines became events (tens of thousands a day) that used up D1's 5 million
+// rows a day in minutes and took the site down.
 export async function dropStats(env, t = now()) {
   const { results } = await env.DB.prepare(
-    "SELECT kind, data FROM events WHERE received_at >= ?1 AND kind IN ('bin.quiet', 'bin.back') ORDER BY id LIMIT 5000",
+    "SELECT kind, data FROM events WHERE kind IN ('bin.quiet', 'bin.back') AND received_at >= ?1 ORDER BY received_at, id LIMIT 5000",
   ).bind(t - 86400).all();
   const last = {};
   let drops = 0;
@@ -67,6 +71,21 @@ export async function dropStats(env, t = now()) {
   const v = Object.values(last);
   return { hours: 24, drops, dropped: v.length, recovered: v.filter((x) => x.back).length };
 }
+
+// The same numbers, worked out at most once in DROPS_TTL_S (they move slowly); a Burrow's post
+// that carries a drop or a return forgets the copy (alerts.js), so the wall still moves at once.
+const DROPS_TTL_S = 300;
+const DROPS_KEY = "https://surface.internal/drop-stats";
+export async function dropStatsCached(env, ctx, t = now()) {
+  const cache = caches.default;
+  const hit = await cache.match(DROPS_KEY);
+  if (hit) return hit.json();
+  const stats = await dropStats(env, t);
+  const put = cache.put(DROPS_KEY, json(stats, 200, { "cache-control": `public, max-age=${DROPS_TTL_S}` }));
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
+  return stats;
+}
+export const forgetDropStats = () => caches.default.delete(DROPS_KEY);
 
 // Roster: {uid: {name, team, period, bin, room, seen}}.
 export async function apiBins(env) {

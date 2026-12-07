@@ -148,12 +148,15 @@ async function handleLive(request, env, ctx, path) {
 const LOGIN_PAGES = ["/bluetooth", "/bluetooth.html", "/bluetooth/"];
 async function handlePage(request, env, ctx, path) {
   if (request.method !== "GET" && request.method !== "HEAD") return err(405, "method not allowed");
-  if (LOGIN_PAGES.includes(path) && !(await getSession(request, env, ctx))) {
+  // D1 down (2026-12-07: the day's read limit used up) must not take the pages with it: the
+  // session lookup is for the visit row and the login-only pages, and a page is a file.
+  const sessionOrNull = () => getSession(request, env, ctx).catch((e) => { console.error("session lookup failed", e?.message || e); return null; });
+  if (LOGIN_PAGES.includes(path) && !(await sessionOrNull())) {
     return new Response(null, { status: 302, headers: { location: "/login?next=" + encodeURIComponent("/bluetooth.html"), "cache-control": "no-store" } });
   }
   const wantsHtml = (request.headers.get("accept") || "").includes("text/html");
   if (request.method === "GET" && wantsHtml) {
-    const session = await getSession(request, env, ctx);
+    const session = await sessionOrNull();
     if (session) {
       ctx.waitUntil(recordVisit(request, env, session, path));
     }
