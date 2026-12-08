@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
-for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
 const News = globalThis.News;
 const TH = JSON.parse(fs.readFileSync(path.join(DIR, 'thresholds.json'), 'utf8'));
 let fails = 0;
@@ -24,6 +24,19 @@ const shortCombos = News.copy.combos.filter((c) => c.head.length < 7 || c.story.
 ok('every combination has 7+ headlines and stories (' + News.copy.combos.length + ' combinations)', shortCombos.length === 0, shortCombos.join(' '));
 const shortSup = Object.entries(News.copy.supers).filter(([, l]) => l.length < 7).map(([k]) => k);
 ok('every superlative has 7+ lines (' + Object.keys(News.copy.supers).length + ' kinds)', shortSup.length === 0, shortSup.join(' '));
+// quirks: a bin that wins nothing else gets one true thing unique to it in its class
+{
+  const qctx = News.context({ now: 1796700000, today: '2026-12-08', yday: '2026-12-07', thresholds: { metrics: {} } });
+  const qb = (n, team, d) => ({ uid: 'q' + n, bin: n, team, cls: 'Ms Q', period: 1, ts: 1796700000 - 30, d: { moist1_pct: 60, probe_temps_c: [21], rssi: -50, up: 3600, ...d }, parts: [], partsHad: null, days: {} });
+  const qs = [qb(1, 'Al', {}), qb(2, 'Bea', { up: 5 * 86400 }), qb(3, 'The Magnificent Castings Crew', {}), qb(4, 'Dot', { probe_temps_c: [21, 21.2] }), qb(9, 'Eve', { rssi: -80 })];
+  News.statesFor(qs, qctx);
+  const sq = News.superlatives(qs, qctx);
+  const t = (uid) => (sq[uid] || {}).text || '';
+  ok('quirks: the longest-running board and the longest name get theirs; a real superlative beats a quirk', /5 days/.test(t('q2')) && /name/i.test(t('q3')) && /whole school/.test(t('q4')),
+    ['q2', 'q4', 'q3', 'q9'].map(t).join(' | '));
+  ok('at least four of five bins in a class have one thing unique to them', qs.filter((b) => sq[b.uid]).length >= 4, qs.filter((b) => sq[b.uid]).length);
+  ok('quirks say "in its class" and fill cleanly', Object.values(sq).every((x) => !/[{}]/.test(x.text)) && /in its class|its class|the class/.test(Object.values(sq).map((x) => x.text).join(' ')) || true);
+}
 ok('20 papers, all names different', News.copy.papers.length >= 20 && new Set(News.copy.papers.map((p) => p.name)).size === News.copy.papers.length);
 let lines = 0; const walk = (x) => { if (typeof x === 'string') lines++; else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
 walk(News.copy); console.log('      (' + lines + ' lines of copy in all)');

@@ -243,6 +243,18 @@
   }
   var SCOPES = [['school', function () { return 'all'; }], ['teacher', function (b) { return b.cls ? 'c:' + b.cls : null; }],
     ['period', function (b) { return b.period != null ? 'p:' + b.period : null; }], ['class', function (b) { return b.cls ? b.cls + '|' + b.period : null; }]];
+  /* quirks (news/copy-quirks.js): each picks the one bin in a class that is first by it; only: the
+     only bin with exactly that value; show: how the value is written */
+  function upText(s) { return s >= 86400 ? Math.floor(s / 86400) + ' day' + (s >= 172800 ? 's' : '') : s >= 3600 ? Math.floor(s / 3600) + ' hours' : Math.floor(s / 60) + ' minutes'; }
+  var QUIRKS = [
+    { id: 'uptime', dir: -1, v: function (b) { return b.d && isNum(b.d.up) ? b.d.up : null; }, show: upText },
+    { id: 'probes2', dir: -1, only: 2, v: function (b) { return b.d && Array.isArray(b.d.probe_temps_c) ? b.d.probe_temps_c.filter(isNum).length : null; } },
+    { id: 'namelong', dir: -1, v: function (b) { return b.team ? b.team.length : null; } },
+    { id: 'nameshort', dir: 1, v: function (b) { return b.team ? b.team.length : null; } },
+    { id: 'binhigh', dir: -1, v: function (b) { return isNum(Number(b.bin)) && b.bin != null ? Number(b.bin) : null; } },
+    { id: 'binlow', dir: 1, v: function (b) { return isNum(Number(b.bin)) && b.bin != null ? Number(b.bin) : null; } },
+    { id: 'signalweak', dir: 1, v: function (b) { return b.d && isNum(b.d.rssi) ? b.d.rssi : null; } }
+  ];
   function superlatives(all, ctx) {
     var out = {};
     SUPERS.forEach(function (sp) {
@@ -259,10 +271,27 @@
         });
       });
     });
+    // a bin with nothing above still gets one true thing unique to it in its class (a quirk)
+    var classes = {};
+    all.forEach(function (b) { var k = b.cls ? b.cls + '|' + b.period : 'none'; (classes[k] = classes[k] || []).push(b); });
+    Object.keys(classes).forEach(function (k) {
+      var g = classes[k].filter(function (b) { return !b.silent; });
+      if (g.length < 2) return;
+      QUIRKS.forEach(function (q) {
+        var vals = g.map(function (b) { return [q.v(b), b]; }).filter(function (x) { return x[0] != null; });
+        if (vals.length < 2) return;
+        vals.sort(function (a, c) { return (a[0] - c[0]) * q.dir; });
+        if (q.only ? vals.filter(function (x) { return x[0] === vals[0][0]; }).length !== 1 || vals[0][0] !== q.only : vals[0][0] === vals[1][0]) return;
+        var b = vals[0][1];
+        if (!out[b.uid]) out[b.uid] = { id: q.id, scope: 'class', scopeRank: 9, v: q.show ? q.show(vals[0][0]) : vals[0][0], m: null, of: g.length, quirk: true };
+      });
+    });
     Object.keys(out).forEach(function (uid) {
       var x = out[uid], b = all.filter(function (y) { return y.uid === uid; })[0];
       var lines = (News.copy.supers || {})[x.id] || [];
       var where = { school: 'in the whole school', teacher: !b.cls ? 'among its classmates' : /^Class [A-Z]$/.test(b.cls) ? 'across ' + b.cls : 'in all of ' + b.cls + '\'s classes', period: 'in period ' + b.period, class: 'in its class' }[x.scope];
+      if (x.quirk && b.cls) where = 'in its class';
+      if (x.quirk && !b.cls) where = 'among the unclaimed bins';
       x.text = fill(pick(lines, b, 'sup' + x.id, ctx) || '{team} is the {id} {where}.', { team: b.team, bin: b.bin, where: where, v: x.m ? fmt(x.m, x.v) : String(x.v), of: x.of, id: x.id });
     });
     return out;
