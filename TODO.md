@@ -8,7 +8,9 @@ Morning, in this order (no Burrow or Pico change needed):
 - [ ] `cd cloud/surface && git pull && npx wrangler d1 execute wormhole --remote --file schema.sql` FIRST.
       New tables: bin_parts (filled once from the chart history), bin_days (finished days of the papers),
       page_views (popular pages), wall_filters, db_cost. Safe to run again.
-- [ ] `npx wrangler deploy`.
+- [ ] `npx wrangler deploy`. Also brings: quieter at night (0887953: walls ask every 2 min outside school
+      hours when untouched, hidden tabs not at all; /api/now cached 30 s at night) and data files served
+      without the Worker (e383667). A day or two later: Admin, Stats, rows and requests by kind, to see it.
 - [ ] Open https://whs.makerlabkids.com/news (also: "News" in the top bar, and the wall's look menu).
 - [ ] Read the World Worm and one class paper. Anything that reads wrong: tell Claude which story, or edit
       the line in web/dash/news/copy-*.js (plain text, one list per sensor and state).
