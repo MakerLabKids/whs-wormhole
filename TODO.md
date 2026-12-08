@@ -19,8 +19,12 @@ How it works, where to change it:
   calibrating sensors; commit; deploy.
 - Words: web/dash/news/copy-*.js (sensors, combinations, papers and superlatives, fillers). Add lines freely.
   Check with `node tools/newsroom/test_engine.mjs` (add --live to run it on the real bins).
-- Pictures: news/art.js (5 styles, layered). Feature pictures: news/art/PROMPTS.md has 20 prompts; drop
-  files in news/art/features/ and list them in features.json.
+- Pictures: news/art.js: three layers (10 backgrounds, 13 worms, 16 props) drawn in 5 styles (cartoon,
+  stick figure, gross-out sticker, neon future, cave painting): 4,070 pictures. Each paper's two styles
+  (stories / comics and corners) are in news/copy-papers.js. Feature pictures: news/art/PROMPTS.md has
+  20 prompts; drop files in news/art/features/ and list them in features.json.
+- Comics: The Funnies on every paper (a cartoon, biology jokes, the Wormy & Gizzard strip):
+  news/copy-fillers2.js (comic, biojoke, cartoon).
 - Which paper a class gets, and its picture styles: news/copy-papers.js (names, looks, styles).
 - Popular pages: Admin, Stats.
 - [ ] Not built: choosing a paper's name per class by hand (it is picked steadily from the 20).
