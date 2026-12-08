@@ -14,6 +14,7 @@ import { apiMessages } from "./messages.js";
 import { flushMeter, metered, routeName } from "./meter.js";
 import { listFilters } from "./filters.js";
 import { apiNews } from "./news.js";
+import { hit } from "./hits.js";
 import { HttpError, err, ipHash, json, now } from "./util.js";
 import { apiBins, apiHistory, apiNow, apiPublicNow } from "./viewer.js";
 
@@ -59,6 +60,8 @@ async function handleApi(request, env, ctx, path) {
   if (path === "/api/filters" && m === "GET") return listFilters(env, ctx);
   // Public: the newspaper's data, each bin's day summed up (cached).
   if (path === "/api/news" && m === "GET") return apiNews(request, env, ctx);
+  // Public: a page was opened (counted by page, never by person).
+  if (path === "/api/hit" && m === "POST") return hit(request, env, ctx);
   // Public, anonymous, trimmed and cached: the wall skins on GitHub Pages.
   if (path === "/api/public/now") return apiPublicNow(request, env, ctx);
 

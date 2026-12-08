@@ -1,3 +1,4 @@
+import { pagesReport } from "./hits.js";
 import { binPin } from "./pin.js";
 import { adminFilters } from "./filters.js";
 import { dbCost } from "./meter.js";
@@ -57,6 +58,7 @@ export async function handleAdmin(request, env, ctx, path, session) {
   if (sub === "/sessions" && m === "GET") return readOnly || sessions(env);
   if (sub === "/stats" && m === "GET") return readOnly || stats(env);
   if (sub === "/dbcost" && m === "GET") return readOnly || dbCost(request, env);
+  if (sub === "/pages" && m === "GET") return readOnly || pagesReport(request, env);
   if (sub === "/pin" && m === "GET") return readOnly || binPin(request, env, session, ctx);
   if (sub === "/filters") return adminOnly || adminFilters(request, env, session);
   if (sub === "/alerts" && m === "GET") return readOnly || listAlerts(env);

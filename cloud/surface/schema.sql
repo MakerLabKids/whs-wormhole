@@ -349,3 +349,12 @@ CREATE TABLE IF NOT EXISTS bin_days (
   data TEXT NOT NULL,          -- JSON {metric: {min, avg, max, n, tmin, tmax, g}}
   PRIMARY KEY (day, uid)
 );
+
+-- Which pages are popular (src/hits.js): views by day, page and key (a newspaper's class), never by person.
+CREATE TABLE IF NOT EXISTS page_views (
+  day  TEXT NOT NULL,
+  path TEXT NOT NULL,           -- "/news", "/bin/*", "/admin/edges" ...
+  key  TEXT NOT NULL DEFAULT '',
+  n    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, path, key)
+);
