@@ -128,11 +128,38 @@ export async function apiHistory(request, env) {
   let step = q.get("step");
   if (step !== "5m" && step !== "1h") step = (to - from) <= 3 * 86400 ? "5m" : "1h";
 
+  // Read a day at a time, each day kept in the cache: a finished day (it does not change) is read
+  // from D1 once in HIST_DONE_TTL_S, today once in HIST_TODAY_TTL_S, whoever is looking and whatever
+  // the window (the page asks from now-24h to now, a different window every second, so caching
+  // the answer itself never hit: each look read every row again).
+  const points = [];
+  if (to - from <= HISTORY_MAX_SPAN_S) {
+    for (let d = Math.floor(from / 86400) * 86400; d <= to && points.length < HISTORY_ROW_CAP; d += 86400) {
+      for (const p of await historyDay(env, uid, step, d, t)) if (p[0] >= from && p[0] <= to) points.push(p);
+    }
+  } else {                    // a window too long to cache by day: straight from D1, as before
+    const { results } = await env.DB.prepare(
+      "SELECT ts, data FROM rollups WHERE uid = ?1 AND step = ?2 AND ts >= ?3 AND ts <= ?4 ORDER BY ts LIMIT ?5",
+    ).bind(uid, step, from, to, HISTORY_ROW_CAP).all();
+    for (const r of results) points.push([r.ts, safeParse(r.data, {})]);
+  }
+  return json({ uid, step, from, to, points: points.slice(0, HISTORY_ROW_CAP) }, 200, { "cache-control": "private, max-age=60" });
+}
+const HISTORY_MAX_SPAN_S = 62 * 86400, HIST_DONE_TTL_S = 6 * 3600, HIST_TODAY_TTL_S = 300;
+// one UTC day of a bin's rollups: [[ts, data], ...], from the cache when it is there
+async function historyDay(env, uid, step, d0, t) {
+  const key = `https://surface.internal/history/${encodeURIComponent(uid)}/${step}/${d0}`;
+  try { const hit = await caches.default.match(key); if (hit) return await hit.json(); } catch (e) { }
   const { results } = await env.DB.prepare(
-    "SELECT ts, data FROM rollups WHERE uid = ?1 AND step = ?2 AND ts >= ?3 AND ts <= ?4 ORDER BY ts LIMIT ?5",
-  ).bind(uid, step, from, to, HISTORY_ROW_CAP).all();
-  const points = results.map((r) => [r.ts, safeParse(r.data, {})]);
-  return json({ uid, step, from, to, points }, 200, { "cache-control": "private, max-age=60" });
+    "SELECT ts, data FROM rollups WHERE uid = ?1 AND step = ?2 AND ts >= ?3 AND ts < ?4 ORDER BY ts",
+  ).bind(uid, step, d0, d0 + 86400).all();
+  const pts = results.map((r) => [r.ts, safeParse(r.data, {})]);
+  // a day over (and an hour for its last castings to land) is done; a day still to come is not cached
+  const ttl = t >= d0 + 86400 + 3600 ? HIST_DONE_TTL_S : t >= d0 ? HIST_TODAY_TTL_S : 0;
+  if (ttl) {
+    try { await caches.default.put(key, new Response(JSON.stringify(pts), { headers: { "content-type": "application/json", "cache-control": `max-age=${ttl}` } })); } catch (e) { }
+  }
+  return pts;
 }
 
 // ---- public feed -----------------------------------------------------------

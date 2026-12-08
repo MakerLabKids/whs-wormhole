@@ -350,6 +350,18 @@ CREATE TABLE IF NOT EXISTS bin_days (
   PRIMARY KEY (day, uid)
 );
 
+-- The newspaper's running sums, added to as the readings arrive (src/news.js addToNews): one row per
+-- school day per Burrow, so the paper reads a handful of rows for a whole week, never the readings.
+-- acc: JSON {uid: {metric: {min, max, sum, n, tmin, tmax, g}}}; v counts updates (two writers never
+-- lose each other's sums). day '#since' holds when the sums began: a day that started after it is whole.
+CREATE TABLE IF NOT EXISTS news_acc (
+  day  TEXT NOT NULL,
+  src  TEXT NOT NULL,
+  acc  TEXT NOT NULL,
+  v    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, src)
+);
+
 -- Which pages are popular (src/hits.js): views by day, page and key (a newspaper's class), never by person.
 CREATE TABLE IF NOT EXISTS page_views (
   day  TEXT NOT NULL,

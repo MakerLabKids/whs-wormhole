@@ -4,9 +4,11 @@
 // metric: air_t air_h air_p soil_t moist surface light sound (as web/dash/news/engine.js names
 // them); tmin / tmax: when (unix s) the day's lowest / highest came; g: readings that were glitches
 // (a probe off the board, a sensor's error value), left out of min / avg / max.
-// Days are school days in the school's time zone. Today is summed from the 5-minute rollups as
-// they arrive; a finished day is summed once and kept (bin_days), so the week costs a few hundred
-// rows to read, not tens of thousands. The whole answer is cached for NEWS_TTL_S.
+// Days are school days in the school's time zone. Aggregated on write: as rollups arrive, the new
+// ones are added to running sums (news_acc, one row per day per Burrow; addToNews), so the whole
+// week is read from a few dozen rows and the readings are never read back. Only days that began
+// before the sums existed (the first week) are summed the old way (todaySoFar, pastDay / bin_days).
+// The whole answer is cached for NEWS_TTL_S.
 import { json, now, schoolHours } from "./util.js";
 
 export const TZ = "America/New_York";
@@ -72,6 +74,58 @@ export function accumulate(acc, rows) {
   }
   return acc;
 }
+const blank = () => ({ min: null, max: null, sum: 0, n: 0, tmin: null, tmax: null, g: 0 });
+// add one set of running sums to another (sums are mergeable: two Burrows' halves make the whole)
+export function mergeAcc(into, from) {
+  for (const [uid, ms] of Object.entries(from || {})) {
+    for (const [m, s] of Object.entries(ms || {})) {
+      const t = ((into[uid] = into[uid] || {})[m] = into[uid][m] || blank());
+      if (s.min !== null && s.min !== undefined && (t.min === null || s.min < t.min)) { t.min = s.min; t.tmin = s.tmin; }
+      if (s.max !== null && s.max !== undefined && (t.max === null || s.max > t.max)) { t.max = s.max; t.tmax = s.tmax; }
+      t.sum += s.sum || 0; t.n += s.n || 0; t.g += s.g || 0;
+    }
+  }
+  return into;
+}
+
+// Aggregate on write: rollup rows that just arrived (new ones only: edge.js asks the database which)
+// are added to their day's running sums for this Burrow. One small read and one write per day a
+// batch touches, about one per casting (15 minutes a room). v guards against two requests from the
+// same Burrow at once: an update made on stale sums is refused, and read again.
+export async function addToNews(env, src, rows) {
+  const byDay = {};
+  for (const r of rows) if (r.step === "5m") (byDay[localDay(r.ts)] = byDay[localDay(r.ts)] || []).push(r);
+  for (const [day, rs] of Object.entries(byDay)) {
+    for (let tries = 0; tries < 5; tries++) {
+      const cur = await env.DB.prepare("SELECT acc, v FROM news_acc WHERE day = ?1 AND src = ?2").bind(day, src).first();
+      let acc = {};
+      if (cur) { try { acc = JSON.parse(cur.acc) || {}; } catch (e) { acc = {}; } }
+      accumulate(acc, rs);
+      const v = cur ? cur.v : 0;
+      const stmts = [env.DB.prepare("INSERT INTO news_acc (day, src, acc, v) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, src) DO UPDATE SET acc = excluded.acc, v = news_acc.v + 1 WHERE news_acc.v = ?4")
+        .bind(day, src, JSON.stringify(acc), v)];
+      // the first sums ever: note when they began (a day that started after this is whole in the sums)
+      if (!cur) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO news_acc (day, src, acc, v) VALUES ('#since', '', ?1, 0)").bind(String(now())));
+      const res = await env.DB.batch(stmts);
+      if (res[0].meta.changes) break;
+    }
+  }
+}
+
+// the running sums of these days, merged across Burrows: {since, days: {day: acc}}; null with no table
+async function accDays(env, days) {
+  let rows;
+  try {
+    rows = (await env.DB.prepare(`SELECT day, acc FROM news_acc WHERE day IN (${days.map((_, i) => "?" + (i + 1)).join(", ")}, '#since')`).bind(...days).all()).results;
+  } catch (e) { return null; }
+  const out = { since: Infinity, days: {} };
+  for (const r of rows) {
+    if (r.day === "#since") { out.since = Number(r.acc); continue; }
+    try { mergeAcc((out.days[r.day] = out.days[r.day] || {}), JSON.parse(r.acc)); } catch (e) { }
+  }
+  return out;
+}
+
 export function finish(acc) {
   const out = {};
   for (const [uid, ms] of Object.entries(acc)) {
@@ -136,8 +190,13 @@ export async function newsData(env, t = now()) {
   while (days.length < DAYS) days.push(prevDay(days[days.length - 1]));
   const bins = {};
   const put = (day, sums) => { for (const [uid, ms] of Object.entries(sums)) (bins[uid] = bins[uid] || {})[day] = ms; };
-  put(today, await todaySoFar(env, today, t));
-  for (const day of days.slice(1)) put(day, await pastDay(env, day));
+  // the week from the running sums (a handful of rows); only a day that began before the sums did
+  // (the week they were first deployed) is summed the old way
+  const sums = await accDays(env, days);
+  for (const day of days) {
+    if (sums && sums.since <= dayStart(day)) put(day, finish(sums.days[day] || {}));
+    else put(day, day === today ? await todaySoFar(env, today, t) : await pastDay(env, day));
+  }
   return { ok: true, tz: TZ, today, days, bins };
 }
 

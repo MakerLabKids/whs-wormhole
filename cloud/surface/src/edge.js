@@ -11,6 +11,7 @@ import { ackShowStatements, edgeShowFile, pendingShows } from "./shows.js";
 import { edgeCodeFile, pendingCode } from "./picocode.js";
 import { calFor, calStateStatements } from "./cal.js";
 import { identFor } from "./classes.js";
+import { addToNews } from "./news.js";
 
 const CASTING_CAP = 8 * 1024 * 1024;   // gz bytes per PUT
 const VERIFY_CAP = 40;                 // R2 reads per verify (free Workers: 50 subrequests)
@@ -43,7 +44,7 @@ export async function handleEdge(request, env, ctx, path) {
   if (path === "/v1/edge/ping" && m === "GET") return json({ ok: true, ts: now() });
   if (path === "/v1/edge/snapshot" && m === "POST") return snapshot(request, env, edge);
   if (path === "/v1/edge/events" && m === "POST") return postEvents(request, env, edge, ctx);
-  if (path === "/v1/edge/rollups" && m === "POST") return rollups(request, env);
+  if (path === "/v1/edge/rollups" && m === "POST") return rollups(request, env, edge);
   if (path === "/v1/edge/verify" && m === "POST") return verify(request, env);
   if (path.startsWith("/v1/edge/code/") && m === "GET") return edgeCodeFile(env, path.slice("/v1/edge/code/".length));
   if (path.startsWith("/v1/edge/shows/") && m === "GET") return edgeShowFile(env, path.slice("/v1/edge/shows/".length));
@@ -121,7 +122,7 @@ async function putCasting(request, env, edge, id) {
   return json({ ok: true, sha256 });
 }
 
-async function rollups(request, env) {
+async function rollups(request, env, edge) {
   const body = await readJson(request, 4 << 20);
   const casting = typeof body.casting === "string" ? body.casting : null;
   const rows = Array.isArray(body.rows) ? body.rows : null;
@@ -133,16 +134,27 @@ async function rollups(request, env) {
       return err(400, "bad rollup row");
     }
   }
-  const stmts = [];
+  // Each part twice: first the rows that are new (RETURNING tells which: only they go into the
+  // newspaper's running sums, so a casting sent again, or by two Burrows, is never counted twice),
+  // then the rows already there whose data changed. A row sent again unchanged is not written at all
+  // (INSERT OR REPLACE rewrote it, and its index entry, every time).
+  const stmts = [], fresh = [];
   for (const part of chunks(rows, ROLLUP_ROWS_PER_STMT)) {
-    const sql = "INSERT OR REPLACE INTO rollups (uid, step, ts, data) VALUES " + part.map(() => "(?, ?, ?, ?)").join(", ");
+    const values = " VALUES " + part.map(() => "(?, ?, ?, ?)").join(", ");
     const params = [];
     for (const r of part) params.push(r.uid, r.step, r.ts, JSON.stringify(r.data));
-    stmts.push(env.DB.prepare(sql).bind(...params));
+    fresh.push(stmts.length);
+    stmts.push(env.DB.prepare("INSERT INTO rollups (uid, step, ts, data)" + values + " ON CONFLICT (uid, step, ts) DO NOTHING RETURNING uid, step, ts, data").bind(...params));
+    stmts.push(env.DB.prepare("INSERT INTO rollups (uid, step, ts, data)" + values
+      + " ON CONFLICT (uid, step, ts) DO UPDATE SET data = excluded.data WHERE rollups.data IS NOT excluded.data").bind(...params));
   }
   // Stamp the casting if we know it (a no-op UPDATE when we do not).
   if (casting) stmts.push(env.DB.prepare("UPDATE castings SET rollups_at = ?1 WHERE id = ?2 AND rollups_at IS NULL").bind(now(), casting));
-  if (stmts.length) await env.DB.batch(stmts);
+  const res = stmts.length ? await env.DB.batch(stmts) : [];
+  const added = fresh.flatMap((i) => res[i].results || []);
+  if (added.length) {
+    try { await addToNews(env, edge, added); } catch (e) { console.log("news sums: " + e.message); }
+  }
   return json({ ok: true, n: rows.length });
 }
 
