@@ -79,10 +79,10 @@ ok('a board with one sensor at the "out" address shows it as air temp', /air tem
 ok('a board with both keeps air and room apart', /air temp ?26\.5/.test(await tile(35)) && /room temp ?21/.test(await tile(35)), await tile(35));
 ok('a board with none shows a dash', /air temp ?– ?°c/.test(await tile(31)), await tile(31));
 // parts: the two BME280 places are one air sensor
-const partsTitle = (n) => page.$eval('.wall .tile[data-uid="u' + n + '"] .parts', (e) => e.textContent + ' | ' + e.title.replace(/\n/g, '; ') + ' | ' + e.className);
-ok('one BME280 answering at 0x77 is 4 parts of 4, no failure listed', /^parts 4\/4 \|/.test(await partsTitle(33)) && !/FAIL/.test(await partsTitle(33)) && !/bad/.test(await partsTitle(33)), await partsTitle(33));
+const partsTitle = (n) => page.$eval('.wall .tile[data-uid="u' + n + '"] .parts', (e) => e.textContent + ' | ' + (e.getAttribute('data-tip') || '').replace(/\n/g, '; ') + ' | ' + e.className);
+ok('one BME280 answering at 0x77 is 4 parts of 4, no failure listed', /^parts 4\/4 \|/.test(await partsTitle(33)) && !/STOPPED/.test(await partsTitle(33)) && !/bad/.test(await partsTitle(33)), await partsTitle(33));
 ok('and that bin is not in WARN for it', await page.$eval('.wall .tile[data-uid="u33"]', (e) => !/warn/.test(e.className)), await page.$eval('.wall .tile[data-uid="u33"]', (e) => e.className));
-ok('no BME280 at all is one missing part of 4, not two of 5', /^parts 3\/4 \|/.test(await partsTitle(31)) && (await partsTitle(31)).split('FAIL').length === 2, await partsTitle(31));
+ok('no BME280 at all is one missing part of 4, not two of 5', /^parts 3\/4 \|/.test(await partsTitle(31)) && (await partsTitle(31)).split('STOPPED').length === 2, await partsTitle(31));
 await stat('off');
 ok('a number clears the sensor filter too', (await page.inputValue('#fhas')) === '' && (await shown()).length === 2);
 await page.selectOption('#fhas', 'air');
