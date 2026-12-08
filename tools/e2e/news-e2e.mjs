@@ -166,6 +166,30 @@ await page.close();
   await p2.close();
 }
 
+// ---- a phone: one column, nothing wider than the screen
+{
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const p3 = await open('/news/world', phone);
+  const wide = await p3.evaluate(() => document.documentElement.scrollWidth);
+  const culprits = await p3.evaluate(() => {
+    const res = [];
+    document.querySelectorAll('body *').forEach((e) => {
+      const r = e.getBoundingClientRect();
+      if (r.right > 395 && r.width > 0 && !Array.from(e.children).some((c) => c.getBoundingClientRect().right > 395)) {
+        res.push(e.tagName + '.' + (typeof e.className === 'string' ? e.className : '') + ' right=' + Math.round(r.right));
+      }
+    });
+    const row = document.querySelector('.top .row'), top = document.querySelector('.top');
+    return res.slice(0, 8).join(' | ') + ' || row: overflowX=' + getComputedStyle(row).overflowX + ' width=' + Math.round(row.getBoundingClientRect().width) +
+      ' top: display=' + getComputedStyle(top).display + ' width=' + Math.round(top.getBoundingClientRect().width) + ' body=' + Math.round(document.body.getBoundingClientRect().width) +
+      ' main=' + Math.round(document.querySelector('main').getBoundingClientRect().width) + ' np=' + Math.round(document.querySelector('.np').getBoundingClientRect().width);
+  });
+  ok('on a phone the paper fits the screen (no sideways scrolling)', wide <= 392, wide + ' ' + culprits);
+  ok('on a phone the sidebar goes below the stories', await p3.$eval('.np-body', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 1);
+  await p3.screenshot({ path: path.resolve(import.meta.dirname, 'shots/news-phone.png'), fullPage: false });
+  await p3.close();
+}
+
 // ---- from the wall: the menu and the nav
 role = null;
 page = await open('/news/world');
