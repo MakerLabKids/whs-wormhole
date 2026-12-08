@@ -2078,7 +2078,7 @@
       $('#cgo', body).onclick = listCastings; listCastings();
     }
 
-    else if (tab === 'stats') Promise.all([api('/api/admin/stats'), api('/api/admin/dbcost?days=3').catch(function () { return null; })]).then(function (r) {
+    else if (tab === 'stats') Promise.all([api('/api/admin/stats'), api('/api/admin/dbcost?days=3').catch(function () { return null; }), api('/api/admin/pages?days=7').catch(function () { return null; })]).then(function (r) {
       var j = r[0], c = r[1], n = function (x) { return Number(x || 0).toLocaleString(); };
       /* what the database costs, by kind of request: the website counts the rows each one reads and writes */
       var cost = '<h3>What the database costs <small class="muted">(rows, by kind of request; UTC days; a few minutes behind)</small></h3>';
@@ -2089,7 +2089,13 @@
           d.routes.map(function (x) { return '<tr><td class="mono">' + esc(x.route) + '</td><td>' + n(x.n) + '</td><td>' + n(x.rows_read) + '</td><td>' + n(x.rows_written) + '</td><td>' +
             (x.n ? (x.rows_read / x.n).toFixed(1) : '–') + '</td><td>' + (x.n ? (x.rows_written / x.n).toFixed(1) : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
       }).join('');
-      body.innerHTML = '<h3>Cloud stats</h3>' + kv(j) + cost;
+      /* which pages are popular (counted by page and paper, never by person) */
+      var pg = r[2], pages = '<h3>Popular pages <small class="muted">(the last 7 days; a newspaper is counted by its class)</small></h3>';
+      if (!pg || !pg.pages || !pg.pages.length) pages += '<div class="empty">' + esc((pg && pg.note) || 'nothing counted yet') + '</div>';
+      else pages += '<div class="tablewrap"><table><thead><tr><th>page</th><th>which</th><th>views</th></tr></thead><tbody>' + pg.pages.slice(0, 40).map(function (x) {
+        var link = /^\/(news|admin|about|feed|bluetooth|)/.test(x.path) && x.path.indexOf('*') < 0 ? '<a href="' + esc(x.path === '/news' && x.key && x.key !== 'world' ? '/news/c/' + encodeURIComponent(x.key) : x.path === '/news' && x.key === 'world' ? '/news/world' : x.path) + '">' + esc(x.path) + '</a>' : esc(x.path);
+        return '<tr><td class="mono">' + link + '</td><td>' + esc(x.key || '') + '</td><td>' + n(x.n) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      body.innerHTML = '<h3>Cloud stats</h3>' + kv(j) + pages + cost;
     }).catch(fail);
 
     else body.innerHTML = '<div class="empty">unknown tab</div>';
