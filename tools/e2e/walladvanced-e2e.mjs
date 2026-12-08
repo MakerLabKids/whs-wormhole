@@ -132,6 +132,45 @@ await page.selectOption('#fper', '2');
 ok('with a quick filter (period 2): both must pass', (await groups()).join(' / ') === 'Burrow: burrow1: 33 34', (await groups()).join(' / '));
 await page.selectOption('#fper', '');
 
+// ---- the same readings in the same places on every tile, and the asked-about values marked
+await page.selectOption('#advgroup', ''); await page.selectOption('#advsort', '');
+const labels2 = await page.$$eval('.wall .tile', (ts) => ts.map((t) => Array.from(t.querySelectorAll('.rd .k')).map((k) => k.textContent).join(',')));
+ok('every tile lists the same readings in the same order, whatever the bin has', new Set(labels2).size === 1 && labels2[0] === 'air temp,air humidity,soil temp,soil moisture,air pressure,surface', labels2.join(' / '));
+const heights = await page.$$eval('.wall .tile', (ts) => ts.filter((t) => !t.hidden).map((t) => Math.round(t.getBoundingClientRect().height)));
+ok('every tile is the same height, also the one with two soil probes', new Set(heights).size === 1, heights.join(','));
+ok('a bin without a reading shows a dash in its place', /^–/.test(await page.$eval('.wall .tile[data-uid="u35"] [data-f="soil"]', (e) => e.textContent)));
+const box = (uid, f) => page.$eval('.wall .tile[data-uid="' + uid + '"] [data-f="' + f + '"]', (e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+  const t = e.closest('.tile').getBoundingClientRect();     // where the value sits INSIDE its tile, and the tile's size
+  return { border: cs.borderTopColor, bw: cs.borderTopWidth, bg: cs.backgroundColor, outline: cs.outlineStyle + ' ' + cs.outlineColor, x: Math.round(r.x - t.x), y: Math.round(r.y - t.y), w: Math.round(r.width), h: Math.round(r.height), tw: Math.round(t.width), th: Math.round(t.height) }; });
+const tileBox = (uid) => page.$eval('.wall .tile[data-uid="' + uid + '"]', (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); });
+const before = { soil: await box('u32', 'soil'), tile: await tileBox('u32'), moist: await box('u32', 'moist') };
+ok('unmarked: the box is there (1px) but not seen', before.soil.bw === '1px' && before.soil.border === 'rgba(0, 0, 0, 0)' && before.soil.outline.startsWith('none'), JSON.stringify(before.soil));
+await page.click('#advadd'); await setRule(0, 'soil', 'gt', 1);
+let m = await box('u32', 'soil');
+ok('a value in the question gets a coloured border and a tint', m.border === 'rgb(46, 125, 188)' && m.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(m));
+ok('on every tile, also one with no reading there', (await box('u35', 'soil')).border === 'rgb(46, 125, 188)');
+ok('and nothing moved: the value is where it was in its tile, the same size, and the tile too', m.x === before.soil.x && m.y === before.soil.y && m.w === before.soil.w && m.h === before.soil.h && m.tw === before.soil.tw && m.th === before.soil.th, JSON.stringify([before.soil, m]));
+ok('the other values stay unmarked', (await box('u32', 'moist')).border === 'rgba(0, 0, 0, 0)');
+ok('the condition in the panel carries the same colour', /rgb\(46, 125, 188\)/.test(await page.$eval('.advp select[data-path="0"][data-p="f"]', (e) => e.style.boxShadow)));
+await page.click('#advadd'); await setRule(1, 'burrow', 'is', 'burrow1');
+ok('a second thing asked about gets a second colour (here on the tile\'s foot)', (await box('u32', 'burrow')).border === 'rgb(142, 68, 173)' && (await box('u32', 'soil')).border === 'rgb(46, 125, 188)', JSON.stringify(await box('u32', 'burrow')));
+await page.selectOption('#advsort', 'moist'); await page.selectOption('#advdir', 'asc');
+m = await box('u32', 'moist');
+ok('the value sorted by gets a dashed line, green for lowest first', /^dashed rgb\(46, 157, 67\)$/.test(m.outline), m.outline);
+ok('and it too moves nothing', m.x === before.moist.x && m.y === before.moist.y && m.w === before.moist.w && m.th === before.moist.th, JSON.stringify(m));
+await page.selectOption('#advdir', 'desc');
+ok('red for highest first', /^dashed rgb\(198, 40, 40\)$/.test((await box('u32', 'moist')).outline), (await box('u32', 'moist')).outline);
+await page.selectOption('#advsort', 'soil');
+m = await box('u32', 'soil');
+ok('asked about AND sorted by: both marks at once', m.border === 'rgb(46, 125, 188)' && /^dashed/.test(m.outline), JSON.stringify(m));
+await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/wallmarks.png') });
+await page.click('#advclear');
+ok('cleared: no marks left', (await box('u32', 'soil')).border === 'rgba(0, 0, 0, 0)' && (await box('u32', 'soil')).outline.startsWith('none'));
+await page.selectOption('#fhas', 'air');
+ok('a quick "has air temp" marks air temp too', (await box('u33', 'air')).border === 'rgb(46, 125, 188)');
+await page.selectOption('#fhas', '');
+await page.selectOption('#advgroup', 'burrow');
+
 // kept on this browser
 await page.click('#advadd'); await setRule(0, 'soil', 'gt', 25);
 await page.close();

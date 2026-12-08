@@ -181,10 +181,19 @@ body.projector .stat b { font-size: 30px; }
 .readings { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 8px; }
 .rd { display: flex; flex-direction: column; }
 .rd .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-.rd .v { font-size: 18px; font-weight: bold; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.rd .v { font-size: 18px; font-weight: bold; font-variant-numeric: tabular-nums; line-height: 1.15;
+  /* a box that is there all the time and seen only when the wall marks the value (app.js applyHighlights) */
+  align-self: flex-start; border: 1px solid transparent; border-radius: 5px; padding: 0 4px; margin-left: -5px; }
+/* one line, one height, whatever is in it: a bin with two probes shows both, smaller, and its tile is as tall as its neighbours */
+.tile .rd .v { white-space: nowrap; line-height: 21px; height: 21px; box-sizing: content-box; overflow: hidden; }
+.tile .rd .v.two { font-size: 14.5px; }
+body.projector .tile .rd .v { line-height: 30px; height: 30px; }
+body.projector .tile .rd .v.two { font-size: 19px; }
+.tile .hf { border: 1px solid transparent; border-radius: 4px; padding: 0 2px; margin: 0 -3px; }
+.tile .lamp.hf { margin: 0; padding: 0 3px; }
 .rd .v small { font-size: 12px; font-weight: normal; color: var(--muted); }
-.rd .v.bad { color: var(--alarm); }
-.rd .v.meh { color: #B2561A; }
+.rd .v.bad, .rd .v .bad { color: var(--alarm); }
+.rd .v.meh, .rd .v .meh { color: #B2561A; }
 @media (prefers-color-scheme: dark) { .rd .v.meh { color: #F4A86E; } }
 .tile .foot { margin-top: 8px; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .tile .foot .parts.bad { color: var(--alarm); font-weight: bold; }

@@ -505,25 +505,31 @@
     var air = airOf(d), t = air.t;
     var tCls = isNum(t) ? (t > 30 || t < 10 ? 'bad' : t > 27 || t < 15 ? 'meh' : '') : '';
     function mCls(m) { return !isNum(m) ? '' : m < 15 ? 'bad' : m < 25 ? 'meh' : ''; }
+    /* Every tile has the same readings in the same places, a dash where a bin has none: a value
+       is found by where it is, down the whole wall (they used to come and go, so the same reading
+       sat in different places on neighbouring tiles). Each value sits in a box with a border that
+       is see-through until the wall marks it (data-f: the advanced filter's name for it), so
+       marking a value never moves anything. Room temp, only on a board with two air sensors,
+       comes last, where it shifts nothing. */
+    function cell(f, label, html, two) { return '<div class="rd"><span class="k">' + label + '</span><span class="v' + (two ? ' two' : '') + '" data-f="' + f + '">' + html + '</span></div>'; }
     var rd = '';
-    rd += '<div class="rd"><span class="k">air temp</span><span class="v ' + tCls + '">' + f1(t) + '<small>°C</small></span></div>';
-    rd += '<div class="rd"><span class="k">air humidity</span><span class="v">' + f1(air.h) + '<small>%</small></span></div>';
-    if (isNum(air.p)) rd += '<div class="rd"><span class="k">air pressure</span><span class="v">' + Math.round(air.p) + '<small> hPa</small></span></div>';
-    rd += '<div class="rd"><span class="k">soil moisture</span><span class="v">' +
-      (ms.length ? [d.moist1_pct, d.moist2_pct].filter(isNum).map(function (m) { return '<span class="' + mCls(m) + '">' + f1(m) + '</span>'; }).join('<small> · </small>') : '–') + '<small>%</small></span></div>';
-    rd += '<div class="rd"><span class="k">soil temp</span><span class="v">' + (probes.length ? probes.map(function (x) { return f1(x); }).join('<small> · </small>') : '–') + '<small>°C</small></span></div>';
-    if (isNum(d.surface_mm)) rd += '<div class="rd"><span class="k">surface</span><span class="v">' + Math.round(d.surface_mm) + '<small> mm</small></span></div>';
+    rd += cell('air', 'air temp', '<span class="' + tCls + '">' + f1(t) + '</span><small>°C</small>');
+    rd += cell('hum', 'air humidity', f1(air.h) + '<small>%</small>');
+    rd += cell('soil', 'soil temp', (probes.length ? probes.map(function (x) { return f1(x); }).join('<small> · </small>') : '–') + '<small>°C</small>', probes.length > 1);
+    rd += cell('moist', 'soil moisture', (ms.length ? [d.moist1_pct, d.moist2_pct].filter(isNum).map(function (m) { return '<span class="' + mCls(m) + '">' + f1(m) + '</span>'; }).join('<small> · </small>') : '–') + '<small>%</small>', ms.length > 1);
+    rd += cell('press', 'air pressure', (isNum(air.p) ? Math.round(air.p) : '–') + '<small> hPa</small>');
+    rd += cell('surface', 'surface', (isNum(d.surface_mm) ? Math.round(d.surface_mm) : '–') + '<small> mm</small>');
     if (isNum(air.room)) rd += '<div class="rd"><span class="k">room temp</span><span class="v">' + f1(air.room) + '<small>°C</small></span></div>';
-    var wifi = [d.mode, e.edge].filter(Boolean).join(' · ');
     var c = classOf(e);
-    return '<div class="who"><span>P' + esc(periodOf(e) != null ? periodOf(e) : '?') + (c ? ' · ' + (c.tbin != null ? 'bin ' + esc(c.tbin) : 'group ' + esc(c.group)) + ' · Pico ' : ' · Bin ') + esc(binNoOf(e) != null ? binNoOf(e) : '?') + '</span>' +
-      '<span class="lamp" title="' + esc(statusWhy(e, now)) + '"><i></i>' + STATUS_LABEL[st] + '</span></div>' +
-      '<div class="team" title="' + esc(teamOf(e)) + '">' + esc(teamOf(e)) + '</div>' +
+    function mark(f, html) { return '<span class="hf" data-f="' + f + '">' + html + '</span>'; }
+    return '<div class="who"><span>' + mark('period', 'P' + esc(periodOf(e) != null ? periodOf(e) : '?')) + (c ? ' · ' + (c.tbin != null ? 'bin ' + esc(c.tbin) : 'group ' + esc(c.group)) + ' · Pico ' : ' · Bin ') + mark('bin', esc(binNoOf(e) != null ? binNoOf(e) : '?')) + '</span>' +
+      '<span class="lamp hf" data-f="status" title="' + esc(statusWhy(e, now)) + '"><i></i>' + STATUS_LABEL[st] + '</span></div>' +
+      '<div class="team" title="' + esc(teamOf(e)) + '"><span class="hf" data-f="team">' + esc(teamOf(e)) + '</span></div>' +
       '<div class="readings">' + rd + '</div>' +
-      '<div class="foot"><span class="parts ' + (p.total && p.ok < p.total ? 'bad' : '') + '" title="' + esc(partsOf(d).map(function (x) { return (x.ok ? 'ok ' : 'FAIL ') + x.name; }).join('\n')) + '">' +
+      '<div class="foot"><span class="parts hf ' + (p.total && p.ok < p.total ? 'bad' : '') + '" data-f="missing" title="' + esc(partsOf(d).map(function (x) { return (x.ok ? 'ok ' : 'FAIL ') + x.name; }).join('\n')) + '">' +
       (p.total ? 'parts ' + p.ok + '/' + p.total : 'parts –') + '</span>' +
-      '<span title="Wi-Fi mode · edge">' + esc(wifi || '–') + (isNum(d.rssi) ? ' ' + d.rssi + ' dBm' : '') + '</span>' +
-      '<span class="age" data-ts="' + (e.ts || 0) + '">' + ago(e.ts) + '</span></div>';
+      '<span title="Wi-Fi mode · Burrow · signal">' + (d.mode ? esc(d.mode) + ' · ' : '') + mark('burrow', esc(e.edge || '–')) + (isNum(d.rssi) ? ' ' + mark('rssi', d.rssi + ' dBm') : '') + '</span>' +
+      '<span class="age hf" data-f="since" data-ts="' + (e.ts || 0) + '">' + ago(e.ts) + '</span></div>';
   }
 
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
@@ -592,6 +598,28 @@
       return n.not ? !v : v;
     }
     function countRules(n) { return !n ? 0 : n.type === 'group' ? n.items.reduce(function (a, x) { return a + countRules(x); }, 0) : 1; }
+    /* What the eye should find: every value that is in the question asked gets a coloured box on
+       every tile (its border and a tint: reserved space, nothing moves), one colour per thing asked
+       about; the value the wall is sorted by gets a dashed line round it, green for lowest first,
+       red for highest first. The same colour marks that condition in the panel. Done with one
+       style sheet, so no tile is redrawn. */
+    var HL_COLORS = ['#2E7DBC', '#8E44AD', '#00897B', '#C2185B', '#B7791F', '#5C6BC0', '#6D4C41'];
+    var hlStyle = el('style'); main.appendChild(hlStyle);
+    var hlSig = null, hlColors = {};
+    function fieldsOf(n, out) { if (!n) return out; if (n.type === 'group') n.items.forEach(function (x) { fieldsOf(x, out); }); else if (out.indexOf(n.f) < 0) out.push(n.f); return out; }
+    function applyHighlights() {
+      var asked = fieldsOf(advTree, []); fieldsOf(quickTree, asked);
+      if (filter.has && asked.indexOf(filter.has) < 0) asked.push(filter.has);
+      var sig = asked.join(',') + '|' + adv.sort + '|' + adv.dir;
+      if (sig === hlSig) return;
+      hlSig = sig; hlColors = {};
+      var css = asked.map(function (f, i) {
+        var c = HL_COLORS[i % HL_COLORS.length]; hlColors[f] = c;
+        return '.wall .tile [data-f="' + f + '"] { border-color: ' + c + '; background: ' + c + '22; }';
+      }).join('\n');
+      if (adv.sort) css += '\n.wall .tile [data-f="' + adv.sort + '"] { outline: 2px dashed ' + (adv.dir === 'desc' ? 'var(--alarm)' : '#2E9D43') + '; outline-offset: 1px; }';
+      hlStyle.textContent = css;
+    }
     var advTree = prune(adv.root);          // what is applied: worked out again whenever the panel changes
     function advOk(e, now) { return !advTree || evalNode(advTree, e, now); }
     /* in words, with the parentheses: soil moisture is exactly 100 AND NOT (Burrow is burrow1 OR ...) */
@@ -662,6 +690,13 @@
       var btn = $('#advbtn', tb), n = countRules(advTree) + (adv.group ? 1 : 0) + (adv.sort ? 1 : 0);
       btn.textContent = 'advanced filters' + (n ? ' (' + n + ')' : ''); btn.classList.toggle('on', !!n); btn.setAttribute('aria-expanded', String(adv.open));
       var w = $('#advwords', advp); if (w) w.textContent = advTree ? describe(advTree, true) : '';
+      applyHighlights();
+      // the same colours on the conditions themselves, and the dashed line on what is sorted by
+      Array.prototype.forEach.call(advp.querySelectorAll('select[data-p="f"]'), function (sel) {
+        var r = nodeAt(sel.dataset.path), c = r && advRuleFilled(r) ? hlColors[r.f] : null;
+        sel.style.boxShadow = c ? 'inset 5px 0 0 ' + c : ''; sel.style.borderColor = c || '';
+      });
+      var so = $('#advsort', advp); if (so) so.style.outline = adv.sort ? '2px dashed ' + (adv.dir === 'desc' ? 'var(--alarm)' : '#2E9D43') : '';
     }
     function advRender() {
       advTree = prune(adv.root);
@@ -825,6 +860,7 @@
     function draw() {
       var now = nowS(), uids = Object.keys(S.bins), shown = 0;
       var groups = {}, cursors = {}, lastGroup = null;
+      applyHighlights();
       function place(parent, node, after) {       // put node right after `after` (or first) only if it is not already there
         if (node.parentNode !== parent || node.previousElementSibling !== after) parent.insertBefore(node, after ? after.nextSibling : parent.firstChild);
       }
