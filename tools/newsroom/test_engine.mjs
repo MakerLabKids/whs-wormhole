@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
-for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-papers.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
 const News = globalThis.News;
 const TH = JSON.parse(fs.readFileSync(path.join(DIR, 'thresholds.json'), 'utf8'));
 let fails = 0;
@@ -73,7 +73,7 @@ ok('states: a bin heard 3 h ago is silent', bins.find((b) => b.bin === 39).silen
 ok('states: a bin whose probes both stopped', st(43, 'soil_t') === 'stopped' && st(43, 'moist') === 'stopped', st(43, 'soil_t') + ' ' + st(43, 'moist'));
 const story = (n) => News.binStory(bins.find((b) => b.bin === n), ctx);
 const s38 = story(38);
-ok('a stopped air sensor is one story, not three', s38.topic === 'air_t:stopped' && !s38.more.some((x) => /air sensor|humidity|barometer|pressure/i.test(x)), s38.headline + ' | ' + s38.more.join(' / '));
+ok('a stopped air sensor is one story, not three', (s38.topic === 'air_t:stopped' || s38.topic === 'combo:air-gone-soil-ok') &&!s38.more.some((x) => /air sensor|humidity|barometer|pressure/i.test(x)), s38.headline + ' | ' + s38.more.join(' / '));
 ok('hot + wet together tell the combination story', story(42).topic === 'combo:hot-and-wet', story(42).topic);
 ok('both probes stopped: the "lost underground" story', story(43).topic === 'combo:lost-underground', story(43).topic);
 ok('a silent bin gets the silent story', story(39).topic === 'silent' && /Team 39/.test(story(39).lede));

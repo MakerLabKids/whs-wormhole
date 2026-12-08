@@ -429,7 +429,7 @@
     try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path, key: key || '' }), keepalive: true }).catch(function () { }); } catch (e) { }
   }
   /* the newspapers load their own scripts the first time they are opened (the rest of the site never needs them) */
-  var NEWS_FILES = ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-papers.js', 'copy-fillers.js', 'copy-fillers2.js', 'art.js', 'page.js'];
+  var NEWS_FILES = ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-fillers.js', 'copy-fillers2.js', 'art.js', 'page.js'];
   var newsLoading = null;
   function loadNews() {
     if (newsLoading) return newsLoading;
