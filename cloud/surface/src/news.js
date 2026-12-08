@@ -1,0 +1,125 @@
+// The newspaper's data: each bin's day, summed up. GET /api/news (open, like the wall).
+//   {ok, tz, today: "YYYY-MM-DD", days: [today, yesterday, ... 7 in all],
+//    bins: {uid: {"YYYY-MM-DD": {metric: {min, avg, max, n, tmin, tmax, g}}}}}
+// metric: air_t air_h air_p soil_t moist surface light sound (as web/dash/news/engine.js names
+// them); tmin / tmax: when (unix s) the day's lowest / highest came; g: readings that were glitches
+// (a probe off the board, a sensor's error value), left out of min / avg / max.
+// Days are school days in the school's time zone. Today is summed from the 5-minute rollups as
+// they arrive; a finished day is summed once and kept (bin_days), so the week costs a few hundred
+// rows to read, not tens of thousands. The whole answer is cached for NEWS_TTL_S.
+import { json, now } from "./util.js";
+
+export const TZ = "America/New_York";
+const NEWS_TTL_S = 600, DAYS = 7;
+const CACHE_KEY = "https://surface.internal/news";
+
+// the rollup's keys -> the paper's metrics ("in" before "out": a board with both reports the inside)
+const KEYS = [["in_temp_c", "air_t"], ["out_temp_c", "air_t"], ["in_hum_pct", "air_h"], ["out_hum_pct", "air_h"],
+  ["in_press_hpa", "air_p"], ["out_press_hpa", "air_p"], ["probe_temps_c_0", "soil_t"], ["probe_temps_c_1", "soil_t"],
+  ["moist1_pct", "moist"], ["moist2_pct", "moist"], ["surface_mm", "surface"], ["light_pct", "light"], ["sound_pct", "sound"]];
+// the same glitch rules as tools/newsroom/thresholds.py and the engine
+export const GLITCH = {
+  moist: (v) => v >= 99.95 || v <= 0.5, soil_t: (v) => v <= -50 || v >= 45 || v === 85, air_t: (v) => v <= -30 || v >= 55,
+  air_h: (v) => v < 0 || v > 100, air_p: (v) => v < 850 || v > 1090, surface: (v) => v <= 0 || v >= 2000,
+  light: (v) => v < 0 || v > 100, sound: (v) => v < 0 || v > 100,
+};
+
+// local date (YYYY-MM-DD) of a moment, and the moment a local date starts
+export function localDay(t, tz = TZ) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t * 1000));
+}
+export function dayStart(day, tz = TZ) {
+  // the UTC moment of local midnight: try the offsets a day can have and keep the one that is that date at 00:00
+  const [y, m, d] = day.split("-").map(Number);
+  for (let off = -14; off <= 14; off++) {
+    const t = Date.UTC(y, m - 1, d, 0, 0, 0) / 1000 - off * 3600;
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(t * 1000));
+    const get = (k) => parts.find((p) => p.type === k).value;
+    if (`${get("year")}-${get("month")}-${get("day")}` === day && get("hour") === "00" && get("minute") === "00") return t;
+  }
+  return Date.UTC(y, m - 1, d) / 1000;
+}
+export function nextDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d) + 86400000).toISOString().slice(0, 10);
+}
+export function prevDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d) - 86400000).toISOString().slice(0, 10);
+}
+
+// sum up rollup rows [{uid, ts, data}] into {uid: {metric: stats}}
+export function summarise(rows) {
+  const acc = {};
+  for (const r of rows) {
+    let d; try { d = typeof r.data === "string" ? JSON.parse(r.data) : r.data; } catch (e) { continue; }
+    if (!d || typeof d !== "object") continue;
+    const seen = {};
+    for (const [k, m] of KEYS) {
+      const b = d[k];
+      if (!Array.isArray(b) || b.length < 4) continue;
+      if (m.startsWith("air_") && seen[m] === "in") continue;           // the inside sensor wins over the outside one
+      seen[m] = k.startsWith("in_") ? "in" : "any";
+      const [mn, av, mx, n] = b.map(Number);
+      const s = ((acc[r.uid] = acc[r.uid] || {})[m] = acc[r.uid][m] || { min: null, max: null, sum: 0, n: 0, tmin: null, tmax: null, g: 0 });
+      if (!isFinite(av) || GLITCH[m](av)) { s.g += n || 1; continue; }
+      if (s.min === null || mn < s.min) { s.min = mn; s.tmin = r.ts; }
+      if (s.max === null || mx > s.max) { s.max = mx; s.tmax = r.ts; }
+      s.sum += av * (n || 1); s.n += n || 1;
+    }
+  }
+  const out = {};
+  for (const [uid, ms] of Object.entries(acc)) {
+    out[uid] = {};
+    for (const [m, s] of Object.entries(ms)) {
+      out[uid][m] = s.n ? { min: s.min, avg: Math.round((s.sum / s.n) * 100) / 100, max: s.max, n: s.n, tmin: s.tmin, tmax: s.tmax, g: s.g } : { n: 0, g: s.g };
+    }
+  }
+  return out;
+}
+
+async function rollupsBetween(env, t0, t1) {
+  return (await env.DB.prepare("SELECT uid, ts, data FROM rollups WHERE step = '5m' AND ts >= ?1 AND ts < ?2").bind(t0, t1).all()).results;
+}
+
+// a finished day: from bin_days, summed and kept the first time it is asked for
+async function pastDay(env, day) {
+  let rows;
+  try {
+    rows = (await env.DB.prepare("SELECT uid, data FROM bin_days WHERE day = ?1").bind(day).all()).results;
+  } catch (e) {
+    rows = null;                                           // no table yet: sum it every time (the cache still spares D1)
+  }
+  if (rows && rows.length) {
+    const out = {};
+    for (const r of rows) if (r.uid !== "*") { try { out[r.uid] = JSON.parse(r.data); } catch (e) { } }
+    return out;
+  }
+  const sum = summarise(await rollupsBetween(env, dayStart(day), dayStart(nextDay(day))));          // (a day can be 23 or 25 h long)
+  if (rows) {
+    const stmts = Object.entries(sum).map(([uid, ms]) => env.DB.prepare("INSERT OR REPLACE INTO bin_days (uid, day, data) VALUES (?1, ?2, ?3)").bind(uid, day, JSON.stringify(ms)));
+    stmts.push(env.DB.prepare("INSERT OR REPLACE INTO bin_days (uid, day, data) VALUES ('*', ?1, '{}')").bind(day));      // done, even with no bins
+    for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  }
+  return sum;
+}
+
+export async function newsData(env, t = now()) {
+  const today = localDay(t), days = [today];
+  while (days.length < DAYS) days.push(prevDay(days[days.length - 1]));
+  const bins = {};
+  const put = (day, sums) => { for (const [uid, ms] of Object.entries(sums)) (bins[uid] = bins[uid] || {})[day] = ms; };
+  put(today, summarise(await rollupsBetween(env, dayStart(today), t + 60)));
+  for (const day of days.slice(1)) put(day, await pastDay(env, day));
+  return { ok: true, tz: TZ, today, days, bins };
+}
+
+export async function apiNews(request, env, ctx) {
+  const cache = caches.default;
+  const hit = await cache.match(CACHE_KEY);
+  if (hit) return hit;
+  const resp = json(await newsData(env), 200, { "cache-control": `public, max-age=${NEWS_TTL_S}` });
+  const put = cache.put(CACHE_KEY, resp.clone());
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
+  return resp;
+}

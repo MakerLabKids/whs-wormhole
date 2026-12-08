@@ -340,3 +340,12 @@ INSERT OR IGNORE INTO bin_parts (uid, part, first_ok)
   UNION ALL SELECT uid, 'DS18B20 bus (GP22)', ds18 FROM h WHERE ds18 IS NOT NULL
   UNION ALL SELECT uid, 'VL53L0X compaction (0x29)', vl53 FROM h WHERE vl53 IS NOT NULL
   UNION ALL SELECT uid, 'moisture probe (GP26)', moist FROM h WHERE moist IS NOT NULL;
+
+-- The newspaper's finished days (src/news.js): each bin's day summed up once, so a week of history
+-- costs a few hundred rows. uid '*' marks a day as done even when no bin reported.
+CREATE TABLE IF NOT EXISTS bin_days (
+  uid  TEXT NOT NULL,
+  day  TEXT NOT NULL,          -- YYYY-MM-DD in the school's time zone
+  data TEXT NOT NULL,          -- JSON {metric: {min, avg, max, n, tmin, tmax, g}}
+  PRIMARY KEY (day, uid)
+);
