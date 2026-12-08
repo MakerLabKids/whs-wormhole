@@ -85,6 +85,9 @@
   /* a top story's picture: a feature picture that fits its mood (news/art/features.json), else layered art */
   function picture(st, ctx, feature) {
     var mood = st.mood || 'happy', fits = feature ? (cache.featureList || []).filter(function (f) { return f.moods.indexOf(mood) >= 0; }) : [];
+    // one in the paper's own style first (news/art/PROMPTS-STYLES.md), else one in any style
+    var own = fits.filter(function (f) { return f.style === curStyle[0]; });
+    if (own.length) fits = own;
     if (fits.length) {
       var f = fits[hash(st.uid + ctx.today) % fits.length];
       return '<img class="np-feature" src="/news/art/features/' + encodeURIComponent(f.file) + '" alt="' + E(f.alt || st.headline) + '" loading="lazy">';

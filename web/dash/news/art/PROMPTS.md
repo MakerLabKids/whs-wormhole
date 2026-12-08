@@ -1,5 +1,10 @@
 # Feature pictures for the newspapers
 
+**See also `PROMPTS-STYLES.md`: 100 ready-to-paste prompts, one for every picture style (cartoon, stick
+figure, gross-out sticker, neon future, cave painting) and story mood, with file names and the
+features.json line for each. A paper prefers a feature picture in its own style.** The 20 below are
+one-off showpieces in other styles.
+
 The papers draw their own pictures in layers (news/art.js), so they always have one. A **feature
 picture** is a finished piece of art used instead for a **top story** whose mood it fits. Twenty, each
 in a different style, keeps the front pages surprising.

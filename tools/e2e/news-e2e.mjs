@@ -187,6 +187,22 @@ await page.close();
   ok('(and the browser fetched it)', asked);
   await p2.close();
 }
+// ---- with feature pictures in several styles, a paper uses one in its own style
+{
+  const ALL = ['hot', 'warm', 'happy', 'cool', 'cold', 'missing', 'confused', 'soggy', 'damp', 'thirsty', 'parched', 'stormy', 'sunny', 'hungry', 'full', 'curious', 'steamy', 'panic', 'sleepy', 'win'];
+  const ctx3 = await browser.newContext({ viewport: { width: 1300, height: 1000 } });
+  await ctx3.route('**/news/art/features.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ features: ['cartoon', 'stick', 'sticker', 'neon', 'cave'].map((s) => ({ file: s + '-x.png', style: s, moods: ALL, alt: s })) }) }));
+  await ctx3.route('**/news/art/features/*.png', (r) => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  const p4 = await open('/news/world', ctx3);
+  ok('the World Worm (neon) uses the neon feature picture', (await p4.$eval('.np-cover img.np-feature', (i) => i.getAttribute('alt'))) === 'neon');
+  const firstClass = await p4.$$eval('#np-pick option', (o) => o.map((x) => x.value).filter((v) => v !== 'world' && v !== 'unclaimed')[0]);
+  await p4.selectOption('#np-pick', firstClass); await p4.waitForTimeout(400);
+  const seen = await p4.evaluate(() => { const th = (document.querySelector('.np').className.match(/theme-(\w+)/) || [])[1]; const P = (window.News && window.News.copy.papers || []).find((p) => p.theme === th);
+    return { th, art: P ? P.art : null, n: window.News ? window.News.copy.papers.length : -1, cls: document.querySelector('.np').className }; });
+  const got = await p4.$eval('.np-cover img.np-feature', (i) => i.getAttribute('alt')).catch(() => 'no feature');
+  ok('a class paper uses the feature picture in its own style', !!seen.art && got === seen.art[0], JSON.stringify(seen) + ' got ' + got);
+  await p4.close();
+}
 
 // ---- a phone: one column, nothing wider than the screen
 {
