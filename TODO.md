@@ -16,7 +16,8 @@ per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334
 - [x] 12-07 afternoon: Surface deployed, burrow0/1/2/3 on bb6f8f7, Pico release 2bfba4a on all reporting
       bins but 38 (bin 73 took a few minutes; it is fine).
 - [ ] Human, evening of 12-07, in this order (everything is built, tested and pushed, commit 3b3d50c):
-      1. `cd cloud/surface && npx wrangler d1 execute wormhole --remote --file schema.sql` (table db_cost)
+      1. `cd cloud/surface && npx wrangler d1 execute wormhole --remote --file schema.sql` (tables db_cost and,
+         since the evening, wall_filters: run it AGAIN before publishing a quick filter)
       2. `npx wrangler deploy` (meter, standing alerts, router alerts that end, wall parts 4/4, Devices rows)
       3. Devices, rollout, the human's rule (2 or 3 Burrows, then the bins, one Burrow kept on the old code
          as a fallback): burrow2 and burrow3 first (no bins on them: they prove the build), then burrow0
