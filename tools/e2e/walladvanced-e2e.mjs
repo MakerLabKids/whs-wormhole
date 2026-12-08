@@ -45,24 +45,24 @@ const sorted = async () => (await shown()).slice().sort();
 const groups = () => page.$$eval('.wall .group', (gs) => gs.filter((g) => !g.hidden).map((g) => g.querySelector('h2').textContent.trim() + ': ' +
   Array.from(g.querySelectorAll('.tile')).filter((t) => !t.hidden).map((t) => t.querySelector('.team').textContent.replace('Bin ', '')).join(' ')));
 const setRule = async (i, f, op, a, b) => {
-  await page.selectOption('.advrow select[data-i="' + i + '"][data-p="f"]', f);
-  await page.selectOption('.advrow select[data-i="' + i + '"][data-p="op"]', op);
-  const A = '.advrow [data-i="' + i + '"][data-p="a"]';
+  await page.selectOption('.advrow select[data-path="' + i + '"][data-p="f"]', f);
+  await page.selectOption('.advrow select[data-path="' + i + '"][data-p="op"]', op);
+  const A = '.advrow [data-path="' + i + '"][data-p="a"]';
   if (a !== undefined) { if (await page.$eval(A, (e) => e.tagName) === 'SELECT') await page.selectOption(A, a); else await page.fill(A, String(a)); }
-  if (b !== undefined) await page.fill('.advrow [data-i="' + i + '"][data-p="b"]', String(b));
+  if (b !== undefined) await page.fill('.advrow [data-path="' + i + '"][data-p="b"]', String(b));
 };
 
 ok('the panel is closed to start with, every bin shown', (await page.$eval('.advp', (e) => e.hidden)) && (await shown()).length === 6);
 await page.click('#advbtn');
 ok('it opens and says there are no conditions', /no conditions yet/.test(await page.textContent('.advp')));
-const fieldLabels = async () => { await page.click('#advadd'); return page.$$eval('.advrow select[data-p="f"] option', (o) => o.map((x) => x.textContent)); };
+const fieldLabels = async () => { await page.click('#advadd'); return page.$$eval('.advrow select[data-path="0"][data-p="f"] option', (o) => o.map((x) => x.textContent)); };
 const labels = await fieldLabels();
 ok('the list of things to ask about', ['Burrow', 'time since last reading', 'soil temp (any probe)', 'air temp', 'Wi-Fi signal', 'code version', 'status', 'period'].every((l) => labels.includes(l)), labels.join(' | '));
 ok('a condition not filled in yet hides nothing', (await shown()).length === 6);
 
 // which Burrow
 await setRule(0, 'burrow', 'is');
-const burrows = await page.$$eval('.advrow select[data-i="0"][data-p="a"] option', (o) => o.map((x) => x.textContent));
+const burrows = await page.$$eval('.advrow select[data-path="0"][data-p="a"] option', (o) => o.map((x) => x.textContent));
 ok('the Burrows offered are the ones the bins report through', burrows.join() === 'choose…,burrow0,burrow1', burrows.join());
 await setRule(0, 'burrow', 'is', 'burrow1');
 ok('Burrow is burrow1', (await sorted()).join() === 'Bin 32,Bin 33,Bin 34', (await sorted()).join());
@@ -99,16 +99,16 @@ await page.selectOption('#advmatch', 'any');
 ok('any of: soil above 20 OR burrow0', (await sorted()).join() === 'Bin 31,Bin 32,Bin 33,Bin 34,Bin 35,Bin 36', (await sorted()).join());
 await setRule(0, 'soil', 'gt', 28);
 ok('any of: soil above 28 OR burrow0', (await sorted()).join() === 'Bin 31,Bin 34,Bin 35,Bin 36', (await sorted()).join());
-await page.click('.advrow button[data-del="1"]');
+await page.click('.advrow button[data-act="del"][data-path="1"]');
 ok('removing a condition', (await sorted()).join() === 'Bin 34', (await sorted()).join());
-await page.click('.advrow button[data-del="0"]');
+await page.click('.advrow button[data-act="del"][data-path="0"]');
 ok('and the last one: all bins again', (await shown()).length === 6);
 
 // typing keeps the cursor in the box (the panel is not rebuilt under the fingers)
 await page.click('#advadd'); await setRule(0, 'since', 'gt');
 await page.click('.advrow input[data-p="a"]'); await page.keyboard.type('30');
 ok('typing a number: the box keeps the cursor and the wall follows', (await page.evaluate(() => document.activeElement && document.activeElement.dataset.p)) === 'a' && (await sorted()).join() === 'Bin 36');
-await page.click('.advrow button[data-del="0"]');
+await page.click('.advrow button[data-act="del"][data-path="0"]');
 
 // group and sort
 ok('grouped by class and period as usual', (await groups()).join(' / ') === 'Period 1: 31 32 / Period 2: 33 34 / Period 3: 35 36', (await groups()).join(' / '));

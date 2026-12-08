@@ -529,7 +529,7 @@
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
     ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
-    var filter = { q: '', room: '', period: '', stat: '', has: '', seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
+    var filter = { q: '', room: '', period: '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
     var tiles = {};   // uid -> {a, sig, group}
     var tb = el('div', 'toolbar');
     tb.innerHTML = '<label class="sr-only" for="look">look</label><select id="look" title="How the wall looks: the standard tiles, or one of the mission-control skins for a big screen">' +
@@ -542,29 +542,93 @@
       [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fhas">sensor</label><select id="fhas" title="Show only the bins whose board is sending this reading right now. The number is how many bins have it.">' +
       '<option value="">any sensor</option>' + SENSORS.map(function (s) { return '<option value="' + s[0] + '">has ' + s[1] + '</option>'; }).join('') + '</select>' +
+      '<label class="sr-only" for="fquick">quick filter</label><select id="fquick" hidden title="Ready-made filters, made by the admin"></select>' +
       '<button type="button" class="btn ghost sm" id="advbtn" aria-expanded="false" title="Conditions on anything a bin reports, and how to group and sort the wall">advanced filters</button>' +
       '<span class="hint" id="shown"></span></span>';
     var statbar = el('div', 'statbar'); statbar.setAttribute('aria-label', 'bins on the air'); main.appendChild(statbar);
     main.appendChild(tb);
     /* ---- advanced filters: conditions picked from lists, match all or any, group by, sort by.
        Kept on this browser. They work together with the quick filters above (both must pass). */
+    /* adv.root is a tree: a group {type:'group', op:'all'|'any', not, items:[...]} of conditions
+       {f, op, a, b, not} and of groups (the parentheses). NOT turns a condition or a whole group
+       round. A condition not filled in yet, and a group with nothing filled in, count for nothing. */
+    function newGroup(op) { return { type: 'group', op: op || 'all', not: false, items: [] }; }
+    function cleanNode(n, depth) {
+      if (!n || typeof n !== 'object') return null;
+      if (n.type === 'group') {
+        if (depth > 6) return null;
+        return { type: 'group', op: n.op === 'any' ? 'any' : 'all', not: !!n.not, items: (Array.isArray(n.items) ? n.items : []).map(function (x) { return cleanNode(x, depth + 1); }).filter(Boolean) };
+      }
+      var f = wallField(n.f); if (!f) return null;
+      var ops = WALL_OPS[f.type].map(function (o) { return o[0]; });
+      return { f: n.f, op: ops.indexOf(n.op) >= 0 ? n.op : ops[0], a: n.a == null ? '' : String(n.a), b: n.b == null ? '' : String(n.b), not: !!n.not };
+    }
+    function cleanDef(j) {
+      var d = { root: newGroup('all'), group: '', sort: '', dir: 'asc' };
+      if (!j || typeof j !== 'object') return d;
+      if (j.root) d.root = cleanNode(j.root, 0) || newGroup('all');
+      else if (Array.isArray(j.rules)) { d.root = cleanNode({ type: 'group', op: j.match === 'any' ? 'any' : 'all', items: j.rules }, 0); }   // the flat list of the first version
+      if (d.root.type !== 'group') d.root = { type: 'group', op: 'all', not: false, items: [d.root] };
+      d.group = j.group === 'none' || wallField(j.group) ? j.group : '';
+      d.sort = wallField(j.sort) ? j.sort : '';
+      d.dir = j.dir === 'desc' ? 'desc' : 'asc';
+      return d;
+    }
     var adv = (function () {
-      var d = { open: false, match: 'all', rules: [], group: '', sort: '', dir: 'asc' };
-      try { var j = JSON.parse(localStorage.getItem('dash.adv') || 'null'); if (j && Array.isArray(j.rules)) { for (var k in d) if (j[k] !== undefined) d[k] = j[k]; } } catch (x) { }
-      d.rules = d.rules.filter(function (r) { return r && wallField(r.f); });
-      if (d.group && d.group !== 'none' && !wallField(d.group)) d.group = '';
-      if (d.sort && !wallField(d.sort)) d.sort = '';
+      var j = null; try { j = JSON.parse(localStorage.getItem('dash.adv') || 'null'); } catch (x) { }
+      var d = cleanDef(j); d.open = !!(j && j.open);
       return d;
     })();
     function advSave() { try { localStorage.setItem('dash.adv', JSON.stringify(adv)); } catch (x) { } }
-    function advRulesSet() { return adv.rules.filter(function (r) { var f = wallField(r.f); return f && (r.op === 'has' && f.type === 'num' || r.op === 'none' || (r.a != null && String(r.a).trim() !== '')); }).length; }
-    function advActive() { return advRulesSet() > 0 || !!adv.group || !!adv.sort; }
-    function advOk(e, now) {
-      if (!adv.rules.length) return true;
-      var oks = adv.rules.map(function (r) { return wallRuleOk(r, e, now); });
-      return adv.match === 'any' && advRulesSet() > 0 ? adv.rules.some(function (r, i) { return oks[i] && advRuleFilled(r); }) : oks.every(Boolean);
-    }
     function advRuleFilled(r) { var f = wallField(r.f); return !!f && ((f.type === 'num' && (r.op === 'has' || r.op === 'none')) || (r.a != null && String(r.a).trim() !== '' && (r.op !== 'between' || (r.b != null && String(r.b).trim() !== '')))); }
+    /* the tree with everything unfinished left out; null when nothing is left */
+    function prune(n) {
+      if (n.type !== 'group') return advRuleFilled(n) ? n : null;
+      var items = n.items.map(prune).filter(Boolean);
+      return items.length ? { type: 'group', op: n.op, not: n.not, items: items } : null;
+    }
+    function evalNode(n, e, now) {
+      var v = n.type === 'group' ? (n.op === 'any' ? n.items.some(function (x) { return evalNode(x, e, now); }) : n.items.every(function (x) { return evalNode(x, e, now); })) : wallRuleOk(n, e, now);
+      return n.not ? !v : v;
+    }
+    function countRules(n) { return !n ? 0 : n.type === 'group' ? n.items.reduce(function (a, x) { return a + countRules(x); }, 0) : 1; }
+    var advTree = prune(adv.root);          // what is applied: worked out again whenever the panel changes
+    function advOk(e, now) { return !advTree || evalNode(advTree, e, now); }
+    /* in words, with the parentheses: soil moisture is exactly 100 AND NOT (Burrow is burrow1 OR ...) */
+    function describe(n, top) {
+      if (!n) return '';
+      if (n.type !== 'group') {
+        var f = wallField(n.f), opl = (WALL_OPS[f.type].filter(function (o) { return o[0] === n.op; })[0] || [])[1] || n.op;
+        var val = f.type === 'num' ? (n.op === 'has' || n.op === 'none' ? '' : ' ' + n.a + (n.op === 'between' ? ' and ' + n.b : '') + (f.unit ? ' ' + f.unit : '')) : ' ' + (f.type === 'text' ? '"' + n.a + '"' : n.a);
+        return (n.not ? 'NOT ' : '') + f.label + ' ' + opl + val;
+      }
+      var inner = n.items.map(function (x) { return describe(x, false); }).join(n.op === 'any' ? ' OR ' : ' AND ');
+      return n.not ? 'NOT (' + inner + ')' : (top || n.items.length < 2 ? inner : '(' + inner + ')');
+    }
+    function nodeAt(path) { var n = adv.root; if (path) path.split('.').forEach(function (i) { n = n && n.items ? n.items[Number(i)] : null; }); return n; }
+    function parentOf(path) { var parts = path.split('.'), i = Number(parts.pop()); return [nodeAt(parts.join('.')), i]; }
+    /* saved on this browser, by name; and the ones an admin published for everyone (the quick filters) */
+    var savedFilters = (function () { try { var j = JSON.parse(localStorage.getItem('dash.adv.saved') || '[]'); return Array.isArray(j) ? j.filter(function (x) { return x && x.name && x.def; }) : []; } catch (x) { return []; } })();
+    function savedStore() { try { localStorage.setItem('dash.adv.saved', JSON.stringify(savedFilters)); } catch (x) { } }
+    var published = [], quickTree = null;
+    function setQuick(name) {
+      filter.quick = name || '';
+      var f = published.filter(function (x) { return x.name === filter.quick; })[0];
+      quickTree = f ? prune(cleanDef(f.def).root) : null;
+      if (!f) filter.quick = '';
+      try { localStorage.setItem('dash.quick', filter.quick); } catch (x) { }
+      var sel = $('#fquick', tb); if (sel) sel.value = filter.quick;
+    }
+    function drawQuick() {
+      var sel = $('#fquick', tb);
+      sel.hidden = !published.length;
+      sel.innerHTML = '<option value="">quick filter…</option>' + published.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc(x.name) + '</option>'; }).join('');
+      setQuick(filter.quick);
+    }
+    function loadPublished() {
+      if (S.local) return;
+      api('/api/filters').then(function (j) { published = (j && j.filters) || []; drawQuick(); advRender(); draw(); }).catch(function () { });
+    }
     var advp = el('div', 'card advp'); advp.hidden = true; main.appendChild(advp);
     function advChoices(f) {
       var now = nowS(), seen = {};
@@ -572,50 +636,109 @@
       return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
     }
     function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (String(v) === String(cur == null ? '' : cur) ? ' selected' : '') + '>' + esc(label) + '</option>'; }
-    function advRender() {
-      var btn = $('#advbtn', tb), n = advRulesSet() + (adv.group ? 1 : 0) + (adv.sort ? 1 : 0);
+    function notBtn(n, path) { return '<button type="button" class="btn sm notbtn ' + (n.not ? 'on' : 'ghost') + '" data-act="not" data-path="' + path + '" aria-pressed="' + !!n.not + '" title="NOT: turn this ' + (n.type === 'group' ? 'whole group' : 'condition') + ' round">NOT</button> '; }
+    function ruleHTML(r, path) {
+      var f = wallField(r.f), ops = WALL_OPS[f.type], val = '', at = ' data-path="' + path + '"';
+      if (f.type === 'choice') { var ch = advChoices(f); if (r.a && ch.indexOf(r.a) < 0) ch.unshift(r.a); val = '<select' + at + ' data-p="a" aria-label="value"><option value="">choose…</option>' + ch.map(function (c) { return opt(c, c, r.a); }).join('') + '</select>'; }
+      else if (f.type === 'text') val = '<input type="text"' + at + ' data-p="a" aria-label="text" value="' + esc(r.a || '') + '" placeholder="text">';
+      else if (r.op !== 'has' && r.op !== 'none') val = '<input type="number" step="any"' + at + ' data-p="a" aria-label="value" value="' + esc(r.a == null ? '' : r.a) + '">' +
+        (r.op === 'between' ? ' and <input type="number" step="any"' + at + ' data-p="b" aria-label="second value" value="' + esc(r.b == null ? '' : r.b) + '">' : '') + (f.unit ? ' <span class="muted">' + esc(f.unit) + '</span>' : '');
+      return '<div class="advrow" data-node="' + path + '">' + notBtn(r, path) + '<select' + at + ' data-p="f" aria-label="what">' + WALL_FIELDS.map(function (x) { return opt(x.k, x.label, r.f); }).join('') + '</select> ' +
+        '<select' + at + ' data-p="op" aria-label="how">' + ops.map(function (o) { return opt(o[0], o[1], r.op); }).join('') + '</select> ' + val +
+        ' <button type="button" class="btn ghost sm" data-act="del" data-path="' + path + '" title="remove this condition" aria-label="remove this condition">✕</button></div>';
+    }
+    function groupHTML(g, path, depth) {
+      var kids = g.items.map(function (x, i) { var p = path === '' ? String(i) : path + '.' + i; return x.type === 'group' ? groupHTML(x, p, depth + 1) : ruleHTML(x, p); }).join('');
+      var head = depth === 0 ? '<b>Show the bins where</b> ' : '';
+      return '<div class="advgroup' + (depth ? ' nested' : '') + (g.not ? ' negated' : '') + '" data-node="' + path + '">' +
+        '<div class="advhead">' + (depth ? notBtn(g, path) : '') + head +
+        '<select data-path="' + path + '" data-p="gop" aria-label="all or any"' + (depth === 0 ? ' id="advmatch"' : '') + '>' + opt('all', 'all of these are true (AND)', g.op) + opt('any', 'any of these is true (OR)', g.op) + '</select>' +
+        (depth ? ' <button type="button" class="btn ghost sm" data-act="del" data-path="' + path + '" title="remove this group and what is in it" aria-label="remove this group">✕ group</button>' : '') + '</div>' +
+        (kids || '<div class="muted advnone">' + (depth ? 'nothing in this group yet' : 'no conditions yet: every bin is shown') + '</div>') +
+        '<div class="advrow"><button type="button" class="btn sm" data-act="addrule" data-path="' + path + '"' + (depth === 0 ? ' id="advadd"' : '') + '>+ condition</button>' +
+        (depth < 4 ? ' <button type="button" class="btn ghost sm" data-act="addgroup" data-path="' + path + '">+ group ( … )</button>' : '') + '</div></div>';
+    }
+    function advBadge() {
+      var btn = $('#advbtn', tb), n = countRules(advTree) + (adv.group ? 1 : 0) + (adv.sort ? 1 : 0);
       btn.textContent = 'advanced filters' + (n ? ' (' + n + ')' : ''); btn.classList.toggle('on', !!n); btn.setAttribute('aria-expanded', String(adv.open));
+      var w = $('#advwords', advp); if (w) w.textContent = advTree ? describe(advTree, true) : '';
+    }
+    function advRender() {
+      advTree = prune(adv.root);
       advp.hidden = !adv.open || !!look.value;       // a skin has its own wall: the panel belongs to the standard one
-      if (!adv.open) return;
-      var rows = adv.rules.map(function (r, i) {
-        var f = wallField(r.f), ops = WALL_OPS[f.type], val = '';
-        if (f.type === 'choice') val = '<select data-i="' + i + '" data-p="a" aria-label="value"><option value="">choose…</option>' + advChoices(f).map(function (c) { return opt(c, c, r.a); }).join('') + '</select>';
-        else if (f.type === 'text') val = '<input type="text" data-i="' + i + '" data-p="a" aria-label="text" value="' + esc(r.a || '') + '" placeholder="text">';
-        else if (r.op !== 'has' && r.op !== 'none') val = '<input type="number" step="any" data-i="' + i + '" data-p="a" aria-label="value" value="' + esc(r.a == null ? '' : r.a) + '">' +
-          (r.op === 'between' ? ' and <input type="number" step="any" data-i="' + i + '" data-p="b" aria-label="second value" value="' + esc(r.b == null ? '' : r.b) + '">' : '') + (f.unit ? ' <span class="muted">' + esc(f.unit) + '</span>' : '');
-        return '<div class="advrow"><select data-i="' + i + '" data-p="f" aria-label="what">' + WALL_FIELDS.map(function (x) { return opt(x.k, x.label, r.f); }).join('') + '</select> ' +
-          '<select data-i="' + i + '" data-p="op" aria-label="how">' + ops.map(function (o) { return opt(o[0], o[1], r.op); }).join('') + '</select> ' + val +
-          ' <button type="button" class="btn ghost sm" data-del="' + i + '" title="remove this condition" aria-label="remove this condition">✕</button></div>';
-      }).join('');
+      if (!adv.open) { advBadge(); return; }
       var groupable = WALL_FIELDS.filter(function (x) { return x.type === 'choice'; });
-      advp.innerHTML = '<div class="advhead"><b>Show the bins where</b> ' +
-        (adv.rules.length > 1 ? '<select id="advmatch" aria-label="all or any">' + opt('all', 'all of these are true', adv.match) + opt('any', 'any of these is true', adv.match) + '</select>' : '') +
-        '</div>' + (rows || '<div class="muted">no conditions yet: every bin is shown</div>') +
-        '<div class="advrow"><button type="button" class="btn sm" id="advadd">+ add a condition</button></div>' +
+      var isAdmin = !S.local && S.me && S.me.role === 'admin';
+      advp.innerHTML = groupHTML(adv.root, '', 0) +
+        '<div class="advwords muted" id="advwords" aria-live="polite"></div>' +
         '<div class="advrow advgs"><label>group by <select id="advgroup">' + opt('', 'class and period (as usual)', adv.group) + groupable.map(function (x) { return opt(x.k, x.label, adv.group); }).join('') + opt('none', 'nothing: one list', adv.group) + '</select></label> ' +
         '<label>sort by <select id="advsort">' + opt('', 'the usual order', adv.sort) + WALL_FIELDS.map(function (x) { return opt(x.k, x.label, adv.sort); }).join('') + '</select></label> ' +
         (adv.sort ? '<select id="advdir" aria-label="direction">' + opt('asc', 'lowest first (A to Z)', adv.dir) + opt('desc', 'highest first (Z to A)', adv.dir) + '</select> ' : '') +
-        '<button type="button" class="btn ghost sm" id="advclear">clear all</button></div>';
+        '<button type="button" class="btn ghost sm" id="advclear">clear all</button></div>' +
+        '<div class="advrow advgs"><label>my filters <select id="advmine"><option value="">' + (savedFilters.length ? 'open one…' : 'none saved yet') + '</option>' + savedFilters.map(function (x) { return opt(x.name, x.name, ''); }).join('') + '</select></label> ' +
+        '<button type="button" class="btn sm" id="advsaveas" title="Keep these conditions, grouping and sorting under a name, on this browser">save as…</button> ' +
+        (savedFilters.length ? '<button type="button" class="btn ghost sm" id="advforget" title="Remove one of my saved filters">remove one…</button> ' : '') + '</div>' +
+        (isAdmin ? '<div class="advrow advgs"><b>For everyone:</b> <button type="button" class="btn sm" id="advpublish" title="Make these conditions a quick filter in the dropdown above the wall, for everyone">publish as a quick filter…</button> ' +
+          (published.length ? '<span class="muted">published:</span> ' + published.map(function (x) { return '<span class="chip">' + esc(x.name) + ' <button type="button" class="btn ghost sm" data-unpub="' + esc(x.name) + '" title="take this quick filter away from everyone" aria-label="unpublish ' + esc(x.name) + '">✕</button></span>'; }).join(' ') : '<span class="muted">none published yet</span>') + '</div>' : '');
+      advBadge();
     }
-    function advChanged(rerender) { advSave(); if (rerender) advRender(); else { var btn = $('#advbtn', tb), n = advRulesSet() + (adv.group ? 1 : 0) + (adv.sort ? 1 : 0); btn.textContent = 'advanced filters' + (n ? ' (' + n + ')' : ''); btn.classList.toggle('on', !!n); } draw(); }
+    function advChanged(rerender) { advTree = prune(adv.root); advSave(); if (rerender) advRender(); else advBadge(); draw(); }
+    function currentDef() { return { root: JSON.parse(JSON.stringify(adv.root)), group: adv.group, sort: adv.sort, dir: adv.dir }; }
+    function applyDef(def) { var d = cleanDef(def); adv.root = d.root; adv.group = d.group; adv.sort = d.sort; adv.dir = d.dir; advChanged(true); }
     $('#advbtn', tb).onclick = function () { adv.open = !adv.open; advSave(); advRender(); };
+    $('#fquick', tb).onchange = function () { setQuick(this.value); draw(); };
     advp.addEventListener('click', function (ev) {
-      var t = ev.target;
-      if (t.id === 'advadd') { adv.rules.push({ f: 'since', op: 'gt', a: '', b: '' }); advChanged(true); }
-      else if (t.id === 'advclear') { adv.rules = []; adv.group = ''; adv.sort = ''; adv.dir = 'asc'; adv.match = 'all'; advChanged(true); }
-      else if (t.dataset && t.dataset.del !== undefined) { adv.rules.splice(Number(t.dataset.del), 1); advChanged(true); }
+      var t = ev.target.closest ? ev.target.closest('button') : null; if (!t || !advp.contains(t)) return;
+      var act = t.dataset.act, path = t.dataset.path;
+      if (act === 'addrule') { nodeAt(path).items.push({ f: 'since', op: 'gt', a: '', b: '', not: false }); advChanged(true); }
+      else if (act === 'addgroup') { var g = newGroup(nodeAt(path).op === 'all' ? 'any' : 'all'); g.items.push({ f: 'since', op: 'gt', a: '', b: '', not: false }); nodeAt(path).items.push(g); advChanged(true); }
+      else if (act === 'del') { var pi = parentOf(path); pi[0].items.splice(pi[1], 1); advChanged(true); }
+      else if (act === 'not') { var n = nodeAt(path); n.not = !n.not; advChanged(true); }
+      else if (t.id === 'advclear') { adv.root = newGroup('all'); adv.group = ''; adv.sort = ''; adv.dir = 'asc'; advChanged(true); }
+      else if (t.id === 'advsaveas') {
+        if (!advTree && !adv.group && !adv.sort) { tell('There is nothing to save yet: add a condition, a grouping or a sorting first.', { title: 'An empty filter' }); return; }
+        askText('A name for this filter. It is kept on this browser; the same name again replaces the old one.', '', { title: 'Save this filter', ok: 'Save' }).then(function (name) {
+          name = (name || '').trim().slice(0, 60); if (!name) return;
+          savedFilters = savedFilters.filter(function (x) { return x.name !== name; }).concat([{ name: name, def: currentDef() }]).sort(function (a, b) { return a.name.localeCompare(b.name); });
+          savedStore(); advRender();
+        });
+      }
+      else if (t.id === 'advforget') {
+        askText('Which one? Type its name:\n\n' + savedFilters.map(function (x) { return x.name; }).join('\n'), '', { title: 'Remove a saved filter', ok: 'Remove' }).then(function (name) {
+          name = (name || '').trim(); if (!name) return;
+          var n0 = savedFilters.length; savedFilters = savedFilters.filter(function (x) { return x.name.toLowerCase() !== name.toLowerCase(); });
+          if (savedFilters.length === n0) tell('No saved filter is called "' + name + '".', { title: 'Not found' });
+          savedStore(); advRender();
+        });
+      }
+      else if (t.id === 'advpublish') {
+        if (!advTree) { tell('Add at least one condition first: a quick filter is a set of conditions.', { title: 'Nothing to publish' }); return; }
+        askText('A name for the quick filter. Everyone gets it in the dropdown above the wall; the same name again replaces it.\n\nIt will show the bins where:\n' + describe(advTree, true), '', { title: 'Publish a quick filter', ok: 'Publish' }).then(function (name) {
+          name = (name || '').trim(); if (!name) return;
+          api('/api/admin/filters', { method: 'POST', body: { name: name, def: { root: adv.root } } }).then(function (j) { published = (j && j.filters) || []; drawQuick(); advRender(); })
+            .catch(function (e) { tell(e.message, { title: 'Not published', warn: true }); });
+        });
+      }
+      else if (t.dataset.unpub) {
+        var nm = t.dataset.unpub;
+        ask('"' + nm + '" leaves the quick filters for everyone.', { title: 'Unpublish this quick filter?', ok: 'Unpublish' }).then(function (yes) {
+          if (yes) api('/api/admin/filters?name=' + encodeURIComponent(nm), { method: 'DELETE' }).then(function (j) { published = (j && j.filters) || []; drawQuick(); advRender(); draw(); })
+            .catch(function (e) { tell(e.message, { title: 'That did not work', warn: true }); });
+        });
+      }
     });
     function advInput(ev) {
       var t = ev.target;
-      if (t.id === 'advmatch') { adv.match = t.value; return advChanged(false); }
       if (t.id === 'advgroup') { adv.group = t.value; return advChanged(false); }
       if (t.id === 'advsort') { adv.sort = t.value; return advChanged(true); }
       if (t.id === 'advdir') { adv.dir = t.value; return advChanged(false); }
-      if (!t.dataset || t.dataset.i === undefined) return;
-      var r = adv.rules[Number(t.dataset.i)], prop = t.dataset.p; if (!r) return;
-      if (prop === 'f') { r.f = t.value; r.op = WALL_OPS[wallField(r.f).type][0][0]; r.a = ''; r.b = ''; return advChanged(true); }
-      if (prop === 'op') { r.op = t.value; return advChanged(true); }
-      r[prop] = t.value; advChanged(false);          // a value being typed: the wall follows, the box keeps its cursor
+      if (t.id === 'advmine') { var sv = savedFilters.filter(function (x) { return x.name === t.value; })[0]; if (sv) applyDef(sv.def); return; }
+      if (!t.dataset || t.dataset.path === undefined) return;
+      var n = nodeAt(t.dataset.path), prop = t.dataset.p; if (!n) return;
+      if (prop === 'gop') { n.op = t.value; return advChanged(false); }
+      if (prop === 'f') { n.f = t.value; n.op = WALL_OPS[wallField(n.f).type][0][0]; n.a = ''; n.b = ''; return advChanged(true); }
+      if (prop === 'op') { n.op = t.value; return advChanged(true); }
+      n[prop] = t.value; advChanged(false);          // a value being typed: the wall follows, the box keeps its cursor
     }
     advp.addEventListener('input', advInput);
     if (!/^(recent|active|dropped)$/.test(filter.seen)) filter.seen = '';
@@ -678,7 +801,7 @@
       var k = b.getAttribute('data-stat');
       filter.stat = (k === 'all' || filter.stat === k) ? '' : k;
       if (filter.stat) {
-        filter.q = ''; filter.room = ''; filter.period = ''; filter.seen = ''; filter.has = '';
+        filter.q = ''; filter.room = ''; filter.period = ''; filter.seen = ''; filter.has = ''; setQuick('');
         $('#q', tb).value = ''; $('#froom', tb).value = ''; $('#fper', tb).value = ''; $('#fseen', tb).value = ''; $('#fhas', tb).value = '';
         try { localStorage.setItem('dash.seen', ''); } catch (x) { }
       }
@@ -688,6 +811,7 @@
     function visible(e, now, uid) {
       if (filter.stat && !inStat(e, uid, now)) return false;
       if (filter.has && !hasSensor(filter.has, e)) return false;
+      if (quickTree && !evalNode(quickTree, e, now)) return false;
       if (!advOk(e, now)) return false;
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
       if (filter.room && String(roomOf(e)) !== filter.room) return false;
@@ -796,6 +920,7 @@
     if (saved == null) { try { saved = localStorage.getItem('dash.skin') || ''; } catch (x) { saved = ''; } }
     setLook(saved);
     advRender();
+    loadPublished();
     return { onNow: draw, destroy: function () { clearInterval(tick); window.removeEventListener('resize', fitFrame); } };
   }
 
