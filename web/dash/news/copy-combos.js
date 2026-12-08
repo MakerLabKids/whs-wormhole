@@ -10,7 +10,7 @@
   function add(id, when, weight, mood, head, story) { C.push({ id: id, when: when, weight: weight, mood: mood, head: head, story: story }); }
 
   add('wet-below-dry-above', { moist: WET, air_h: DRY }, 55, 'curious',
-    ["{team}: Swamp Below, Desert Above", "The Two Climates of {team}", "{team} Bedding Soaked, Air Parched", "Mystery of the Dry Sky Over Wet {team}", "{team} Can't Decide What Weather It Is", "Split Personality at {team}", "{team}: Wet Feet, Dry Head"],
+    ["{team}: Swamp Below, Desert Above", "The Two Climates of {team}", "{team} Bedding Soaked, Air Parched", "Mystery of the Dry Sky Over Wet {team}", "{team} Can't Decide What Weather It Is", "{team}: Two Weathers, One Bin", "{team}: Wet Feet, Dry Head"],
     ["{team}'s bedding is wet ({moist}) but the air above it is dry ({air_h}). That usually means the lid is off: the damp air escapes into the room, while the water stays in the bedding. Put the lid back and the air will catch up.",
      "Two climates in one bin at {team}: soggy bedding ({moist}) and dry air ({air_h}). Water evaporates from the bedding all day, so if the air stays dry, something is letting it escape. Check the lid!",
      "{team} has a swamp under a desert. Bedding at {moist}, air at {air_h}. Investigators suspect an open lid, or a very fresh pour of water that hasn't had time to evaporate.",
@@ -37,7 +37,7 @@
      "Jungle report from {team}: {soil_t} and {moist}. In a real rainforest, fallen leaves rot in weeks for the same reason. Your bin is composting at top speed.",
      "{team}: hot ({soil_t}) and wet ({moist}). Sniff test! A sour smell means there's not enough air in the bedding.",
      "The bedding at {team} is steaming along at {soil_t} with {moist} moisture. Great for composting, risky for worms. Keep it fluffy.",
-     "Warm + wet = fast rot. {team} ({soil_t}, {moist}) is a compost speed demon today. Make sure the worms can still breathe."]);
+     "Warm + wet = fast rot. {team} ({soil_t}, {moist}) is a compost speed champion today. Make sure the worms can still breathe."]);
 
   add('hot-and-dry', { soil_t: HOT, moist: DRY }, 58, 'hot',
     ["{team} Bakes in the Sun", "Desert Heat at {team}", "{team}: Hot, Dry and Grumpy", "Sahara Conditions Reported in {team}", "{team} Worms Seek Shade and Water", "Dry Heat Grips {team}", "{team} Is a Toaster"],
@@ -50,7 +50,7 @@
      "Toaster conditions at {team} ({soil_t}, {moist}). Mist, shade, and a lid."]);
 
   add('cold-and-wet', { soil_t: COLD, moist: WET }, 55, 'soggy',
-    ["Cold Swamp at {team}", "{team}: Chilly and Soggy", "Bog Season Arrives at {team}", "{team} Worms Wear Wellies", "Mud Wrestling Cancelled at {team} Due to Cold", "{team}: Cold Feet, Wet Feet", "A Damp Chill Over {team}"],
+    ["Cold Swamp at {team}", "{team}: Chilly and Soggy", "Bog Season Arrives at {team}", "{team} Worms Wear Wellies", "Mud Pie Contest Cancelled at {team} Due to Cold", "{team}: Cold Feet, Wet Feet", "A Damp Chill Over {team}"],
     ["{team}'s bedding is cool ({soil_t}) and wet ({moist}). Cold slows the worms down, so they eat less, and uneaten food in wet bedding goes mouldy. Fewer feeds, more dry paper.",
      "Bog conditions at {team}: {soil_t}, {moist}. Cold, wet bedding is where mould is happiest. Check for fuzzy patches.",
      "{team} is a cold swamp ({soil_t}, {moist}). Cold water holds more oxygen than warm water. Small comfort for a worm in a puddle.",
@@ -210,11 +210,11 @@
      "{team}: the moisture probe reads {moist}. If it's in the bedding, check its wire; if it's not, put it back."]);
 
   add('fair-weather', { air_p: HOT, air_t: OK }, 20, 'sunny',
-    ["Fair Weather at {team}", "{team}: Clear Skies Ahead", "Sunny Disposition at {team}", "{team} Enjoys a High", "Picnic Weather at {team}", "{team} Barometer Smiles", "{team}: Settled and Pleasant"],
+    ["Fair Weather at {team}", "{team}: Clear Skies Ahead", "Sunny Disposition at {team}", "{team} Basks in Fair Weather", "Picnic Weather at {team}", "{team} Barometer Smiles", "{team}: Settled and Pleasant"],
     ["High pressure ({air_p}) and comfortable air ({air_t}) at {team}: settled, fair weather. A good day to be a worm.",
      "{team}: {air_p} and {air_t}. High pressure means sinking air, and sinking air means few clouds.",
      "Clear skies forecast at {team} ({air_p}).",
-     "{team} is enjoying a high ({air_p}) and pleasant air ({air_t}).",
+     "{team} sits under high pressure ({air_p}) with pleasant air ({air_t}).",
      "Settled weather at {team}: {air_p}, {air_t}.",
      "{team}'s barometer reads {air_p}: picnic weather (not for worms, they hate picnics).",
      "Fair and pleasant at {team} ({air_t})."]);

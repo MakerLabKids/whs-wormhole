@@ -46,7 +46,7 @@
      "{team}: too cold to finish dinner ({soil_t})."]);
 
   add('warm-and-hungry', { soil_t: HOT, surface: SINK }, 46, 'hungry',
-    ["Warm Worms, Empty Plates at {team}", "{team} Worms Eating Like Crazy", "{team}: Hot Appetites", "Feeding Frenzy at {team}", "{team} Worms Speed-Eat", "{team}: Warm and Ravenous", "Busy, Busy Worms at {team}"],
+    ["Warm Worms, Empty Plates at {team}", "{team} Worms Eating Up a Storm", "{team}: Hot Appetites", "Feeding Frenzy at {team}", "{team} Worms Speed-Eat", "{team}: Warm and Ravenous", "Busy, Busy Worms at {team}"],
     ["{team}'s bedding is warm ({soil_t}) and the surface is sinking ({surface}). Warm worms eat fast (their metabolism speeds up), so they've emptied their plates. Feed them, but keep an eye on the heat.",
      "Feeding frenzy at {team}: {soil_t}, {surface} to the surface. Worms in warm bedding can eat a lot more each day.",
      "{team}: warm and hungry ({soil_t}, {surface}). Time to feed.",
@@ -76,7 +76,7 @@
      "{team}: underground calm ({soil_t}, {moist}), overhead silence. Reconnect the air sensor."]);
 
   add('laser-gone-feeding-day', { surface: ['stopped'], moist: OK }, 78, 'missing',
-    ["{team} Laser Lost: How Hungry Are the Worms?", "{team} Can't Count Its Dinner", "{team}: Blind Lid, Happy Bedding", "Feeding Day Mystery at {team}", "{team} Laser Goes Dark", "{team}: Nobody Knows How Full It Is", "{team} Asks: Is It Feeding Day?"],
+    ["{team} Laser Lost: How Hungry Are the Worms?", "{team} Can't Count Its Dinner", "{team}: Laser Off, Bedding Happy", "Feeding Day Mystery at {team}", "{team} Laser Goes Dark", "{team}: Nobody Knows How Full It Is", "{team} Asks: Is It Feeding Day?"],
     ["The laser on {team}'s lid has stopped, so nobody knows how full the bin is. The bedding is fine ({moist}). Use a ruler today, then check the laser's wire.",
      "{team} can't see its own dinner: the laser stopped. Moisture's fine ({moist}). Open the lid and look!",
      "{team}'s lid laser has gone dark. Without it, the paper can't tell you if your worms are hungry. Lift the lid and judge for yourself.",

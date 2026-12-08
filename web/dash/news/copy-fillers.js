@@ -86,7 +86,7 @@
     "CORRECTION: The worm in last week's photo was not waving. Worms cannot wave.",
     "CORRECTION: We described a cocoon as 'egg-shaped'. It is lemon-shaped. The editor has been sent to compost.",
     "CORRECTION: Yesterday's 'Breaking News' was not breaking. It was bending, slightly.",
-    "CLARIFICATION: When we said the worms were 'unionising', we were joking. Probably.",
+    "CLARIFICATION: When we said the worms were 'planning a surprise party', we were joking. Probably.",
     "CORRECTION: Worms do not 'drink' water. They absorb it through their skin. Our reporter has been sent back to biology class."
   ];
   F.letter = [
@@ -102,7 +102,7 @@
     "Dear Editor, who keeps poking us with a moisture probe? — Personal Space Matters",
     "Dear Editor, I would like to thank the Burrow for always listening. — Fan Mail",
     "Dear Editor, why is it called a 'worm bin' and not a 'worm palace'? — Aspiring Royalty",
-    "Dear Editor, I saw light yesterday. I did not enjoy it. — Traumatised",
+    "Dear Editor, I saw light yesterday. I did not enjoy it. — Still Squinting",
     "Dear Editor, the cardboard this week has been excellent. Five stars. Would eat again. — Food Critic"
   ];
   F.joke = [
@@ -114,7 +114,7 @@
     "Why did the worm cross the road? To get to the other soil.",
     "How do worms keep up with the news? They read the Daily Dirt.",
     "What do you call a worm that tells jokes? A pun-worm. (Sorry.)",
-    "Why are worms bad at poker? They always show their whole body language.",
+    "Why are worms so good at hide and seek? They start the game already underground.",
     "What's a worm's favourite band? The Rolling Stones. Or anything with rocks.",
     "Why did the worm go to school? To improve its 'squirm-ulation'.",
     "What do worms do in a cornfield? They go in one ear and out the other.",
@@ -225,10 +225,10 @@
     "ADVERTISEMENT: Coffee Ground Café. Free refills for worms."
   ];
   /* Wormoscopes: a bin's sign comes from its number */
-  F.signs = ['The Wriggler', 'The Burrower', 'The Castings', 'The Cocoon', 'The Five Hearts', 'The Segment', 'The Clitellum', 'The Setae', 'The Gizzard', 'The Tunnel', 'The Peel', 'The Damp'];
+  F.signs = ['The Wriggler', 'The Burrower', 'The Castings', 'The Cocoon', 'The Five Hearts', 'The Segment', 'The Prostomium', 'The Setae', 'The Gizzard', 'The Tunnel', 'The Peel', 'The Damp'];
   F.horoscope = [
     "A new food source enters your life. Eat it slowly.", "Avoid bright lights today. (Every day, actually.)", "Someone will open your lid. Stay calm.",
-    "Your patience will be rewarded with a banana peel.", "A damp week ahead. This is good news.", "Romance is in the air. Also in the bedding.",
+    "Your patience will be rewarded with a banana peel.", "A damp week ahead. This is good news.", "Adventure is in the air. Also in the bedding.",
     "Dig deeper. The answers (and the cool soil) are down there.", "A stranger brings coffee grounds. Trust them.", "Today is a good day to turn over a new leaf. Then eat it.",
     "Your segments are aligned. Wriggle with confidence.", "Avoid citrus. You know why.", "A cocoon in your life is about to hatch.",
     "Lucky number: 5 (pairs of hearts).", "Big changes are coming: probably a fresh layer of bedding.", "Rest. Cold-blooded beings deserve naps.",

@@ -14,7 +14,7 @@
   var UNCLAIMED = 'unclaimed';
 
   var REPORTERS = ['Wendy Wriggle, Chief Soil Correspondent', 'Gary Gizzard, Weather Desk', 'Cassie Castings, Investigations', 'Sid Setae, Science Editor',
-    'Clementine Clitellum, Society Pages', 'Herb Humus, Senior Reporter', 'Polly Peel, Food Critic', 'Dr. Lumbricus, Our Man Underground', 'Tess Tunnel, Field Reporter',
+    'Clementine Cocoon, Society Pages', 'Herb Humus, Senior Reporter', 'Polly Peel, Food Critic', 'Dr. Lumbricus, Our Man Underground', 'Tess Tunnel, Field Reporter',
     'Morris Mucus, Sports Desk', 'Bea Burrow, Night Editor', 'Vera Vermis, Foreign Desk (the Other Bins)'];
 
   function hash(s) { return News.hash(s); }

@@ -10,11 +10,11 @@
 (function (N) {
   N.copy.sensors.surface = {
     head: {
-      xlo: ["{team} Bin Full to the Brim", "Mount Compost Rises in {team}", "{team} Bedding Reaches for the Sky", "Something Is Very Close to {team}'s Laser", "{team}: No Room at the Inn", "{team} Bin Overflowing at {v}", "Who's Standing on {team}'s Sensor?"],
+      xlo: ["{team} Bin Full to the Brim", "Mount Compost Rises in {team}", "{team} Bedding Reaches for the Sky", "Something Is Very Close to {team}'s Laser", "{team}: Packed to the Lid", "{team} Bin Overflowing at {v}", "Who's Standing on {team}'s Sensor?"],
       lo: ["{team} Well Stocked", "Fresh Delivery at {team}", "{team} Bedding Riding High", "Mealtime at {team}?", "{team} Surface Up to {v}", "{team}: Plenty on the Menu", "{team} Is the Fullest Bin in Class"],
       ok: ["{team} Surface Steady", "Business as Usual at {team}'s Surface", "{team} Bedding Level Just Right", "{team}: No Peaks, No Pits", "Level-Headed Worms at {team}", "{team} Surface Holds at {v}", "Flat and Fine at {team}"],
       hi: ["{team} Surface Sinking", "The Great {team} Disappearing Act", "{team} Worms Eat Their Way Down", "{team} Bedding Shrinks to {v} Below the Lid", "Food Vanishing at {team}", "{team} Could Use a Top-Up", "{team}: Emptiest Bin in Class"],
-      xhi: ["{team} Bin Nearly Empty", "Where Did All of {team}'s Bedding Go?", "{team} Surface Hits Rock Bottom", "Famine Fears at {team}", "{team} Laser Can Barely See the Bedding", "{team}: Refill Required", "{team} Worms Have Eaten Everything"],
+      xhi: ["{team} Bin Nearly Empty", "Where Did All of {team}'s Bedding Go?", "{team} Surface Hits Rock Bottom", "Empty Plates at {team}", "{team} Laser Can Barely See the Bedding", "{team}: Refill Required", "{team} Worms Have Eaten Everything"],
       stopped: ["{team} Laser Goes Dark", "{team} Surface Sensor Stops", "Missing: {team}'s Laser Eye", "{team} Can't See Its Own Bedding", "{team} Distance Sensor Silent", "{team} Laser Takes a Break", "{team}: The Lid Has Lost Its Eye"],
       glitch: ["{team} Laser Sees Nothing at All", "{team} Surface Reads {v}: Bottomless Bin?", "{team} Laser Lost in Space", "Infinity Spotted Inside {team}", "{team} Surface Sensor Confused", "{team} Bin Suddenly Bottomless", "{team} Laser Measures a Black Hole"]
     },
@@ -59,7 +59,7 @@
         "{team}'s surface is way down, {v} below the lid. The bin is nearly empty. Add bedding (shredded paper, cardboard) and some food.",
         "Rock bottom at {team}: {v}[, {diff}]. Either the worms have eaten everything, or the bedding has packed down hard. Either way, it needs topping up.",
         "{team} reads {v}: the laser can barely see the bedding. Worms need at least a few centimetres of bedding to burrow in.",
-        "Famine warning at {team} ({v} to the surface). Hungry worms eat their own bedding, then slow down. Feed them.",
+        "Hunger warning at {team} ({v} to the surface). Hungry worms eat their own bedding, then slow down. Feed them.",
         "{team}'s bin is almost empty at {v}. Is it time to start a new layer of bedding?",
         "The bedding at {team} is {v} from the lid. That's a long way down for a worm's dinner to fall. Fill it up!",
         "Where did it all go? {team}'s surface is {v} below the lid. The worms say 'yum'."
@@ -90,7 +90,7 @@
     lo: ["The bin is well stocked ({v} to the surface).", "Surface high at {v}.", "Plenty on the menu ({v}).", "Surface {v}: freshly fed?", "Bedding riding high ({v}).", "Surface up ({v}).", "Full bin ({v})."],
     ok: ["Surface steady at {v}.", "Bedding level fine ({v}).", "Surface {v}: just right.", "Surface holding at {v}.", "Bedding level {v}: no change.", "Surface {v}: steady.", "Level surface ({v})."],
     hi: ["The surface is sinking ({v}).", "Bedding going down ({v}).", "Surface {v}: feed soon?", "Food vanishing ({v}).", "Surface low at {v}.", "Bedding shrinking ({v}).", "Surface {v}: hungry worms?"],
-    xhi: ["The bin is nearly empty ({v})!", "Surface at rock bottom ({v}).", "Bedding almost gone ({v}).", "Surface {v}: refill now.", "Very empty bin ({v}).", "Surface {v}: famine alert.", "Bin running out ({v})."],
+    xhi: ["The bin is nearly empty ({v})!", "Surface at rock bottom ({v}).", "Bedding almost gone ({v}).", "Surface {v}: refill now.", "Very empty bin ({v}).", "Surface {v}: feeding time!", "Bin running out ({v})."],
     stopped: ["The surface laser has gone dark.", "No surface reading: check the laser.", "Surface sensor stopped answering.", "Surface unknown today.", "The lid laser needs a look.", "Surface sensor: radio silence.", "Laser missing in action."],
     glitch: ["The surface laser reads {v}: impossible.", "Surface {v}? The laser is confused.", "Laser sees nothing ({v}).", "Surface reading nonsense ({v}).", "Laser lost ({v}): is it pointing down?", "Surface {v}: wipe the laser's window.", "Bottomless bin reading ({v})."]
   };

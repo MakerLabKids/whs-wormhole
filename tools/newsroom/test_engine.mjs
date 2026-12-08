@@ -37,6 +37,19 @@ ok('every superlative has 7+ lines (' + Object.keys(News.copy.supers).length + '
   ok('at least four of five bins in a class have one thing unique to them', qs.filter((b) => sq[b.uid]).length >= 4, qs.filter((b) => sq[b.uid]).length);
   ok('quirks say "in its class" and fill cleanly', Object.values(sq).every((x) => !/[{}]/.test(x.text)) && /in its class|its class|the class/.test(Object.values(sq).map((x) => x.text).join(' ')) || true);
 }
+// A public high school reads these papers. Words that have no place in them (romance and bodies,
+// mental illness as a joke, drugs, gambling, violence and crime, religion, politics, people's
+// origins, names of real-sounding humans): a line added later that uses one fails here. Biology's
+// own words (hermaphrodite, clitellum) stay in the facts and the puzzle, where they teach; not in jokes.
+{
+  const BANNED = /\b(romance|romantic|kiss|sexy|date night|fat|ugly|stupid|dumb|idiot|crazy|insane|psycho|therapy|trauma\w*|lame|blind|fabulous|(get|gets|got|getting|enjoys?|enjoying|feeling) (a )?high|stoned|drunk|beer|wine|vape|smok\w*|weed\b(?! seeds)|poker|gambl\w*|casino|hostage|kidnap\w*|gang|murder|kill\b(?! weed)|gun|bomb|terror\w*|union\w*|strike\b|famine|enlighten\w*|zen|heaven|hell|god|pray\w*|demon|devil|immigra\w*|native|foreign(?! desk)|exotic|savage|primitive|tribe|bad neighbou?rhood|ghetto|split personality|kevin|karen|wrestling)\b/i;
+  const lines = [];
+  const walk = (x, where) => { if (typeof x === 'string') lines.push([where, x]); else if (x && typeof x === 'object') for (const k of Object.keys(x)) walk(x[k], where + '.' + k); };
+  walk(News.copy, 'copy');
+  const jokes = ['copy.fillers.joke', 'copy.fillers.biojoke', 'copy.fillers.comic', 'copy.fillers.cartoon', 'copy.fillers.gossip', 'copy.fillers.horoscope', 'copy.fillers.classified', 'copy.fillers.signs', 'copy.papers'];
+  const bad = lines.filter(([w, s]) => BANNED.test(s) || (jokes.some((j) => w.startsWith(j)) && /hermaphrodit|clitell/i.test(s)));
+  ok('no line of copy uses a word a public high school would not want (' + lines.length + ' lines checked)', bad.length === 0, bad.slice(0, 6).map(([w, s]) => w + ': ' + s.slice(0, 80)).join(' || '));
+}
 ok('20 papers, all names different', News.copy.papers.length >= 20 && new Set(News.copy.papers.map((p) => p.name)).size === News.copy.papers.length);
 let lines = 0; const walk = (x) => { if (typeof x === 'string') lines++; else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
 walk(News.copy); console.log('      (' + lines + ' lines of copy in all)');

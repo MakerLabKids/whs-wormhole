@@ -11,7 +11,7 @@
   /* ---------------------------------------------------------------- air temperature */
   S.air_t = {
     head: {
-      xlo: ["Arctic Air Sweeps Over {team}", "{team} Bin Air Hits {v}: Hats On", "Frost Warning Above {team}'s Bedding", "{team}: Air So Cold the Worms Can See Their Breath", "Cold Front Parks Over {team}", "{team} Sky Report: Freezing", "Penguins Apply for Residency at {team}"],
+      xlo: ["Arctic Air Sweeps Over {team}", "{team} Bin Air Hits {v}: Hats On", "Frost Warning Above {team}'s Bedding", "{team}: Air So Cold the Worms Can See Their Breath", "Cold Front Parks Over {team}", "{team} Sky Report: Freezing", "Penguins Feel Right at Home at {team}"],
       lo: ["Cool Air Over {team}", "{team}: A Fresh {v} in the Air", "{team} Keeps Its Cool", "Breezy Conditions at {team}", "{team} Air on the Chilly Side", "Light Jacket Weather Above {team}", "{team}: Coolest Air in Class"],
       ok: ["Fair Weather Above {team}", "{team} Air a Pleasant {v}", "Blue Skies (Metaphorically) Over {team}", "{team}: Air Temperature Behaving", "Mild and Mellow at {team}", "{team} Forecast: Nice", "{team} Air Just Right"],
       hi: ["Warm Air Rising at {team}", "{team} Air Heats Up to {v}", "Summer Comes Early to {team}", "{team} Tops the Class for Warm Air", "{team}: Sunscreen Optional", "Balmy Breezes at {team}", "Is That a Heatwave Over {team}?"],
@@ -71,10 +71,10 @@
   A.story.stopped = [
     "The air sensor on {team} has gone dark. Local worms report a bright light, a humming noise, and then nothing. Scientists say a loose wire is more likely than alien abduction, but they haven't ruled anything out. Check the sensor's four wires.",
     "Has {team}'s bin been launched into space? Its air sensor stopped answering, and in space there IS no air to measure: no temperature in the usual sense, no humidity, and zero pressure. More likely, the sensor's plug wiggled loose.",
-    "{team}'s weather station has stopped reporting. Some say it's on strike for better working conditions. Others say the I²C wires (the two signal wires the sensor talks on) came undone. Go and look.",
+    "{team}'s weather station has stopped reporting. Some say it's taking a long nap. Others say the I²C wires (the two signal wires the sensor talks on) came undone. Go and look.",
     "Houston, we have a problem: {team}'s air sensor went silent. On the International Space Station, astronauts check their air sensors every day. Your bin deserves the same.",
     "Missing: one air sensor, last seen measuring the sky above {team}. Answers to 'BME280'. If found, please reconnect to the board.",
-    "Rumours swirl at {team}: the air sensor has been kidnapped by a gang of fruit flies. The truth is usually duller: a loose wire, or a sensor that got bumped. It worked before, so it can work again.",
+    "Rumours swirl at {team}: the air sensor has been carried off by a squadron of fruit flies. The truth is usually duller: a loose wire, or a sensor that got bumped. It worked before, so it can work again.",
     "{team} has lost its sky. The air sensor that measured temperature, humidity and pressure has stopped talking. Theories include time travel, a black hole, and a wobbly connector. Start with the connector."
   ];
   A.story.glitch = [

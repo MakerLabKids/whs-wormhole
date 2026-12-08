@@ -8,7 +8,7 @@
 (function (N) {
   N.copy.sensors.moist = {
     head: {
-      xlo: ["Drought Declared at {team}", "{team} Bedding Drier Than a Cracker", "Desert Conditions Reported in {team}", "Worms in {team} Request Water, Urgently", "{team}: Dust Bowl Days", "{team} Moisture Hits Rock Bottom at {v}", "Camels Spotted Near {team}"],
+      xlo: ["Drought Declared at {team}", "{team} Bedding Drier Than a Cracker", "Desert Conditions Reported in {team}", "Worms in {team} Request Water, Urgently", "{team}: Dusty Days", "{team} Moisture Hits Rock Bottom at {v}", "Camels Spotted Near {team}"],
       lo: ["{team} Could Use a Drink", "Dry Spell at {team}", "{team} Bedding on the Thirsty Side", "{team} Worms Reach for Their Water Bottles", "A Little Parched at {team}", "{team} Is the Class's Dry One Today", "Spray Bottle Wanted at {team}"],
       ok: ["Wrung-Out Sponge Perfection at {team}", "{team} Moisture Just Right", "{team} Bedding Damp in All the Right Ways", "No Puddles, No Dust: {team} Gets It Right", "{team} Worms Breathing Easy", "Perfectly Moist at {team} ({v})", "{team}: A Masterclass in Moisture"],
       hi: ["Damp Days at {team}", "{team} Bedding on the Soggy Side", "{team} Leads the Class in Wetness", "Bring Your Wellies to {team}", "{team} Worms Practise Swimming", "Moisture Rising at {team}", "{team} Bedding: More Mud Than Bed"],
@@ -72,7 +72,7 @@
     "{team}'s moisture readings dried up (the readings, not the bin, as far as we know). Check the probe's three wires.",
     "Missing: one moisture probe, answers to 'GP26', last seen reporting from {team}. If found, please plug back in.",
     "The worms at {team} report the moisture probe 'just stopped talking to us'. Detectives suspect a pulled wire or a probe pushed out of the bedding.",
-    "Without its moisture probe, {team} is flying blind. Use the oldest sensor in the world (your fingers) and then fix the probe."
+    "Without its moisture probe, {team} is guessing. Use the oldest sensor in the world (your fingers) and then fix the probe."
   ];
   S.story.glitch = [
     "{team}'s moisture probe reads exactly {v}. Real bedding never sits at a perfectly round number like that. A probe that's unplugged or out of the soil reads the very top or bottom of its scale. Is it still buried?",

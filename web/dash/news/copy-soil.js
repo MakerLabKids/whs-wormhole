@@ -10,7 +10,7 @@
   N.copy.sensors.soil_t = {
     head: {
       xlo: ["Big Freeze Grips {team}", "Brrr-ing Out the Blankets: {team} at {v}", "{team} Worms Enter Power-Saving Mode", "Ice Age Declared in {team}", "Polar Worm Spotted Near {team}", "{team} Bedding Colder Than a Penguin's Lunchbox", "Slow-Motion Day at {team} as Soil Hits {v}"],
-      lo: ["Sweater Weather Down at {team}", "{team} Keeps It Cool", "Chilly Bedding, Steady Nerves at {team}", "A Brisk {v} Below Ground at {team}", "{team}: The Cool Kids' Table", "Light Jacket Recommended for {team}", "{team} Worms Take Things Slow"],
+      lo: ["Sweater Weather Down at {team}", "{team} Keeps It Cool", "Chilly Bedding, Steady Nerves at {team}", "A Brisk {v} Below Ground at {team}", "{team}: Cool as a Cucumber", "Light Jacket Recommended for {team}", "{team} Worms Take Things Slow"],
       ok: ["Goldilocks Would Approve of {team}", "Just Right: {team} Holds at {v}", "{team} Bedding Hits the Sweet Spot", "Nothing to Report, Which Is the Report, at {team}", "Perfect Worm Weather Forecast for {team}", "{team}: Comfy, Cosy, {v}", "Temperature Behaving Itself at {team}"],
       hi: ["Things Heating Up at {team}", "{team} Turns Up the Heat to {v}", "Warm Front Moves Through {team}", "{team} Bedding: Toasty", "Is It Just Us, or Is {team} Warm?", "{team} Leads the Class in Coziness", "Compost Kitchen Running Hot at {team}"],
       xhi: ["HEATWAVE: {team} Soil Reaches {v}", "{team} Worms Report Sauna Conditions", "Red Alert, Red Wigglers: {team} Is Cooking", "{team} Too Hot to Handle", "Worms Flee to the Bottom of {team}", "Scorcher at {team}: {v} and Rising", "{team} Declares Heat Emergency"],
@@ -67,7 +67,7 @@
   };
   var S = N.copy.sensors.soil_t;
   S.story.stopped = [
-    "Breaking: the soil probe at {team} has stopped talking. Locals suspect the worms have unionised and taken the thermometer hostage. More likely: a loose wire. Check the probe's connection on the board.",
+    "Breaking: the soil probe at {team} has stopped talking. Locals suspect the worms borrowed the thermometer for a science project. More likely: a loose wire. Check the probe's connection on the board.",
     "The soil thermometer at {team} is missing in action. The DS18B20 probe talks over a single wire, and one wiggly wire is all it takes. Is it still plugged in?",
     "Mysterious silence from {team}'s soil probe. Witnesses report a worm last seen dragging it toward the bottom of the bin. Investigators recommend checking the cable.",
     "{team} no longer knows its own temperature. Scientists say the worms are fine: they don't need a thermometer, they ARE thermometers. The probe, though, needs a look.",
@@ -76,7 +76,7 @@
     "Sources close to the bin say {team}'s soil probe has 'gone off the grid'. It worked before, so something changed. Follow the wire from the probe to the board."
   ];
   S.story.glitch = [
-    "{team}'s probe claims the bedding is {v}. If that were true the worms would be well-done. The DS18B20 reads 85 °C when it starts up wrong, and -127 °C when it loses its wire. Check the connection.",
+    "{team}'s probe claims the bedding is {v}. If that were true the worms would need oven gloves. The DS18B20 reads 85 °C when it starts up wrong, and -127 °C when it loses its wire. Check the connection.",
     "Fact check: {team} is not {v}. No worm bin is. Something is up with the probe or its wire, so give it a gentle wiggle and a re-seat.",
     "The thermometer at {team} has started writing fiction: {v}. Good fiction, but fiction. Check the probe, its wire and its resistor.",
     "Scientists at {team} were alarmed to read {v}, then relieved to find the worms perfectly calm. A probe that reports the impossible usually has a loose or wet connection.",
