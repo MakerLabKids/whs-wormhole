@@ -535,14 +535,15 @@
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
     ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
-    var filter = { q: '', room: '', period: '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
+    var NO_CLASS = '(no class yet)';        // a Pico that is in nobody's class list
+    var filter = { q: '', cls: '', period: '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
     var tiles = {};   // uid -> {a, sig, group}
     var tb = el('div', 'toolbar');
     tb.innerHTML = '<label class="sr-only" for="look">look</label><select id="look" title="How the wall looks: the standard tiles, or one of the mission-control skins for a big screen">' +
       SKINS.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select>' +
       '<button type="button" class="btn ghost sm" id="skinfull" hidden title="the skin on the whole screen (Esc to leave)">full screen</button>' +
       '<span id="filters"><label class="sr-only" for="q">filter by team</label><input type="text" id="q" placeholder="filter teams…" autocomplete="off">' +
-      '<label class="sr-only" for="froom">room</label><select id="froom"><option value="">all rooms</option><option>1</option><option>2</option><option>3</option></select>' +
+      '<label class="sr-only" for="fteacher">teacher</label><select id="fteacher" title="One teacher\'s bins (the class lists say whose a bin is). Signed out, classes go by a letter, not a name."><option value="">all teachers</option></select>' +
       '<label class="sr-only" for="fper">period</label><select id="fper"><option value="">all periods</option>' + [1, 2, 3, 4, 5, 6, 7].map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fseen">seen</label><select id="fseen" title="Active: a reading in the last 2 minutes. Dropped: its last reading is 2 to 4 minutes old, so it went quiet in the last 2 minutes.">' +
       [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
@@ -799,7 +800,7 @@
     $('#skinfull', tb).onclick = function () { if (frame && frame.requestFullscreen) frame.requestFullscreen(); };
     window.addEventListener('resize', fitFrame);
     $('#q', tb).oninput = function () { filter.q = this.value.trim().toLowerCase(); draw(); };
-    $('#froom', tb).onchange = function () { filter.room = this.value; draw(); };
+    $('#fteacher', tb).onchange = function () { filter.cls = this.value; draw(); };
     $('#fper', tb).onchange = function () { filter.period = this.value; draw(); };
     $('#fhas', tb).onchange = function () { filter.has = this.value; draw(); };
     $('#fseen', tb).onchange = function () { filter.seen = this.value; try { localStorage.setItem('dash.seen', filter.seen); } catch (x) { } draw(); };
@@ -836,8 +837,8 @@
       var k = b.getAttribute('data-stat');
       filter.stat = (k === 'all' || filter.stat === k) ? '' : k;
       if (filter.stat) {
-        filter.q = ''; filter.room = ''; filter.period = ''; filter.seen = ''; filter.has = ''; setQuick('');
-        $('#q', tb).value = ''; $('#froom', tb).value = ''; $('#fper', tb).value = ''; $('#fseen', tb).value = ''; $('#fhas', tb).value = '';
+        filter.q = ''; filter.cls = ''; filter.period = ''; filter.seen = ''; filter.has = ''; setQuick('');
+        $('#q', tb).value = ''; $('#fteacher', tb).value = ''; $('#fper', tb).value = ''; $('#fseen', tb).value = ''; $('#fhas', tb).value = '';
         try { localStorage.setItem('dash.seen', ''); } catch (x) { }
       }
       statSig = null; draw();
@@ -849,7 +850,7 @@
       if (quickTree && !evalNode(quickTree, e, now)) return false;
       if (!advOk(e, now)) return false;
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
-      if (filter.room && String(roomOf(e)) !== filter.room) return false;
+      if (filter.cls && (clsOf(e) || NO_CLASS) !== filter.cls) return false;
       if (filter.period && String(periodOf(e)) !== filter.period) return false;
       if (filter.q && teamOf(e).toLowerCase().indexOf(filter.q) < 0) return false;
       return true;
@@ -925,6 +926,18 @@
               stat(hasSets ? 'drops' : 'all', st.drops, '', 'drops in all', 'How many times a bin went quiet in the last 24 hours; one bin can count more than once. A click shows every bin that dropped') : '') +
         '<button type="button" class="stat' + (filter.stat ? '' : ' on') + '" data-stat="all" aria-pressed="' + !filter.stat + '" title="Every bin with a reading in the last 24 hours. Click to show all."><b>' + uids.length + '</b> heard in 24 h</button>';
       if (html !== statSig) { statbar.innerHTML = html; statSig = html; }       // only when something changed: a button being clicked is not replaced under the finger
+      // the teachers (or, signed out, the lettered classes) the bins on the wall belong to
+      var tsel = $('#fteacher', tb), tcount = {};
+      uids.forEach(function (uid) { var k = clsOf(S.bins[uid]) || NO_CLASS; tcount[k] = (tcount[k] || 0) + 1; });
+      var tnames = Object.keys(tcount).sort(function (a, b) { return (a === NO_CLASS) - (b === NO_CLASS) || a.localeCompare(b); });
+      var signedIn = !!(S.me && S.me.ok), tsig = signedIn + '|' + tnames.map(function (k) { return k + ':' + tcount[k]; }).join('|');
+      if (tsel.dataset.sig !== tsig) {
+        tsel.dataset.sig = tsig;
+        if (filter.cls && !tcount[filter.cls]) filter.cls = '';          // that teacher has no bin on the wall any more
+        tsel.innerHTML = '<option value="">' + (signedIn || S.local ? 'all teachers' : 'all classes') + '</option>' +
+          tnames.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + tcount[k] + ')</option>'; }).join('');
+        tsel.value = filter.cls;
+      }
       // how many bins have each sensor, in the list itself: "has air temp (5)"
       var hasSel = $('#fhas', tb);
       SENSORS.forEach(function (s, i) {
