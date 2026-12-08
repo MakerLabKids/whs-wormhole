@@ -90,6 +90,13 @@ News.statesFor(twins, ctx);
 const ledes = new Set(twins.map((b) => News.binStory(b, ctx).lede));
 ok('seven bins in the same state today: at least 4 different stories', ledes.size >= 4, ledes.size);
 
+// the class's high / low ones must stand out: ties and tiny differences stay normal
+const flat = [60, 61, 62, 63, 64, 65, 66].map((n) => mk(n, { probe_temps_c: [21.5] }));
+News.statesFor(flat, ctx);
+ok('seven bins at the same temperature: none of them is the class\'s warm or cool one', flat.every((b) => b.s.soil_t.state === 'ok'), flat.map((b) => b.s.soil_t.state).join(' '));
+const spread = [70, 71, 72, 73, 74, 75, 76, 77, 78, 79].map((n, i) => mk(n, { probe_temps_c: [20 + i * 0.4] }));
+News.statesFor(spread, ctx);
+ok('ten bins spread out: the bottom two are low, the top two high', spread.map((b) => b.s.soil_t.state).join(' ') === 'lo lo ok ok ok ok ok ok hi hi', spread.map((b) => b.s.soil_t.state).join(' '));
 // a paper and the World Worm
 const keys = ['Ms Rivera|2', 'Mr Chen|3'];
 const sup = News.superlatives(bins, ctx);

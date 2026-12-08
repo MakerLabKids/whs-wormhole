@@ -414,9 +414,44 @@
     if (path === '/login') return { name: 'login' };
     if (path.indexOf('/admin') === 0) return { name: 'admin', tab: path.split('/')[2] || 'edges' };
     if (path === '/about') return { name: 'about' };
+    // the newspapers: /news (the paper this reader gets), /news/world, /news/c/<class>, /news/bin/<uid>
+    if (path === '/news' || path === '/news/') return { name: 'news' };
+    if (path === '/news/world') return { name: 'news', key: 'world' };
+    if ((m = path.match(/^\/news\/c\/([^/]+)\/?$/))) return { name: 'news', key: decodeURIComponent(m[1]) };
+    if ((m = path.match(/^\/news\/bin\/([^/]+)\/?$/))) return { name: 'news', uid: decodeURIComponent(m[1]) };
     return { name: 'wall' };
   }
   var NEEDS_LOGIN = { login: true, admin: true, signal: true };
+  /* which pages are popular: one count per page opened (by page, never by person) */
+  var lastCounted = null;
+  function countView(path, key) {
+    var k = path + '|' + (key || ''); if (k === lastCounted) return; lastCounted = k;
+    try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path, key: key || '' }), keepalive: true }).catch(function () { }); } catch (e) { }
+  }
+  /* the newspapers load their own scripts the first time they are opened (the rest of the site never needs them) */
+  var NEWS_FILES = ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-papers.js', 'copy-fillers.js', 'art.js', 'page.js'];
+  var newsLoading = null;
+  function loadNews() {
+    if (newsLoading) return newsLoading;
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/news/page.css'; document.head.appendChild(css);
+    newsLoading = NEWS_FILES.reduce(function (p, f) {
+      return p.then(function () { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = '/news/' + f; s.onload = ok; s.onerror = function () { bad(new Error('could not load ' + f)); }; document.head.appendChild(s); }); });
+    }, Promise.resolve());
+    newsLoading.catch(function () { newsLoading = null; });
+    return newsLoading;
+  }
+  function viewNews(main, r) {
+    if (S.local) { main.appendChild(el('div', 'card empty', 'The newspapers are on the website.')); return { destroy: function () { } }; }
+    var inner = null, gone = false;
+    main.appendChild(el('div', 'np-loading', 'Hot off the press…'));
+    loadNews().then(function () {
+      if (gone) return;
+      main.innerHTML = '';
+      inner = window.News.mountPage(main, r, { S: S, api: api, navigate: navigate, nowS: nowS, ago: ago,
+        hit: function (path, key) { countView(path, key); } });
+    }).catch(function (e) { main.innerHTML = '<div class="notice err">' + esc(e.message) + '</div>'; });
+    return { onNow: function () { if (inner && inner.onNow) inner.onNow(); }, destroy: function () { gone = true; if (inner && inner.destroy) inner.destroy(); } };
+  }
   function navigate(path) { if (location.pathname !== path) history.pushState(null, '', path); render(); }
   document.addEventListener('click', function (ev) {
     if (STATIC) return;      // a real page load brings the app
@@ -446,7 +481,8 @@
     if (!S.local && !S.me.ok && NEEDS_LOGIN[r.name]) { S.view = viewLogin(main); renderHeader(); return; }
     S.route = r;
     startPolling();   // the header (counts, edges, clock) is on every page
-    var v = { wall: viewWall, bin: viewBin, live: viewLive, signal: viewSignal, login: viewLogin, admin: viewAdmin, about: viewAbout }[r.name];
+    var v = { wall: viewWall, bin: viewBin, live: viewLive, signal: viewSignal, login: viewLogin, admin: viewAdmin, about: viewAbout, news: viewNews }[r.name];
+    if (!S.local && r.name !== 'news') countView(location.pathname);
     S.view = v(main, r);
     renderHeader();
   }
@@ -578,7 +614,7 @@
   }
 
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
-    ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
+    ['net', 'Skin: WORM//NET'], ['paper', 'The newspapers (The Daily Worm and friends)'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
     var NO_CLASS = '(no class yet)';        // a Pico that is in nobody's class list
     /* a link from another page says which bins to show: /?burrow=burrow1, /?bins=<uid>,<uid>,
@@ -847,6 +883,7 @@
     var frame = null, look = $('#look', tb);
     function fitFrame() { if (frame) frame.style.height = Math.max(320, window.innerHeight - frame.getBoundingClientRect().top - 12) + 'px'; }
     function setLook(v) {
+      if (v === 'paper') { try { localStorage.setItem('dash.skin', ''); } catch (x) { } navigate('/news'); return; }     // the newspapers have their own page now
       if (!SKINS.some(function (s) { return s[0] === v; })) v = '';
       look.value = v;
       try { localStorage.setItem('dash.skin', v); } catch (x) { }

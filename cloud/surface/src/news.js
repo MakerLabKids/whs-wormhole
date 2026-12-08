@@ -123,3 +123,15 @@ export async function apiNews(request, env, ctx) {
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
   return resp;
 }
+
+// GET /api/news/art?uid= : a bin's screen drawings (its shows, PBM, base64) for its story in the
+// paper. The human chose to show the teams' art in the papers (2026-12-08). At most 6, newest first.
+export async function newsArt(request, env) {
+  const uid = new URL(request.url).searchParams.get("uid") || "";
+  if (!/^[0-9a-zA-Z_-]{4,40}$/.test(uid)) return json({ ok: false, error: "uid required" }, 400);
+  let files = [];
+  try {
+    files = (await env.DB.prepare("SELECT name, data FROM show_files WHERE uid = ?1 ORDER BY set_at DESC LIMIT 6").bind(uid).all()).results;
+  } catch (e) { files = []; }
+  return json({ ok: true, uid, files }, 200, { "cache-control": "public, max-age=300" });
+}

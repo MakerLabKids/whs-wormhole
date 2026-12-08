@@ -137,6 +137,8 @@
   /* how newsworthy a sensor's state is (the cover goes to the most newsworthy bin) */
   var WEIGHT = { silent: 90, stopped: 80, glitch: 70, xhi: 65, xlo: 65, hi: 30, lo: 30, ok: 5, off: 0 };
 
+  /* how far from the middle of the class a reading must be to count as the class's high or low one */
+  var MIN_GAP = { air_t: 0.3, soil_t: 0.3, air_h: 3, air_p: 2, moist: 4, surface: 6, light: 5, sound: 5 };
   /* every bin of a group gets its states; then "ok" in the top / bottom 20 % of the group turns hi / lo */
   function statesFor(bins, ctx) {
     bins.forEach(function (b) {
@@ -148,11 +150,15 @@
       var have = bins.filter(function (b) { return !b.silent && isNum(b.s[M.k].v) && BANDS.indexOf(b.s[M.k].state) >= 0; })
         .sort(function (a, c) { return a.s[M.k].v - c.s[M.k].v; });
       if (have.length < 4) return;
-      var cut = Math.max(1, Math.round(have.length * 0.2));
+      var cut = Math.max(1, Math.round(have.length * 0.2)), n = have.length;
+      var vals = have.map(function (b) { return b.s[M.k].v; }), mid = vals[Math.floor(n / 2)];
+      // a bin is the class's warm (or cool) one only if it really stands out: strictly beyond the
+      // bins that are not in the top (bottom) 20 %, and clearly away from the middle. Ties stay normal.
+      var lowEdge = vals[cut], highEdge = vals[n - cut - 1], gap = MIN_GAP[M.k] || 0;
       have.forEach(function (b, i) {
-        var s = b.s[M.k]; s.rank = i; s.of = have.length;
-        if (s.state === 'ok' && i < cut) { s.state = 'lo'; s.relative = true; }
-        if (s.state === 'ok' && i >= have.length - cut) { s.state = 'hi'; s.relative = true; }
+        var s = b.s[M.k]; s.rank = i; s.of = n;
+        if (s.state === 'ok' && i < cut && s.v < lowEdge && mid - s.v >= gap) { s.state = 'lo'; s.relative = true; }
+        if (s.state === 'ok' && i >= n - cut && s.v > highEdge && s.v - mid >= gap) { s.state = 'hi'; s.relative = true; }
       });
     });
     return bins;

@@ -58,4 +58,12 @@ describe("the newspaper's data", () => {
     expect(r.headers.get("cache-control")).toMatch(/max-age=600/);
     expect((await r.json()).ok).toBe(true);
   });
+
+  it("serves a bin's screen drawings for its story", async () => {
+    await env.DB.prepare("INSERT OR REPLACE INTO show_files (uid, name, sha256, size, frames, w, h, data, set_by, set_at) VALUES ('artbin', 'worm', 'abc', 10, 1, 8, 8, 'UDQKOCA4CgA=', 'x', 1)").run();
+    const j = await (await get("/api/news/art?uid=artbin")).json();
+    expect(j.files).toEqual([{ name: "worm", data: "UDQKOCA4CgA=" }]);
+    expect((await (await get("/api/news/art?uid=nobody1")).json()).files).toEqual([]);
+    expect((await get("/api/news/art?uid=")).status).toBe(400);
+  });
 });
