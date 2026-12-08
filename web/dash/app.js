@@ -1075,6 +1075,26 @@
        second instead of one bucket per 5 minutes. Kept only while this page is open. */
     var LIVE_WINDOW_S = 600, liveRows = [], liveSig = null;
     var head = el('div', 'card binhead'); main.appendChild(head);
+    /* the bin's PIN, for a signed-in teacher or admin: worked out by the website from the name and
+       address the bin last reported (the board's own rule); shown on demand, hidden again on a click */
+    var staff = !S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin');
+    var pinShown = null, pinBusy = false;
+    function pinButton() {
+      if (!staff) return '';
+      if (pinShown) return '<button type="button" class="btn sm pinbtn on" id="pinbtn" data-tip-title="PIN ' + esc(pinShown.pin) + '" data-tip="' +
+        esc('Worked out from the name "' + pinShown.name + '" and the address ' + pinShown.ip + ' this bin last reported' + (pinShown.ts ? ' (' + ago(pinShown.ts) + ')' : '') + '.\n• it changes when the name or the address changes\n• the look-up is noted under your name') + '" data-tip-foot="Click to hide it.">PIN <b class="mono">' + esc(pinShown.pin) + '</b></button> ';
+      return '<button type="button" class="btn ghost sm pinbtn" id="pinbtn"' + (pinBusy ? ' disabled' : '') + ' data-tip-title="Reveal this bin\'s PIN" data-tip="For opening its page or Bluetooth on a phone, or sending it a message. Teachers and admins only.\n• the look-up is noted under your name" data-tip-foot="Click to show it.">' + (pinBusy ? 'looking up…' : 'reveal PIN') + '</button> ';
+    }
+    function revealPin() {
+      if (pinShown) return Promise.resolve(pinShown.pin);
+      pinBusy = true; drawHead();
+      return api('/api/admin/pin?uid=' + encodeURIComponent(uid)).then(function (j) { pinShown = j; pinBusy = false; drawHead(); return j.pin; })
+        .catch(function (e) { pinBusy = false; drawHead(); tell(e.message, { title: 'No PIN to show', warn: true }); return null; });
+    }
+    head.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('#pinbtn') : null; if (!b) return;
+      if (pinShown) { pinShown = null; tipHide(); drawHead(); } else revealPin();
+    });
     var watchbar = el('div', 'card watchbar'); main.appendChild(watchbar);
     var msgcard = el('div', 'card msgcard'); main.appendChild(msgcard); drawMessages();
     var showcard = el('div', 'card showcard'); main.appendChild(showcard); drawShows();
@@ -1102,6 +1122,7 @@
         '</div>' + '<div class="spacer"></div>' +
         (S.local ? '<a class="btn ghost sm" href="/api/undated?uid=' + encodeURIComponent(uid) + '&csv=1" title="Readings this bin buffered while it had no clock: kept, in buffer order (boot, seconds since boot)">undated readings (CSV)</a> '
                  : (isNum(room) && S.me && S.me.ok ? '<a class="btn ghost sm" href="/api/edge/' + room + '/undated?uid=' + encodeURIComponent(uid) + '&csv=1" title="Readings this bin buffered while it had no clock: kept, in buffer order (boot, seconds since boot), from its room\'s Burrow">undated readings (CSV)</a> ' : '')) +
+        pinButton() +
         (!S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin') ? '<a class="btn ghost sm" href="/admin/cal?bin=' + encodeURIComponent(uid) + '" title="Calibrate this bin\'s sensors, one step at a time">calibrate</a> ' : '') +
         '<a class="btn ghost sm" href="/">← wall</a>';
     }
@@ -1135,7 +1156,12 @@
       function send(q, cb, ctx) {
         if (!q) { api('/api/messages?uid=' + encodeURIComponent(uid)).then(function (j) { cb(true, shape(j)); }).catch(function (e) { cb(false, e.body); }); return; }
         var pin = pinAsked;
-        try { pin = localStorage.getItem(pinKey) || pin; } catch (x) {}
+        if (staff) pin = pin || (pinShown && pinShown.pin);       // staff: the PIN as of now, never an old one kept on the browser
+        else try { pin = localStorage.getItem(pinKey) || pin; } catch (x) {}
+        if (!pin && staff) {      // a teacher or admin: the website works the PIN out (and notes it)
+          revealPin().then(function (v) { if (!v) { cb(false); return; } pinAsked = v; send(q, cb, ctx); });
+          return;
+        }
         if (!pin) {       // ask once, then come back through here with it remembered
           askText('The board\'s PIN?\n\nIt is on the board\'s screen (name and address); see the lab guide.', '', { title: 'The bin\'s PIN' }).then(function (v) {
             if (!v) { cb(false); return; }
