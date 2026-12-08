@@ -71,7 +71,21 @@ ok('trying it is green', r[37].bg === r[35].bg && /^trying it/.test(r[37].text),
 ok('silent is orange and says since when', r[36].bg === 'rgb(253, 240, 228)' && /^silent: last heard 1 h ago$/.test(r[36].text), r[36].bg + ' ' + r[36].text);
 ok('nothing flashes on the first look', Object.values(r).every((x) => !x.flash));
 const legend = await page.$$eval('.picolegend .chip', (c) => c.map((x) => x.textContent.trim()));
-ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 2 on the newest', legend.join(' | '));
+ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 2 on the newest | 9 all', legend.join(' | '));
+
+// the legend filters: a click shows only those rows, and marks the chip
+const visible = () => page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '));
+const pressed = () => page.$$eval('.picolegend [aria-pressed="true"]', (c) => c.map((x) => x.textContent.trim()).join(' | '));
+await page.click('.picolegend [data-pstate="busy"]');
+ok('a click on "updating" shows only those bins', (await visible()) === '35 37', await visible());
+ok('and the chip is marked', (await pressed()) === '2 updating', await pressed());
+await page.click('.picolegend [data-pstate="fail"]');
+ok('another chip: only the rolled back', (await visible()) === '34' && (await pressed()) === '1 rolled back', await visible());
+await page.click('.picolegend [data-pstate="fail"]');
+ok('the same chip again: every bin', (await visible()).split(' ').length === 9 && (await pressed()) === '9 all', await pressed());
+await page.click('.picolegend [data-pstate="old"]');
+await page.click('.picolegend [data-pstate=""]');
+ok('"all" shows every bin', (await visible()).split(' ').length === 9);
 
 // which Burrow, and whether it is safe to update through it now
 ok('each row names its Burrow', r[31].burrow === 'burrow1' && !r[31].hold, r[31].burrow);
@@ -89,10 +103,13 @@ await page.click('.picotable tbody tr button[data-pico="u31"]');
 ok('a bin on a steady Burrow is asked the usual question', !/WAIT/.test(asked) && /Go\?$/.test(asked), asked.slice(0, 60));
 
 // the next refresh: bin 35 arrived (green -> white), bin 32 was asked to update (yellow -> green)
+await page.click('.picolegend [data-pstate="one"]');
 step = 1;
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
-await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr');
+await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
 r = await rows();
+ok('the chosen chip is still chosen after the refresh', (await page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '))) === '31');
+await page.click('.picolegend [data-pstate=""]');
 ok('a bin that arrived is white now, and flashes', r[35].state === 'ok' && r[35].flash, JSON.stringify(r[35]));
 ok('a bin just asked to update is green now, and flashes', r[32].state === 'busy' && r[32].flash, JSON.stringify(r[32]));
 ok('the rows that did not change do not flash', !r[30].flash && !r[31].flash && !r[34].flash && !r[36].flash);
@@ -103,7 +120,7 @@ ok('with an animation of a few seconds', anim === 'picoflash 3s', anim);
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/picocolors.png'), fullPage: true });
 // and the refresh after that: nothing changed, nothing flashes
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
-await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr');
+await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
 ok('no flash when nothing changed', Object.values(await rows()).every((x) => !x.flash));
 
 ok('no page errors', errs.length === 0, errs.join(' | '));

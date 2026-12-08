@@ -1403,6 +1403,13 @@
      When a row's colour changes between two refreshes it flashes the old and the new a few times. */
   var PICO_STATES = { fail: 'rolled back', silent: 'silent over 10 min', busy: 'updating', old: 'two or more behind', one: 'one behind', ok: 'on the newest' };
   var PICO_SILENT_S = 600, picoWas = {};
+  var picoFilter = '';       // the legend chip that is pressed: only those rows are shown (kept across the page's refreshes)
+  function picoApplyFilter(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.picotable tbody tr'), function (tr) { tr.hidden = !!picoFilter && tr.dataset.state !== picoFilter; });
+    Array.prototype.forEach.call(root.querySelectorAll('.picolegend [data-pstate]'), function (c) {
+      var on = c.getAttribute('data-pstate') === picoFilter; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on));
+    });
+  }
   function picoState(b, want, real, now) {
     if (b.error) return 'fail';
     if (isNum(b.ts) && now - b.ts > PICO_SILENT_S) return 'silent';
@@ -1458,8 +1465,12 @@
         (tg[b.uid] ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
     });
     picoWas = seenNow;
-    h += '<div class="picolegend" aria-label="what the row colours mean">' + ['fail', 'silent', 'busy', 'old', 'one', 'ok'].map(function (k) {
-      return '<span class="chip pico-' + k + '"><b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</span>'; }).join('') + '</div>' +
+    if (picoFilter && !counts[picoFilter]) picoFilter = '';        // nothing left in that state: show all again
+    var total = (j.bins || []).length;
+    h += '<div class="picolegend" aria-label="what the row colours mean; click one to show only those bins">' + ['fail', 'silent', 'busy', 'old', 'one', 'ok'].map(function (k) {
+      return '<button type="button" class="chip pico-' + k + '" data-pstate="' + k + '" aria-pressed="false" title="Show only these bins; click again for all">' +
+        '<b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</button>'; }).join('') +
+      '<button type="button" class="chip" data-pstate="" aria-pressed="false" title="Show every bin"><b>' + total + '</b> all</button></div>' +
       '<div class="tablewrap"><table class="picotable"><thead><tr><th>bin</th><th>name</th><th>Burrow</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
     var held = Object.keys(busy);
     if (held.length) h = h.replace('<div class="picolegend"', '<div class="notice" id="pico-hold">Wait before updating bins on ' +
@@ -1610,6 +1621,10 @@
           prel.disabled = true; pout('fetching ' + c + ' from GitHub…');
           api('/api/admin/pico/release', { method: 'POST', body: { commit: c } }).then(function () { render(); }).catch(function (e) { pout(e.message, 'bad'); prel.disabled = false; });
         };
+        picoApplyFilter(body);
+        Array.prototype.forEach.call(body.querySelectorAll('#pico .picolegend [data-pstate]'), function (c) {
+          c.onclick = function () { var k = c.getAttribute('data-pstate'); picoFilter = picoFilter === k ? '' : k; picoApplyFilter(body); };
+        });
         Array.prototype.forEach.call(body.querySelectorAll('#pico [data-pico]'), function (b) {
           b.onclick = function () {
             var uid = b.getAttribute('data-pico'), v = (body.querySelector('#pico-version') || {}).value;
