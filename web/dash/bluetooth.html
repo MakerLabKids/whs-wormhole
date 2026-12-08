@@ -79,6 +79,7 @@
   <div class="bt-card" style="margin-top:12px"><div id="msgbox"><div class="bt-note">connect first</div></div></div>
   <details class="bt-card" style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;letter-spacing:1px;color:var(--muted);font-weight:700">WHAT WENT OVER THE AIR (the raw messages)</summary><div class="bt-log" id="log" style="margin-top:8px"></div></details>
 </main>
+<script src="/ui.js"></script>
 <script src="/msg.js"></script>
 <script>
 (function () {
@@ -121,9 +122,16 @@
   function send(q, cb) {
     var pin = null;
     try { pin = localStorage.getItem(pinKey()); } catch (e) {}
-    if (!pin) { pin = prompt('This board is locked. Its PIN?'); if (!pin) { cb(false); return; } try { localStorage.setItem(pinKey(), pin); } catch (e) {} }
+    if (!pin) {
+      Worm.askText('It is on the board\'s screen, under its name.', '', { title: 'This board is locked: its PIN?', ok: 'Unlock' }).then(function (v) {
+        if (!v) { cb(false); return; }
+        try { localStorage.setItem(pinKey(), v); } catch (e) {}
+        send(q, cb);
+      });
+      return;
+    }
     ask('/msg' + (q ? '?' + q + '&' : '?') + 'pin=' + encodeURIComponent(pin), function (ok, j) {
-      if (j && j.error === 'pin') { try { localStorage.removeItem(pinKey()); } catch (e) {} alert(j.locked ? 'Too many wrong PINs: wait a minute.' : 'Wrong PIN.'); cb(false, j); return; }
+      if (j && j.error === 'pin') { try { localStorage.removeItem(pinKey()); } catch (e) {} Worm.tell(j.locked ? 'Too many wrong PINs: wait a minute, then try again.' : 'That PIN is not this board\'s. Try again.', { title: j.locked ? 'Locked for a minute' : 'Wrong PIN', warn: true }); cb(false, j); return; }
       cb(ok, j);
     });
   }
@@ -197,7 +205,14 @@
     if (!n) return;
     var pin = null;
     try { pin = localStorage.getItem(pinKey()); } catch (e) {}
-    if (!pin) { pin = prompt('This board is locked. Its PIN?'); if (!pin) return; try { localStorage.setItem(pinKey(), pin); } catch (e) {} }
+    if (!pin) {
+      Worm.askText('It is on the board\'s screen, under its name.', '', { title: 'This board is locked: its PIN?', ok: 'Unlock' }).then(function (v) {
+        if (!v) return;
+        try { localStorage.setItem(pinKey(), v); } catch (e) {}
+        $('rename').onclick();
+      });
+      return;
+    }
     var call = function (url, cb) {
       ask(url + '&pin=' + encodeURIComponent(pin), function (ok, j) {
         if (j && j.error === 'pin') { try { localStorage.removeItem(pinKey()); } catch (e) {} cb(false, { error: 'wrong PIN' }); return; }
@@ -210,30 +225,38 @@
   // A rename takes two steps (the board enforces it): propose the name, get the NEW PIN back, type it to
   // finish. Two warnings first, because a new name means a new Wi-Fi name and a new PIN for everyone.
   function renameFlow(n, call, say, savePin) {
-    if (!confirm('Rename this bin to "' + n + '"?\n\nIts Wi-Fi name AND its PIN both change. Every phone on it is disconnected, ' +
-                 'and anyone without the new PIN is locked out.\n\nMost demos never need a rename.')) { say('Not renamed.'); return; }
-    if (!confirm('Last check: really rename it "' + n + '"?\n\nNext you get the new PIN. Write it down: you have to type it in to finish.')) { say('Not renamed.'); return; }
+    Worm.ask('Its Wi-Fi name AND its PIN both change. Every phone on it is disconnected, and anyone without the new PIN is locked out.\n\nMost demos never need a rename.',
+      { title: 'Rename this bin to "' + n + '"?', ok: 'Rename it', cancel: 'Keep the name', warn: true }).then(function (yes) {
+      if (!yes) { say('Not renamed.'); return; }
+      return Worm.ask('Next you get the new PIN. Write it down: you have to type it in to finish.', { title: 'Last check: rename it "' + n + '"?', ok: 'Yes, rename', cancel: 'Keep the name', warn: true });
+    }).then(function (yes) {
+      if (!yes) { if (yes === false) say('Not renamed.'); return; }
+      step2();
+    });
+    function step2() {
     call('/name?name=' + encodeURIComponent(n), function (ok, j) {
       if (!ok || !j) { say('Not renamed' + (j && j.error ? ': ' + j.error : '.')); return; }
       if (j.restart_s && !j.pending) { say('Renamed (older board software). It restarts now as "' + n + '".'); return; }   // a board without the two steps
       if (!j.pending) { say('Not renamed' + (j.error ? ': ' + j.error : '.')); return; }
       say('New PIN: ' + j.new_pin + ' (not renamed yet: type it in to finish)');
       (function ask(left) {
-        var typed = prompt('The new PIN is ' + j.new_pin + '.\nWrite it down now.\n\nType the new PIN to finish the rename' +
-                           (left < 3 ? ' (' + left + ' tries left)' : '') + ':');
+        Worm.askText('The new PIN is ' + j.new_pin + '. Write it down now.\n\nType it here to finish the rename' + (left < 3 ? ' (' + left + ' tries left)' : '') + '.', '',
+          { title: 'The new PIN: ' + j.new_pin, ok: 'Finish the rename', cancel: 'Cancel the rename' }).then(function (typed) {
         if (typed === null) { say('Rename cancelled. The name and PIN did not change.'); return; }
         call('/name?name=' + encodeURIComponent(n) + '&confirm=' + encodeURIComponent(typed.trim()), function (ok2, k) {
           if (ok2 && k && k.renamed) {
             savePin(k.new_pin);
             say('Renamed. The board restarts now as "' + n + '", new PIN ' + k.new_pin + '. Join its Wi-Fi again.');
           } else if (k && k.error === 'confirm' && !k.cancelled) {
-            alert('That is not the new PIN. The name has NOT changed.'); ask(k.tries_left);
+            Worm.tell('That is not the new PIN. The name has NOT changed.', { title: 'Not the new PIN', warn: true }).then(function () { ask(k.tries_left); });
           } else {
             say('Rename cancelled: ' + (k && k.error === 'confirm' ? 'the new PIN was typed wrong 3 times' : (k && k.error) || 'no answer') + '. The name and PIN did not change.');
           }
         });
+        });
       })(3);
     });
+    }
   }
 })();
 </script>

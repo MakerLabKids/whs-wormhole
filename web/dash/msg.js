@@ -56,14 +56,26 @@ window.Msg = (function () {
       '.msg-log{font-size:11px;color:#94a3b8;margin-top:10px}.msg-log div{padding:2px 0;border-top:1px solid #1e293b}.msg-log b{color:#cbd5e1}';
     document.head.appendChild(s);
   }
+  /* Questions in the site's own box (ui.js) where the page has it, the browser's elsewhere (the
+     board's own page, which has no ui.js). Each gives a Promise. */
+  function uiAsk(text, o) { return window.Worm ? window.Worm.ask(text, o) : Promise.resolve(confirm((o && o.title ? o.title + '\n\n' : '') + text)); }
+  function uiTell(text, o) { return window.Worm ? window.Worm.tell(text, o) : Promise.resolve(alert(text)); }
+  function uiText(text, value, o) { return window.Worm ? window.Worm.askText(text, value, o) : Promise.resolve(prompt(text, value || '')); }
   // The board's door: GET /msg?... with the PIN this browser keeps for this host.
   function pinFetch(url, cb) {
     var k = 'pin:' + location.host, pin = null;
     try { pin = localStorage.getItem(k); } catch (e) {}
-    if (!pin) { pin = prompt('This board is locked. Its PIN?'); if (!pin) { cb && cb(false); return; } try { localStorage.setItem(k, pin); } catch (e) {} }
+    if (!pin) {
+      uiText('It is on the board\'s screen, under its name.', '', { title: 'This board is locked: its PIN?', ok: 'Unlock' }).then(function (v) {
+        if (!v) { cb && cb(false); return; }
+        try { localStorage.setItem(k, v); } catch (e) {}
+        pinFetch(url, cb);
+      });
+      return;
+    }
     fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'pin=' + encodeURIComponent(pin), { cache: 'no-store' })
       .then(function (r) {
-        if (r.status === 403) { try { localStorage.removeItem(k); } catch (e) {} r.json().then(function (j) { alert(j.locked ? 'Too many wrong PINs: wait a minute.' : 'Wrong PIN.'); }).catch(function () {}); cb && cb(false); return; }
+        if (r.status === 403) { try { localStorage.removeItem(k); } catch (e) {} r.json().then(function (j) { uiTell(j.locked ? 'Too many wrong PINs: wait a minute, then try again.' : 'That PIN is not this board\'s. Try again.', { title: j.locked ? 'Locked for a minute' : 'Wrong PIN', warn: true }); }).catch(function () {}); cb && cb(false); return; }
         if (!r.ok) { cb && cb(false); return; }
         r.json().then(function (j) { cb && cb(true, j); }).catch(function () { cb && cb(false); });
       }).catch(function () { cb && cb(false); });
@@ -196,10 +208,14 @@ window.Msg = (function () {
         (j.teacher_pin ? '<a id="' + ids + 'rename">teacher: change the name</a>' : '') : '';
       var a = $('rename');
       if (a) a.onclick = function () {
-        var tp = prompt('The teacher PIN?'); if (!tp) return;
-        var n = shortName(prompt('The new name for this device? (first name and last initial)', j.me || '')); if (!n) return;
-        send('name=' + encodeURIComponent(n) + '&tpin=' + encodeURIComponent(tp), function (ok, r) {
-          if (ok && r && r.me) { render(r); } else alert('Not changed' + (r && r.error ? ': ' + r.error : '.'));
+        uiText('Only a teacher may rename a device.', '', { title: 'The teacher PIN?', ok: 'Next', secret: true }).then(function (tp) {
+          if (!tp) return;
+          uiText('First name and last initial.', j.me || '', { title: 'The new name for this device', ok: 'Rename' }).then(function (v) {
+            var n = shortName(v); if (!n) return;
+            send('name=' + encodeURIComponent(n) + '&tpin=' + encodeURIComponent(tp), function (ok, r) {
+              if (ok && r && r.me) { render(r); } else uiTell('The name was not changed' + (r && r.error ? ': ' + r.error : '.'), { title: 'Not changed', warn: true });
+            });
+          });
         });
       };
     }
@@ -227,8 +243,9 @@ window.Msg = (function () {
     function onButton(ev) {
       var i = parseInt(ev.target.getAttribute('data-i'), 10), q = 'slot=' + (i + 1) + '&now=' + Math.floor(Date.now() / 1000);
       if (ev.target.className.indexOf('msg-clear') >= 0) {
-        if (!confirm('Clear ' + (i < TEAM ? 'slot ' + (i + 1) : 'teacher slot ' + (i - TEAM + 1)) + '?')) return;
-        q += '&clear=1';
+        var slotName = i < TEAM ? 'slot ' + (i + 1) : 'teacher slot ' + (i - TEAM + 1);
+        uiAsk('The message comes off the bin\'s screen.', { title: 'Clear ' + slotName + '?', ok: 'Clear it' }).then(function (yes) { if (yes) save(q + '&clear=1'); });
+        return;
       } else {
         var title = $('title' + i).value.trim(), any = !!title;
         q += '&title=' + encodeURIComponent(title);
@@ -246,6 +263,8 @@ window.Msg = (function () {
         if (count) q += '&count=' + count;
         if ($('boot' + i).checked) q += '&boot=1';
       }
+      save(q);
+      function save(q) {
       $('note' + i).textContent = 'saving...';
       send(q, function (ok, j) {
         if (ok && j && !j.error) render(j);
@@ -257,6 +276,7 @@ window.Msg = (function () {
         }
         else $('note' + i).textContent = 'Not saved' + (j && j.error ? ': ' + j.error : '.');
       }, { slot: i + 1, seen: shown[i] || null });
+      }
     }
     function load() {
       msg.textContent = 'asking the board...';

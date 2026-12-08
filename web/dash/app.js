@@ -153,33 +153,9 @@
     alarm: 'Needs someone now. Any one of these:\n• air temp above 30 °C or below 10 °C\n• soil moisture under 15 %',
     stale: 'No reading for over 3 minutes: the bin is off, out of Wi-Fi reach, or no Burrow hears it.\n• its last values are shown greyed\n• they say nothing about the bin now'
   };
-  /* ---- the site's rule: hovering tells more, a click takes you there. ---------------------------
-     The telling: anything with data-tip (and data-tip-title) gets the site's own hover card in
-     place of the browser's small grey one: a title, a sentence or two, and "• " lines as a list.
-     Shown on hover and on keyboard focus; gone on leaving, scrolling or Esc. */
-  var tipEl = null, tipFor = null;
-  function tipHide() { if (tipEl) tipEl.hidden = true; tipFor = null; }
-  function tipShow(a) {
-    if (!tipEl) { tipEl = el('div', 'tipcard'); tipEl.setAttribute('role', 'tooltip'); tipEl.hidden = true; document.body.appendChild(tipEl); }
-    var lines = String(a.getAttribute('data-tip') || '').split('\n'), items = lines.filter(function (l) { return /^• /.test(l); }), text = lines.filter(function (l) { return !/^• /.test(l); });
-    var foot = a.getAttribute('data-tip-foot');
-    tipEl.innerHTML = (a.getAttribute('data-tip-title') ? '<h4>' + esc(a.getAttribute('data-tip-title')) + '</h4>' : '') +
-      text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') +
-      (items.length ? '<ul>' + items.map(function (t) { return '<li>' + esc(t.slice(2)) + '</li>'; }).join('') + '</ul>' : '') +
-      (foot ? '<p class="tipfoot">' + esc(foot) + '</p>' : '');
-    tipEl.hidden = false; tipFor = a;
-    var r = a.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-    var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
-    var y = r.bottom + 8 + h > window.innerHeight && r.top - 8 - h > 0 ? r.top - 8 - h : r.bottom + 8;
-    tipEl.style.left = Math.round(x + window.scrollX) + 'px'; tipEl.style.top = Math.round(y + window.scrollY) + 'px';
-  }
-  function tipTarget(ev) { var t = ev.target; return t && t.closest ? t.closest('[data-tip]') : null; }
-  document.addEventListener('mouseover', function (ev) { var a = tipTarget(ev); if (a) { if (a !== tipFor) tipShow(a); } else if (tipFor) tipHide(); });
-  document.addEventListener('focusin', function (ev) { var a = tipTarget(ev); if (a) tipShow(a); });
-  document.addEventListener('focusout', tipHide);
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') tipHide(); });
-  window.addEventListener('scroll', tipHide, true);
-  document.addEventListener('click', function () { setTimeout(function () { if (tipFor && !document.contains(tipFor)) tipHide(); }, 0); });
+  // the hover card and the question box are in ui.js (every page loads it): the names used here
+  var tipHide = WormUI.tipHide, ask = WormUI.ask, tell = WormUI.tell, askText = WormUI.askText;
+  function tipForGone() { return WormUI.tipFor() && !document.contains(WormUI.tipFor()); }
   /* why a bin is in its state, for the lamp's tooltip */
   function statusWhy(e, now) {
     now = now || nowS();
@@ -355,7 +331,7 @@
     }).join('');
     if (c.dataset.sig !== chtml) {          // only when a number or the choice changed: a pill under the mouse is not swapped out every second
       c.dataset.sig = chtml; c.innerHTML = chtml;
-      if (tipFor && !document.contains(tipFor)) tipHide();
+      if (tipForGone()) tipHide();
     }
     if (!c.onclick) c.onclick = function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-status]') : null; if (!b) return;
@@ -369,7 +345,7 @@
       var e = S.edges[name] || {}, up = isNum(e.ts) && now - e.ts < 300;
       var clk = e.clk || '?', cloud = e.cloud_ok;
       var staff = !S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin');
-      return '<span class="edge ' + (up ? '' : 'down') + '"' + (staff ? ' role="link" tabindex="0" data-goto="/admin/edges"' : '') + ' data-tip-title="' + esc(name) + (up ? ' · reporting' : ' · NOT reporting') + '" data-tip="' +
+      return '<span class="edge ' + (up ? '' : 'down') + '"' + (staff ? ' role="link" tabindex="0" data-goto="/admin/edges#dev-' + esc(name) + '"' : '') + ' data-tip-title="' + esc(name) + (up ? ' · reporting' : ' · NOT reporting') + '" data-tip="' +
         esc('A Burrow: the small computer in room ' + e.room + ' that listens to the bins near it and passes their readings on.' +
           '\n• ' + (up ? 'heard in the last 5 minutes' : 'last heard ' + ago(e.ts)) +
           '\n• clock: ' + (clk === 'ntp' ? 'set from the internet (ntp)' : clk === 'peer' ? 'copied from another Burrow (peer)' : clk === 'free' ? 'running free: its times may be off' : clk) +
@@ -429,35 +405,6 @@
     return { name: 'wall' };
   }
   var NEEDS_LOGIN = { login: true, admin: true, signal: true };
-  /* ---- the site's own question box (instead of the browser's grey confirm / alert / prompt) ----
-     ask(text, opts) -> Promise<true|false>;  tell(text, opts) -> Promise;  askText(text, value, opts)
-     -> Promise<string|null>. opts: title, ok, cancel, warn (a "hold on" box). Text is plain; a blank
-     line starts a new paragraph. Esc, or a click outside the box, is "no". */
-  var WORM_ART = '<svg class="wormart" viewBox="0 0 140 44" aria-hidden="true"><path class="soil" d="M2 38 H138"/>' +
-    '<g class="wworm"><path class="wbody" d="M14 31 q11 -20 22 0 t22 0 t22 0 t22 -2"/><circle class="whead" cx="104" cy="27" r="8"/>' +
-    '<circle class="weye" cx="102" cy="25" r="1.7"/><circle class="weye" cx="108" cy="25" r="1.7"/><path class="wsmile" d="M101 29.5 q4 3.5 8 0"/></g></svg>';
-  function wormBox(o) {
-    return new Promise(function (resolve) {
-      var d = el('dialog', 'wormbox' + (o.warn ? ' warn' : ''));
-      var paras = String(o.text || '').split(/\n\s*\n/).map(function (t) { return '<p>' + esc(t).replace(/\n/g, '<br>') + '</p>'; }).join('');
-      d.innerHTML = '<form method="dialog">' + WORM_ART + '<h3>' + esc(o.title || '') + '</h3><div class="wb-text">' + paras + '</div>' +
-        (o.input !== undefined ? '<input type="text" id="wb-in" autocomplete="off" value="' + esc(o.input || '') + '">' : '') +
-        '<div class="wb-actions"><button value="yes" class="btn" id="wb-yes">' + esc(o.ok || 'OK') + '</button>' +
-        (o.cancel ? '<button value="no" class="btn ghost" id="wb-no">' + esc(o.cancel) + '</button>' : '') + '</div></form>';
-      document.body.appendChild(d);
-      d.addEventListener('click', function (ev) { if (ev.target === d) d.close('no'); });           // the dark part around the box
-      d.addEventListener('close', function () {
-        var yes = d.returnValue === 'yes', inp = $('#wb-in', d), v = o.input !== undefined ? (yes ? inp.value : null) : yes;
-        d.remove(); resolve(v);
-      });
-      if (d.showModal) d.showModal(); else { d.setAttribute('open', ''); }
-      var first = $('#wb-in', d) || $('#wb-yes', d); if (first) { first.focus(); if (first.select) first.select(); }
-    });
-  }
-  function ask(text, o) { o = o || {}; return wormBox({ text: text, title: o.title || (o.warn ? 'Hold on a moment' : 'Shall we?'), ok: o.ok || 'Yes, go ahead', cancel: o.cancel || 'Not now', warn: o.warn }); }
-  function tell(text, o) { o = o || {}; return wormBox({ text: text, title: o.title || 'Just so you know', ok: o.ok || 'Got it', warn: o.warn }); }
-  function askText(text, value, o) { o = o || {}; return wormBox({ text: text, title: o.title || 'One thing first', ok: o.ok || 'OK', cancel: o.cancel || 'Never mind', input: value || '' }); }
-  window.Worm = { ask: ask, tell: tell, askText: askText };       // msg.js and shows.js use the same boxes
   function navigate(path) { if (location.pathname !== path) history.pushState(null, '', path); render(); }
   document.addEventListener('click', function (ev) {
     if (STATIC) return;      // a real page load brings the app
@@ -621,7 +568,19 @@
     ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
     var NO_CLASS = '(no class yet)';        // a Pico that is in nobody's class list
-    var filter = { status: S.wallStatus || '', q: '', cls: '', period: '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
+    /* a link from another page says which bins to show: /?burrow=burrow1, /?bins=<uid>,<uid>,
+       /?status=warn, /?teacher=<name>, /?period=2. Applied once; the address goes back to "/". */
+    var linked = (function () {
+      var q = new URLSearchParams(location.search), o = {};
+      if (q.get('burrow')) o.burrow = q.get('burrow');
+      if (q.get('bins')) o.bins = q.get('bins').split(',').filter(Boolean);
+      if (STATUS_LABEL[q.get('status')]) S.wallStatus = q.get('status');
+      if (q.get('teacher')) o.cls = q.get('teacher');
+      if (/^\d$/.test(q.get('period') || '')) o.period = q.get('period');
+      if (location.search && !/[?&]skin=/.test(location.search)) history.replaceState(null, '', '/');
+      return o;
+    })();
+    var filter = { burrow: linked.burrow || '', bins: linked.bins || null, status: S.wallStatus || '', q: '', cls: linked.cls || '', period: linked.period || '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
     var tiles = {};   // uid -> {a, sig, group}
     var tb = el('div', 'toolbar');
     tb.innerHTML = '<label class="sr-only" for="look">look</label><select id="look" title="How the wall looks: the standard tiles, or one of the mission-control skins for a big screen">' +
@@ -638,7 +597,7 @@
       '<option value="">any sensor</option>' + SENSORS.map(function (s) { return '<option value="' + s[0] + '">has ' + s[1] + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fquick">quick filter</label><select id="fquick" hidden title="Ready-made filters, made by the admin"></select>' +
       '<button type="button" class="btn ghost sm" id="advbtn" aria-expanded="false" title="Conditions on anything a bin reports, and how to group and sort the wall">advanced filters</button>' +
-      '<span class="hint" id="shown"></span></span>';
+      '<span id="linkedchip"></span><span class="hint" id="shown"></span></span>';
     var statbar = el('div', 'statbar'); statbar.setAttribute('aria-label', 'bins on the air'); main.appendChild(statbar);
     main.appendChild(tb);
     /* ---- advanced filters: conditions picked from lists, match all or any, group by, sort by.
@@ -699,6 +658,7 @@
       var asked = fieldsOf(advTree, []); fieldsOf(quickTree, asked);
       if (filter.has && asked.indexOf(filter.has) < 0) asked.push(filter.has);
       if (filter.status && asked.indexOf('status') < 0) asked.push('status');
+      if (filter.burrow && asked.indexOf('burrow') < 0) asked.push('burrow');
       var sig = asked.join(',') + '|' + adv.sort + '|' + adv.dir;
       if (sig === hlSig) return;
       hlSig = sig; hlColors = {};
@@ -928,7 +888,7 @@
       filter.stat = (k === 'all' || filter.stat === k) ? '' : k;
       if (filter.stat || k === 'all') {        // a number, or "heard in 24 h" (every bin): the quick filters let go, so the wall shows what it says
         filter.q = ''; filter.cls = ''; filter.period = ''; filter.seen = ''; filter.has = ''; setQuick('');
-        filter.status = ''; S.wallStatus = ''; $('#fstatus', tb).value = ''; renderHeader();
+        filter.status = ''; S.wallStatus = ''; $('#fstatus', tb).value = ''; renderHeader(); filter.burrow = ''; filter.bins = null;
         $('#q', tb).value = ''; $('#fteacher', tb).value = ''; $('#fper', tb).value = ''; $('#fseen', tb).value = ''; $('#fhas', tb).value = '';
         try { localStorage.setItem('dash.seen', ''); } catch (x) { }
       }
@@ -941,6 +901,8 @@
       if (quickTree && !evalNode(quickTree, e, now)) return false;
       if (!advOk(e, now)) return false;
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
+      if (filter.burrow && e.edge !== filter.burrow) return false;
+      if (filter.bins && filter.bins.indexOf(uid) < 0) return false;
       if (filter.status && statusOf(e, now) !== filter.status) return false;
       if (filter.cls && (clsOf(e) || NO_CLASS) !== filter.cls) return false;
       if (filter.period && String(periodOf(e)) !== filter.period) return false;
@@ -1038,6 +1000,12 @@
         if (o && o.textContent !== txt) o.textContent = txt;
       });
       $('#shown', tb).textContent = uids.length ? shown + ' of ' + uids.length + ' bins' : '';
+      var lc = $('#linkedchip', tb), lt = filter.burrow ? 'the bins in ' + filter.burrow + '\'s list' : filter.bins ? 'the ' + filter.bins.length + ' bin' + (filter.bins.length === 1 ? '' : 's') + ' you came for' : '';
+      if (lc.dataset.t !== lt) {
+        lc.dataset.t = lt;
+        lc.innerHTML = lt ? '<button type="button" class="btn sm on" id="linkedx" data-tip-title="Showing ' + esc(lt) + '" data-tip="You came here from a link that picked these bins." data-tip-foot="Click to show every bin again.">' + esc(lt) + ' ✕</button>' : '';
+        if (lt) $('#linkedx', lc).onclick = function () { filter.burrow = ''; filter.bins = null; draw(); };
+      }
     }
     // "2 min ago" and stale-ness change without any new data: re-evaluate every 10 s
     var tick = setInterval(function () {
@@ -1061,6 +1029,8 @@
     if (saved == null) { try { saved = localStorage.getItem('dash.skin') || ''; } catch (x) { saved = ''; } }
     setLook(saved);
     $('#fstatus', tb).value = filter.status;
+    if (filter.cls) $('#fteacher', tb).value = filter.cls;
+    if (filter.period) $('#fper', tb).value = filter.period;
     advRender();
     loadPublished();
     return { onNow: draw, setStatus: setStatus, destroy: function () { clearInterval(tick); window.removeEventListener('resize', fitFrame); } };
@@ -1639,15 +1609,15 @@
       return '<div><b>' + esc(p) + '</b>' + where + ' ↑ ' + mbps(n.up_mbps) + ' ↓ ' + mbps(n.down_mbps) + ' Mbit/s' + ping + loss + ' <span class="muted">' + ago(n.at) + (n.error ? ' · last try failed: ' + esc(n.error) : '') + '</span></div>';
     }).join('') || '<span class="muted">no throughput targets</span>';
     var roomNo = meta.room != null ? meta.room : s.room;
-    return '<div class="card device ' + cls + '"><h3><span class="lamp tile-' + cls + '"></span>' + esc(name) + ' <small class="muted">room ' + esc(roomNo) + ' · v' + esc(s.version || '?') + (s.build ? ' · <span class="mono">' + esc(String(s.build).split(' ')[0]) + '</span>' : ' · <span class="bad">no build stamp</span>') + '</small>' +
+    return '<div class="card device ' + cls + '" id="dev-' + esc(name) + '"><h3><span class="lamp tile-' + cls + '"></span>' + esc(name) + ' <small class="muted">room ' + esc(roomNo) + ' · v' + esc(s.version || '?') + (s.build ? ' · <span class="mono">' + esc(String(s.build).split(' ')[0]) + '</span>' : ' · <span class="bad">no build stamp</span>') + '</small>' +
       (isNum(roomNo) ? '<a class="btn ghost sm" href="' + (S.local ? '/signal' : '/signal/' + roomNo) + '">signal meter</a>' : '') + '</h3>' +
       '<dl class="kv">' +
       '<dt>seen</dt><dd>' + (isNum(seen) ? esc(ago(seen)) + ' <span class="muted">(' + esc(dateTime(seen)) + ')</span>' : '–') + '</dd>' +
       (meta.enrolled ? '<dt>Pi</dt><dd class="mono">' + esc(meta.enrolled.serial) + ' <span class="muted">enrolled ' + esc(ago(meta.enrolled.enrolled_at)) + (meta.enrolled.replaced ? ', replaced ' + esc(meta.enrolled.replaced) : '') + '</span></dd>' : '') +
       '<dt>up</dt><dd>' + dur(s.up_s) + ' <span class="muted">· clock ' + esc(s.clk || '?') + ' · disk ' + (isNum(s.disk_pct) ? s.disk_pct + '%' : '–') + '</span></dd>' +
       '<dt>links</dt><dd>' + (s.cloud_ok ? '<span class="good">cloud ok</span>' : '<span class="bad">cloud down</span>') + (isNum(s.peers_ok) ? ' · peers ' + s.peers_ok : '') +
-        ' · bins ' + (s.bins != null ? s.bins : '–') + (s.live_clients ? ' · ' + s.live_clients + ' live viewers' : '') + (s.watching ? ' · watching ' + s.watching : '') + '</dd>' +
-      ((s.quiet && s.quiet.length) ? '<dt>quiet</dt><dd><span class="bad">' + s.quiet.length + ' bin' + (s.quiet.length > 1 ? 's' : '') + ' silent over 10 min</span></dd>' : '') +
+        ' · ' + (s.bins ? '<a href="/?burrow=' + encodeURIComponent(name) + '" data-tip-title="' + s.bins + ' bins in ' + esc(name) + '\'s list" data-tip="The bins this Burrow hears, or hears of from another Burrow." data-tip-foot="Click to see them on the wall.">bins ' + s.bins + '</a>' : 'bins ' + (s.bins != null ? s.bins : '–')) + (s.live_clients ? ' · ' + s.live_clients + ' live viewers' : '') + (s.watching ? ' · watching ' + s.watching : '') + '</dd>' +
+      ((s.quiet && s.quiet.length) ? '<dt>quiet</dt><dd><a class="bad" href="/?bins=' + s.quiet.map(encodeURIComponent).join(',') + '" data-tip-title="' + s.quiet.length + ' bin' + (s.quiet.length > 1 ? 's' : '') + ' silent" data-tip="Bins this Burrow heard, that have sent nothing for over 10 minutes." data-tip-foot="Click to see them on the wall.">' + s.quiet.length + ' bin' + (s.quiet.length > 1 ? 's' : '') + ' silent over 10 min</a></dd>' : '') +
       ((s.events && s.events.queued) ? '<dt>events</dt><dd><span class="bad">' + s.events.queued + ' queued, not yet delivered</span>' + (s.events.last_error ? ' <span class="muted">' + esc(s.events.last_error) + '</span>' : '') + '</dd>' : '') +
       '<dt>Opal</dt><dd>' + tun + '</dd>' +
       (cfLine ? '<dt>tunnel</dt><dd>' + cfLine + '</dd>' : '') +
@@ -1776,8 +1746,8 @@
         : ps === 'ok' ? 'up to date'
         : ps === 'one' ? '1 release behind'
         : behind > 1 ? behind + ' releases behind' : 'older than every release';
-      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') + ' data-state="' + ps + '"><td>' + esc(b.bin != null ? b.bin : '?') + '</td><td>' + esc(b.name || b.uid) + '</td>' +
-        '<td' + (busy[b.edge] ? ' class="pico-hold" title="' + esc(b.edge + ' is ' + busy[b.edge] + ': wait before updating this bin') + '"' : '') + ' data-burrow="' + esc(b.edge || '') + '">' + esc(b.edge || '–') +
+      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') + ' data-state="' + ps + '"><td>' + binLink(b.uid, esc(b.bin != null ? b.bin : '?')) + '</td><td>' + binLink(b.uid, esc(b.name || b.uid)) + '</td>' +
+        '<td' + (busy[b.edge] ? ' class="pico-hold" title="' + esc(b.edge + ' is ' + busy[b.edge] + ': wait before updating this bin') + '"' : '') + ' data-burrow="' + esc(b.edge || '') + '">' + (b.edge ? devLink(b.edge) : '–') +
         (busy[b.edge] ? ' <small>' + esc(busy[b.edge]) + '</small>' : '') + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
         '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '"' + (busy[b.edge] ? ' data-hold="' + esc(b.edge + ' is ' + busy[b.edge]) + '"' : '') + '>Update</button>' : '') +
         (tg[b.uid] ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
@@ -1804,15 +1774,19 @@
     return '<h3>What the bins say <small class="muted">their own logs, newest first (' + rows.length + (q ? ' of ' + events.length : '') + ')</small></h3>' +
       '<div class="toolbar"><label class="sr-only" for="binlog-q">filter</label><input type="text" id="binlog-q" placeholder="filter: Bin 67, code:, push…" value="' + esc(binLogFilter) + '" autocomplete="off"></div>' +
       (rows.length ? '<ul class="events binlog">' + rows.map(function (e) {
-        return '<li><span class="t" title="' + esc(dateTime(e.ts)) + '">' + esc(clock(e.ts)) + '</span> <span class="muted">' + esc(e.edge || '') + '</span> <span class="mono">' + esc(e.text || '') + '</span></li>';
+        return '<li><span class="t" title="' + esc(dateTime(e.ts)) + '">' + esc(clock(e.ts)) + '</span> <span class="muted">' + devLink(e.edge) + '</span> <span class="mono">' + binLink(evUid(e), esc(e.text || '')) + '</span></li>';
       }).join('') + '</ul>' : '<div class="empty">' + (events.length ? 'no line mentions that' : 'nothing yet: a bin sends its log once it runs picolab 0.2.7 and its Burrow is up to date') + '</div>');
   }
   var LEVEL_ICON = { alert: '🔴', warn: '🟠', info: '·' };
+  /* a Burrow's name that goes to its card on Devices (on Devices: a jump on the page), a bin's to its page */
+  function devLink(name) { return name ? '<a class="devlink" href="' + (location.pathname === '/admin/edges' ? '' : '/admin/edges') + '#dev-' + esc(name) + '">' + esc(name) + '</a>' : ''; }
+  function binLink(uid, text) { return uid ? '<a href="/bin/' + encodeURIComponent(uid) + '">' + text + '</a>' : text; }
+  function evUid(e) { var d = e && e.data; return d && typeof d === 'object' && typeof d.uid === 'string' ? d.uid : null; }
   function eventsHTML(events, title) {
     if (!events || !events.length) return '<h3>' + esc(title || 'Recent events') + '</h3><div class="empty">nothing has happened yet</div>';
     return '<h3>' + esc(title || 'Recent events') + ' <small class="muted">(' + events.length + ')</small></h3><ul class="events">' + events.map(function (e) {
       return '<li class="' + esc(e.level || 'info') + '"><span class="t" title="' + esc(dateTime(e.ts)) + '">' + esc(clock(e.ts)) + '</span> <span class="muted">' + esc(ago(e.ts)) + '</span> ' +
-        '<b>' + esc(e.edge || '') + '</b> <span class="kind">' + esc(e.kind || '') + '</span> ' + (LEVEL_ICON[e.level] || '') + ' ' + esc(e.text || '') + '</li>';
+        '<b>' + (S.local ? esc(e.edge || '') : devLink(e.edge)) + '</b> <span class="kind">' + esc(e.kind || '') + '</span> ' + (LEVEL_ICON[e.level] || '') + ' ' + binLink(evUid(e), esc(e.text || '')) + '</li>';
     }).join('') + '</ul>';
   }
   function alertsHTML(a) {
@@ -1822,15 +1796,15 @@
       ' <small class="muted">· notifier ' + esc(a.notifier || '?') + '</small>' +
       (S.me && S.me.role === 'admin' ? ' <button type="button" id="alert-test">send a test alert to the phone</button> <span id="alert-test-out" class="muted"></span>' : '') + '</h3>';
     if (open.length) html += '<ul class="events">' + open.map(function (x) {
-      return '<li class="alert">🔴 <b>' + esc(x.edge || x.key) + '</b> ' + esc(x.text) + ' <span class="muted">since ' + esc(clock(x.opened_at)) + ' (' + esc(ago(x.opened_at)) + ')' + (x.notify_error ? ' · not delivered: ' + esc(x.notify_error) : '') + '</span></li>';
+      return '<li class="alert">🔴 <b>' + (x.edge ? devLink(x.edge) : esc(x.key)) + '</b> ' + esc(x.text) + ' <span class="muted">since ' + esc(clock(x.opened_at)) + ' (' + esc(ago(x.opened_at)) + ')' + (x.notify_error ? ' · not delivered: ' + esc(x.notify_error) : '') + '</span></li>';
     }).join('') + '</ul>';
     var standing = a.standing || [];
     if (standing.length) html += '<details><summary class="muted">how things have been for over 3 days (' + standing.length + '): no more reminders, each clears itself when it is fixed</summary><ul class="events">' + standing.map(function (x) {
-      return '<li><b>' + esc(x.edge || x.key) + '</b> ' + esc(x.text) + ' <span class="muted">since ' + esc(clock(x.opened_at)) + ' (' + esc(ago(x.opened_at)) + ')</span></li>';
+      return '<li><b>' + (x.edge ? devLink(x.edge) : esc(x.key)) + '</b> ' + esc(x.text) + ' <span class="muted">since ' + esc(clock(x.opened_at)) + ' (' + esc(ago(x.opened_at)) + ')</span></li>';
     }).join('') + '</ul></details>';
     var closed = (a.closed || []).slice(0, 8);
     if (closed.length) html += '<details><summary class="muted">recently cleared (' + closed.length + ')</summary><ul class="events">' + closed.map(function (x) {
-      return '<li>✅ <b>' + esc(x.edge || x.key) + '</b> ' + esc(x.text) + ' <span class="muted">' + esc(clock(x.opened_at)) + ' → ' + esc(clock(x.closed_at)) + '</span></li>';
+      return '<li>✅ <b>' + (x.edge ? devLink(x.edge) : esc(x.key)) + '</b> ' + esc(x.text) + ' <span class="muted">' + esc(clock(x.opened_at)) + ' → ' + esc(clock(x.closed_at)) + '</span></li>';
     }).join('') + '</ul></details>';
     return html;
   }
@@ -1904,6 +1878,15 @@
 
     /* The Devices tab redraws itself in place, every minute and after each action: the page stays
        where it was scrolled to (an action used to rebuild the whole view and jump to the top). */
+    /* a link to #dev-<name>: once the cards are drawn, scroll to that one and flash it (once per link) */
+    var landed = null;
+    function landOnCard() {
+      var h = location.hash; if (!/^#dev-/.test(h) || h === landed) return;
+      var c = document.getElementById(decodeURIComponent(h.slice(1))); if (!c) return;
+      landed = h; c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      c.classList.remove('landed'); void c.offsetWidth; c.classList.add('landed');
+    }
+    window.onhashchange = function () { landed = null; landOnCard(); };        // one handler, whichever view set it last
     function refreshEdges() {
       Promise.all([api('/api/admin/edges'), api('/api/admin/alerts').catch(function () { return null; }), api('/api/admin/events?limit=60&not=bin.log').catch(function () { return null; }), api('/api/admin/rollout').catch(function () { return null; }), isAdmin ? api('/api/admin/pico').catch(function () { return null; }) : null, api('/api/admin/events?limit=300&kind=bin.log').catch(function () { return null; })]).then(function (r) {
         var scrollY0 = window.scrollY;
@@ -1972,6 +1955,7 @@
           }).catch(function (e) { out.innerHTML = '<span class="bad">' + esc(e.message || String(e)) + '</span>'; }).then(function () { tb.disabled = false; });
         };
         if (Math.abs(window.scrollY - scrollY0) > 2) window.scrollTo(0, scrollY0);       // the redraw must not move the page
+        landOnCard();
       }).catch(fail);
     }
     if (tab === 'edges') every(60000, refreshEdges);

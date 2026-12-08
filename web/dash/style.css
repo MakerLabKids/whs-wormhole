@@ -67,6 +67,10 @@ button.count:hover { border-color: rgba(255,255,255,0.55); }
 button.count.on { border-color: #fff; box-shadow: inset 0 0 0 1px #fff; }
 button.count:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .edge[data-goto] { cursor: pointer; }
+/* a Devices card a link landed on: a short glow */
+@keyframes landed { 0%, 40% { box-shadow: 0 0 0 4px var(--blue); } 100% { box-shadow: var(--shadow); } }
+.card.device.landed { animation: landed 2.4s ease-out 1; }
+a.devlink { color: inherit; text-decoration: underline dotted; }
 /* the site's hover card (app.js tipShow) */
 .tipcard { position: absolute; z-index: 900; max-width: 340px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.28); padding: 10px 14px 8px; font-size: 13.5px; line-height: 1.45; pointer-events: none; text-align: left; font-weight: normal; }
