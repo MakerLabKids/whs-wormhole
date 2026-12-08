@@ -50,6 +50,11 @@
 .np-box { border-top: 2px solid var(--ink); padding: 6px 0 4px; margin-bottom: 12px; font-size: 14.5px; }
 .np-box h4 { margin: 0 0 4px; font-family: var(--head); text-transform: uppercase; letter-spacing: 1.5px; font-size: 13.5px; }
 .np-box p { margin: 0 0 6px; }
+.np-haiku p { font-style: italic; white-space: pre-line; }
+.np-panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.np-panel { border: 2px solid var(--ink); padding: 6px; font-size: 12.5px; min-height: 70px; background: #fff; }
+.np-scramble { letter-spacing: 4px; font-family: 'Courier New', monospace; }
+.np-gossip p { font-style: italic; }
 .np-ad { border: 2px dashed var(--ink); padding: 8px; text-align: center; font-weight: 700; }
 .np-quote p { font-style: italic; }
 .np-small { font-size: 12.5px; color: var(--muted); }
@@ -58,7 +63,8 @@
 .np-foot { border-top: 4px double var(--ink); margin-top: 18px; padding-top: 8px; font-size: 12.5px; color: var(--muted); text-align: center; font-style: italic; }
 .np-loading { text-align: center; font-size: 22px; font-style: italic; padding: 60px 0; }
 .np-sensor { border-top: 1px solid var(--rule); padding: 8px 0; }
-.np-sensor h3 { margin: 0 0 4px; font-family: var(--head); text-transform: capitalize; }
+.np-sensor h3 { margin: 0 0 4px; font-family: var(--head); }
+.np-cap { text-transform: capitalize; }
 .np-sensor.np-stopped h3, .np-sensor.np-glitch h3, .np-sensor.np-xhi h3, .np-sensor.np-xlo h3 { color: var(--accent); }
 .np-hist { display: flex; align-items: center; gap: 8px; color: var(--accent); }
 .np-showgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }

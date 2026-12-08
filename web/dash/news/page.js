@@ -113,7 +113,24 @@
       box('Classifieds', (f.classified || []).slice(0, 3), 'np-class') + box('Letters to the Editor', (f.letter || []).slice(0, 2)) +
       box('Corrections', (f.correction || []).slice(0, 1), 'np-corr') + box('Today\'s Menu', (f.recipe || []).slice(0, 1)) + box('Sports', (f.sport || []).slice(0, 2)) +
       box('Worm Wisdom', (f.quote || []).slice(0, 1), 'np-quote') + box('Reader Poll', (f.poll || []).slice(0, 1)) + box('Top Tip', (f.tip || []).slice(0, 1)) +
-      box('Lost &amp; Found', (f.lost || []).slice(0, 1)) + box('Joke Corner', (f.joke || []).slice(0, 2)) + ((f.ad || [])[0] ? '<section class="np-box np-ad"><p>' + E(f.ad[0]) + '</p></section>' : '');
+      box('Lost &amp; Found', (f.lost || []).slice(0, 1)) + box('Joke Corner', (f.joke || []).slice(0, 2)) + gossip(f, list) +
+      box('This Day in Worm History', (f.history || []).slice(0, 1)) + box('Haiku Corner', (f.haiku || []).slice(0, 1), 'np-haiku') + box('Ask the Scientist', (f.science || []).slice(0, 1)) +
+      box('Experiment of the Week', (f.experiment || []).slice(0, 1)) + comic(f) + puzzle(f) +
+      ((f.ad || [])[0] ? '<section class="np-box np-ad"><p>' + E(f.ad[0]) + '</p></section>' : '');
+  }
+  /* gossip names two of the paper's own teams */
+  function gossip(f, list) {
+    var g = (f.gossip || [])[0]; if (!g || list.length < 2) return '';
+    var i = hash(g) % list.length, j = (i + 1 + hash(g + 'b') % (list.length - 1)) % list.length;
+    return '<section class="np-box np-gossip"><h4>Overheard in the Bin</h4><p>' + E(g.replace(/\{a\}/g, list[i].team).replace(/\{b\}/g, list[j].team)) + '</p></section>';
+  }
+  function comic(f) {
+    var c = (f.comic || [])[0]; if (!c) return '';
+    return '<section class="np-box np-comic"><h4>Wormy &amp; Gizzard</h4><div class="np-panels">' + c.map(function (p) { return '<div class="np-panel">' + E(p) + '</div>'; }).join('') + '</div></section>';
+  }
+  function puzzle(f) {
+    var p = (f.puzzle || [])[0]; if (!p) return '';
+    return '<section class="np-box"><h4>Word Wriggle</h4><p>Unscramble: <b class="np-scramble">' + E(p[0]) + '</b></p><details><summary class="np-small">answer</summary><p>' + E(p[1]) + '</p></details></section>';
   }
   /* Friday (and the weekend): the week in review, from the day summaries */
   function weekHTML(list, ctx) {
@@ -187,13 +204,22 @@
     News.paper({ ctx: ctx, all: list, bins: g.by[key] || [b], key: key, keys: keys, supers: sup });          // (works out b's states in its own class)
     var st = News.binStory(b, ctx); st.super = sup[uid] || null;
     var paper = paperOf(key, keys), days = (cache.digest && cache.digest.days) || [];
-    var secs = News.METRICS.filter(function (M) { return !M.hidden && b.s[M.k] && b.s[M.k].state !== 'off'; }).map(function (M) {
+    var saidPart = {};
+    var secs = News.METRICS.filter(function (M) {
+      if (M.hidden || !b.s[M.k] || b.s[M.k].state === 'off') return false;
+      // one part's readings (the air sensor's three) that all stopped or glitch: one section
+      var st0 = b.s[M.k].state;
+      if (st0 === 'stopped' || st0 === 'glitch') { var pk = M.part.source + st0; if (saidPart[pk]) return false; saidPart[pk] = true; }
+      return true;
+    }).map(function (M) {
       var s = b.s[M.k], L = News.copy.sensors[M.k] || {}, lines = (L.story || {})[s.state] || [];
+      var shared = (s.state === 'stopped' || s.state === 'glitch') && News.METRICS.filter(function (X) { return X.part === M.part && !X.hidden; }).length > 1;
+      var title = shared ? 'the air sensor (temperature, humidity, pressure)' : M.label;
       var line = lines.length ? News.fill(lines[(ctx.weekday + 3 + hash(uid + M.k)) % lines.length], { team: b.team, bin: b.bin, v: isFinite(s.v) ? News.fmt(M.k, s.v) : '', min: s.today && isFinite(s.today.min) ? News.fmt(M.k, s.today.min) : '', max: s.today && isFinite(s.today.max) ? News.fmt(M.k, s.today.max) : '' }) : '';
       var hist = days.slice().reverse().map(function (d) { var x = b.days[d] && b.days[d][M.k]; return x && x.n ? x.avg : null; });
       var today = s.today && s.today.n ? 'Today: low ' + News.fmt(M.k, s.today.min) + ', high ' + News.fmt(M.k, s.today.max) + ', average ' + News.fmt(M.k, s.today.avg) + '.' : '';
       var weekTxt = hist.filter(function (v) { return v != null; }).length >= 2 ? '<div class="np-hist">' + spark(hist, 140, 34) + '<span class="np-small">the last ' + hist.length + ' days, average each day</span></div>' : '';
-      return '<section class="np-sensor np-' + s.state + '"><h3>' + E(M.label) + ': ' + E(STATE_WORDS[s.state] || s.state) + (isFinite(s.v) && s.state !== 'stopped' ? ' <span class="np-small">(' + E(News.fmt(M.k, s.v)) + ')</span>' : '') + '</h3>' +
+      return '<section class="np-sensor np-' + s.state + '"><h3><span class="np-cap">' + E(title) + '</span>: ' + E(STATE_WORDS[s.state] || s.state) + (isFinite(s.v) && s.state !== 'stopped' ? ' <span class="np-small">(' + E(News.fmt(M.k, s.v)) + ')</span>' : '') + '</h3>' +
         '<p>' + E(line) + '</p>' + (today ? '<p class="np-small">' + E(today) + '</p>' : '') + weekTxt + '</section>';
     }).join('');
     var shows = '<section class="np-box np-shows" id="np-shows" hidden><h4>Art From the Bin</h4><div class="np-showgrid"></div><p class="np-small">What this team drew for their bin\'s screen.</p></section>';
@@ -212,7 +238,8 @@
     function rank(s) { return { stopped: 5, glitch: 4, xhi: 3, xlo: 3, hi: 1, lo: 1 }[s.state] || 0; }
     if (b.silent) return 'Go and look at the bin: is its screen on? Is it plugged in?';
     if (!worst || rank(worst) === 0) return 'Nothing is wrong. Check the bin anyway: feel the bedding, look for cocoons, and see how much food has gone.';
-    var M = News.BY[worst.m];
+    var M = News.BY[worst.m], air = /^air_/.test(worst.m);
+    if (worst.state === 'stopped' && air) return 'The air sensor (temperature, humidity and pressure, all on one chip) stopped. Follow its four wires from the sensor to the board and check every connection.';
     if (worst.state === 'stopped') return 'The ' + M.label + ' sensor stopped. Follow its wire from the sensor to the board and check every connection.';
     if (worst.state === 'glitch') return 'The ' + M.label + ' reading is impossible. Check the sensor is where it should be and its wire is firmly plugged in.';
     return 'The ' + M.label + ' is ' + STATE_WORDS[worst.state] + '. Can you find out why, and what you could change?';

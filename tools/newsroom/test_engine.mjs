@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
-for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-papers.js', 'copy-fillers.js']) require(path.join(DIR, f));
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-papers.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
 const News = globalThis.News;
 const TH = JSON.parse(fs.readFileSync(path.join(DIR, 'thresholds.json'), 'utf8'));
 let fails = 0;
@@ -43,7 +43,7 @@ const check = (t, where) => {
 const walk2 = (x, where) => { if (typeof x === 'string') check(x, where); else if (Array.isArray(x)) x.forEach((y, i) => walk2(y, where)); else if (x && typeof x === 'object') Object.entries(x).forEach(([k, v]) => walk2(v, where + '.' + k)); };
 walk2(News.copy.sensors, 'sensors'); walk2(News.copy.combos.map((c) => [c.head, c.story]), 'combos'); walk2(News.copy.supers, 'supers'); walk2(News.copy.bin, 'bin');
 ok('every line fills with no {token}, [bracket] or dangling punctuation left, with all or only the basic facts known', bad.length === 0, bad.slice(0, 4).join(' || '));
-const unknownTokens = new Set(); const known = new Set(Object.keys(fullVars));
+const unknownTokens = new Set(); const known = new Set(Object.keys(fullVars).concat(['a', 'b']));      // a, b: gossip's two teams (news/page.js)
 const walk3 = (x) => { if (typeof x === 'string') x.replace(/\{(\w+)\}/g, (a, k) => { if (!known.has(k)) unknownTokens.add(k); }); else if (x && typeof x === 'object') Object.values(x).forEach(walk3); };
 walk3(News.copy);
 ok('no line uses a token the engine never fills', unknownTokens.size === 0, [...unknownTokens].join(' '));
