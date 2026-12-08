@@ -5,6 +5,15 @@ const enc = new TextEncoder();
 
 export const now = () => Math.floor(Date.now() / 1000);
 
+// School hours, by the school's clock: Monday to Friday, 7:00 to 17:00 New York time. Outside them
+// the walls are mostly left on with nobody watching, so answers may be cached longer.
+const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hourCycle: "h23" });
+export function schoolHours(t = now()) {
+  const p = Object.fromEntries(NY.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
+  const h = Number(p.hour);
+  return p.weekday !== "Sat" && p.weekday !== "Sun" && h >= 7 && h < 17;
+}
+
 export function json(obj, status = 200, headers = {}) {
   return new Response(JSON.stringify(obj), {
     status,

@@ -1,5 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
+import { schoolHours } from "../src/util.js";
 import { applySchema, bootstrapAdmin, createTeam, edgeFetch, get, loginTeam, makeCasting, putCasting, sampleRows, sha256Hex } from "./helpers.js";
 
 const T0 = Date.UTC(2026, 9, 16, 14, 15) / 1000; // 2026-10-16T14:15Z
@@ -218,7 +219,7 @@ describe("snapshot merge in /api/now", () => {
 
     r = await get("/api/now", { cookie });
     expect(r.status).toBe(200);
-    expect(r.headers.get("cache-control")).toBe("public, max-age=10");
+    expect(r.headers.get("cache-control")).toBe(`public, max-age=${schoolHours() ? 10 : 30}`);
     const j = await r.json();
     expect(Object.keys(j.edges).sort()).toEqual(["burrow1", "burrow2"]);
     expect(j.edges.burrow1).toMatchObject({ ts: t, clk: "ntp", room: 1, version: "0.1", up_s: 42 });

@@ -215,10 +215,43 @@
   function pollNow() {
     return api('/api/now').then(applyNow).catch(function (e) { if (e.message !== 'not signed in') console.warn('now:', e.message); });
   }
+  /* How often to ask: every POLL_MS in school hours, or while someone is using the page (touched in
+     the last ACTIVE_MS: a page just opened counts). At night and at weekends a page nobody touches
+     (a wall left on a projector, a forgotten tab) asks every POLL_QUIET_MS; a touch asks at once.
+     A hidden tab does not ask at all, and asks at once when it is shown again. */
+  var POLL_QUIET_MS = 120000, ACTIVE_MS = 180000;
+  var lastTouch = Date.now(), lastPoll = 0;
+  function schoolHours(d) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hourCycle: 'h23' })
+      .formatToParts(d || new Date()).forEach(function (x) { p[x.type] = x.value; });
+    var h = Number(p.hour);
+    return p.weekday !== 'Sat' && p.weekday !== 'Sun' && h >= 7 && h < 17;
+  }
+  function pollWait() {
+    if (document.hidden) return null;
+    return (Date.now() - lastTouch < ACTIVE_MS || schoolHours()) ? POLL_MS : POLL_QUIET_MS;
+  }
+  function pollTick() {
+    lastPoll = Date.now();
+    pollNow();
+    schedulePoll();
+  }
+  function schedulePoll() {
+    clearTimeout(S.pollTimer);
+    var w = pollWait();
+    S.pollTimer = w === null ? 'paused' : setTimeout(pollTick, Math.max(0, lastPoll + w - Date.now()));
+  }
+  function touched() {
+    var was = Date.now() - lastTouch >= ACTIVE_MS;
+    lastTouch = Date.now();
+    if (was && S.pollTimer) schedulePoll();        // a sleepy page woken: fresh numbers now if they are old
+  }
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (ev) { window.addEventListener(ev, touched, { passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (S.pollTimer) { if (!document.hidden) lastTouch = Date.now(); schedulePoll(); } });
   function startPolling() {
     if (S.pollTimer) return;
-    pollNow();
-    S.pollTimer = setInterval(pollNow, POLL_MS);
+    pollTick();
   }
 
   /* PROTOCOL.md says `event: row` carries the row JSON ({ts,clk,uid,name,room,edge,src,d});
@@ -2696,7 +2729,7 @@
     return !!a && (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || a.isContentEditable) && a.type !== 'button' && a.type !== 'submit';
   }
   function checkPage() {
-    if (pageStale) return;
+    if (pageStale || document.hidden) return;      // a hidden tab checks when it is shown again
     scriptTag().then(function (tag) {
       if (!tag) return;
       if (pageTag === null) { pageTag = tag; return; }
@@ -2736,6 +2769,6 @@
     S.me = me; S.local = !!me.local;
     render();
     // a cookie can expire while the tab sits on a projector: re-check every 5 minutes on the Surface
-    if (!S.local) setInterval(function () { whoami().then(function (m) { if (m.offline) return; var was = S.me && S.me.ok; S.me = m; if (was !== !!m.ok) render(); }); }, 300000);
+    if (!S.local) setInterval(function () { if (document.hidden) return; whoami().then(function (m) { if (m.offline) return; var was = S.me && S.me.ok; S.me = m; if (was !== !!m.ok) render(); }); }, 300000);
   });
 })();

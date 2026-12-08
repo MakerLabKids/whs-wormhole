@@ -6,9 +6,12 @@
 
 import { classesForNow } from "./classes.js";
 import { partsHad } from "./parts.js";
-import { err, json, now, safeParse, toInt } from "./util.js";
+import { err, json, now, safeParse, schoolHours, toInt } from "./util.js";
 
-const NOW_TTL_S = 10;
+// /api/now is cached 10 s in school hours and 30 s outside them (the Bins post once a minute either
+// way; at night it is walls left on, and the odd person poking around, who still sees each minute's posts)
+const NOW_TTL_S = 10, NOW_TTL_QUIET_S = 30;
+export const nowTtl = (t = now()) => (schoolHours(t) ? NOW_TTL_S : NOW_TTL_QUIET_S);
 const STALE_S = 180;
 const HISTORY_ROW_CAP = 10000;
 
@@ -47,7 +50,7 @@ export async function apiNow(request, env, ctx, session) {
   const classes = await classesForNow(env, session).catch(() => ({}));
   const stats = await dropStatsCached(env, ctx, t).catch(() => null);
   const had = await partsHad(env, t).catch(() => null);          // the parts each bin has ever had answering
-  const resp = json({ ts: t, edges, bins, classes, stats, parts_had: had }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
+  const resp = json({ ts: t, edges, bins, classes, stats, parts_had: had }, 200, { "cache-control": `public, max-age=${nowTtl(t)}` });
   ctx.waitUntil(cache.put(key, resp.clone()));
   return resp;
 }
