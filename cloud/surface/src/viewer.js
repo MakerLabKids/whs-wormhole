@@ -145,7 +145,7 @@ export async function apiHistory(request, env) {
   }
   return json({ uid, step, from, to, points: points.slice(0, HISTORY_ROW_CAP) }, 200, { "cache-control": "private, max-age=60" });
 }
-const HISTORY_MAX_SPAN_S = 62 * 86400, HIST_DONE_TTL_S = 6 * 3600, HIST_TODAY_TTL_S = 300;
+const HISTORY_MAX_SPAN_S = 62 * 86400, HIST_DONE_TTL_S = 3600, HIST_TODAY_TTL_S = 300;
 // one UTC day of a bin's rollups: [[ts, data], ...], from the cache when it is there
 async function historyDay(env, uid, step, d0, t) {
   const key = `https://surface.internal/history/${encodeURIComponent(uid)}/${step}/${d0}`;

@@ -11,7 +11,7 @@ Morning, in this order (no Burrow or Pico change needed):
       (Either order is safe: without news_acc the papers sum the old way.)
 - Rows read, cut 2026-12-08: the papers add readings up as they arrive (news_acc) and read ~30 rows for a
   week instead of the readings; a reading sent again unchanged is no longer rewritten; chart history is
-  read a day at a time and kept in the cache (a finished day once in 6 h, today once in 5 min).
+  read a day at a time and kept in the cache (a finished day once an hour, today once in 5 min).
   The first week after deploy still sums its older days the old way; from day 8 the papers read no readings.
 - [ ] `npx wrangler deploy`. Also brings: quieter at night (0887953: walls ask every 2 min outside school
       hours when untouched, hidden tabs not at all; /api/now cached 30 s at night) and data files served
