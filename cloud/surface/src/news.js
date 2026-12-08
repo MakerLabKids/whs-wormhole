@@ -7,10 +7,10 @@
 // Days are school days in the school's time zone. Today is summed from the 5-minute rollups as
 // they arrive; a finished day is summed once and kept (bin_days), so the week costs a few hundred
 // rows to read, not tens of thousands. The whole answer is cached for NEWS_TTL_S.
-import { json, now } from "./util.js";
+import { json, now, schoolHours } from "./util.js";
 
 export const TZ = "America/New_York";
-const NEWS_TTL_S = 600, DAYS = 7;
+const NEWS_TTL_S = 600, NEWS_TTL_QUIET_S = 1800, DAYS = 7;     // 10 min in school hours, 30 outside them
 const CACHE_KEY = "https://surface.internal/news";
 
 // the rollup's keys -> the paper's metrics ("in" before "out": a board with both reports the inside)
@@ -49,8 +49,10 @@ export function prevDay(day) {
 }
 
 // sum up rollup rows [{uid, ts, data}] into {uid: {metric: stats}}
-export function summarise(rows) {
-  const acc = {};
+export function summarise(rows) { return finish(accumulate({}, rows)); }
+
+// the running sums (min, max, sum, n...) that rows add to: kept part-way through a day and added to later
+export function accumulate(acc, rows) {
   for (const r of rows) {
     let d; try { d = typeof r.data === "string" ? JSON.parse(r.data) : r.data; } catch (e) { continue; }
     if (!d || typeof d !== "object") continue;
@@ -68,6 +70,9 @@ export function summarise(rows) {
       s.sum += av * (n || 1); s.n += n || 1;
     }
   }
+  return acc;
+}
+export function finish(acc) {
   const out = {};
   for (const [uid, ms] of Object.entries(acc)) {
     out[uid] = {};
@@ -104,12 +109,34 @@ async function pastDay(env, day) {
   return sum;
 }
 
+// Today so far, without reading the whole day each time: the hours that have settled (older than
+// SETTLE_S: a Burrow sends its rollups in batches, so the newest rows can still be on their way) are
+// summed once and kept in the cache (no D1 rows); each answer reads only the rows since. Until
+// 2026-12-08 every answer read all of today's 5-minute rows for every bin: up to ~14 thousand rows
+// every 10 minutes, about a million a day. A row arriving more than SETTLE_S late is missed in
+// today's paper only: a finished day is summed again from every row (pastDay).
+const SETTLE_S = 2 * 3600;
+async function todaySoFar(env, today, t) {
+  const start = dayStart(today), settled = Math.max(start, Math.floor((t - SETTLE_S) / 3600) * 3600);
+  const key = "https://surface.internal/news-today/" + today;
+  let ck = null;
+  try { const hit = await caches.default.match(key); if (hit) ck = await hit.json(); } catch (e) { ck = null; }
+  if (!ck || typeof ck.through !== "number" || ck.through > settled || ck.through < start) ck = { through: start, acc: {} };
+  if (ck.through < settled) {                         // add the hours that have settled since
+    accumulate(ck.acc, await rollupsBetween(env, ck.through, settled));
+    ck.through = settled;
+    try { await caches.default.put(key, new Response(JSON.stringify(ck), { headers: { "content-type": "application/json", "cache-control": "max-age=172800" } })); } catch (e) { }
+  }
+  const acc = JSON.parse(JSON.stringify(ck.acc));
+  return finish(accumulate(acc, await rollupsBetween(env, ck.through, t + 60)));
+}
+
 export async function newsData(env, t = now()) {
   const today = localDay(t), days = [today];
   while (days.length < DAYS) days.push(prevDay(days[days.length - 1]));
   const bins = {};
   const put = (day, sums) => { for (const [uid, ms] of Object.entries(sums)) (bins[uid] = bins[uid] || {})[day] = ms; };
-  put(today, summarise(await rollupsBetween(env, dayStart(today), t + 60)));
+  put(today, await todaySoFar(env, today, t));
   for (const day of days.slice(1)) put(day, await pastDay(env, day));
   return { ok: true, tz: TZ, today, days, bins };
 }
@@ -118,7 +145,7 @@ export async function apiNews(request, env, ctx) {
   const cache = caches.default;
   const hit = await cache.match(CACHE_KEY);
   if (hit) return hit;
-  const resp = json(await newsData(env), 200, { "cache-control": `public, max-age=${NEWS_TTL_S}` });
+  const resp = json(await newsData(env), 200, { "cache-control": `public, max-age=${schoolHours() ? NEWS_TTL_S : NEWS_TTL_QUIET_S}` });
   const put = cache.put(CACHE_KEY, resp.clone());
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
   return resp;

@@ -2,6 +2,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dayStart, localDay, newsData, prevDay, summarise } from "../src/news.js";
+import { schoolHours } from "../src/util.js";
 import { applySchema, get } from "./helpers.js";
 
 describe("the newspaper's data", () => {
@@ -52,10 +53,27 @@ describe("the newspaper's data", () => {
     expect((await newsData(env, t)).bins.nb1[yday].moist.avg).toBe(41);
   });
 
+  it("sums today's settled hours once and then reads only the recent rows", async () => {
+    const t = Math.floor(Date.parse("2026-11-18T15:00:00-05:00") / 1000), day = localDay(t);      // a Wednesday afternoon
+    const at = (hhmm) => Math.floor(Date.parse("2026-11-18T" + hhmm + ":00-05:00") / 1000);
+    const row = (ts, v) => env.DB.prepare("INSERT OR REPLACE INTO rollups (uid, step, ts, data) VALUES ('nt1', '5m', ?1, ?2)").bind(ts, JSON.stringify({ moist1_pct: [v, v, v, 1] }));
+    await env.DB.batch([row(at("09:00"), 50), row(at("10:00"), 60), row(at("14:30"), 70)]);
+    const first = await newsData(env, t);
+    expect(first.bins.nt1[day].moist).toMatchObject({ n: 3, min: 50, max: 70, avg: 60 });
+    // a row arriving now for 09:30 (long settled) is not read again: the morning was summed once and kept
+    await row(at("09:30"), 10).run();
+    // a row for 14:45 (recent) is read
+    await row(at("14:45"), 90).run();
+    const second = await newsData(env, t);
+    expect(second.bins.nt1[day].moist).toMatchObject({ n: 4, min: 50, max: 90 });
+    // the full re-sum of a finished day still has every row (pastDay sums from all of them)
+    expect(summarise((await env.DB.prepare("SELECT uid, ts, data FROM rollups WHERE uid = 'nt1'").all()).results).nt1.moist.n).toBe(5);
+  });
+
   it("is open to anyone, and cached", async () => {
     const r = await get("/api/news");
     expect(r.status).toBe(200);
-    expect(r.headers.get("cache-control")).toMatch(/max-age=600/);
+    expect(r.headers.get("cache-control")).toMatch(schoolHours() ? /max-age=600/ : /max-age=1800/);      // 10 min in school hours, 30 outside
     expect((await r.json()).ok).toBe(true);
   });
 
