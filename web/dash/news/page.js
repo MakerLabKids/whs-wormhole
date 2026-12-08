@@ -92,10 +92,11 @@
       var f = fits[hash(st.uid + ctx.today) % fits.length];
       return '<img class="np-feature" src="/news/art/features/' + encodeURIComponent(f.file) + '" alt="' + E(f.alt || st.headline) + '" loading="lazy">';
     }
-    return News.art(mood, st.uid + ctx.today, { label: st.headline, style: curStyle[0] });
+    return News.art(mood, st.uid + ctx.today, { label: st.headline, style: curStyle[0], text: st.headline + ' ' + st.lede, used: pageArt });
   }
-  /* the paper being drawn: its picture styles (its stories, its comics and corners) */
-  var curStyle = ['cartoon', 'stick'];
+  /* the paper being drawn: its picture styles (its stories, its comics and corners), and what its
+     pictures have used so far (no background, worm or object twice while there is another) */
+  var curStyle = ['cartoon', 'stick'], pageArt = News.art.page ? News.art.page() : null;
   function storyHTML(st, ctx, opts) {
     opts = opts || {};
     var art = opts.art ? '<div class="np-art">' + picture(st, ctx, opts.feature) + '</div>' : '';
@@ -146,11 +147,13 @@
     var strip = (f.comic || [])[0], cart = (f.cartoon || [])[0], jokes = (f.biojoke || []).slice(0, 3), st2 = curStyle[1] || 'stick';
     if (!strip && !cart && !jokes.length) return '';
     var moods = ['curious', 'confused', 'happy'];
+    // the strip's panels share one scene on purpose (frames of one comic); each panel shows what its words mention
+    var strScene = strip ? News.art.scene('curious', 'strip' + key + ctx.today, { text: strip.join(' '), used: pageArt }) : null;
     return '<section class="np-funnies"><h2 class="np-section">The Funnies</h2><div class="np-funrow">' +
-      (cart ? '<figure class="np-cartoon"><div class="np-art">' + News.art(cart.mood, 'cartoon' + key + ctx.today, { style: st2, label: cart.text }) + '</div><figcaption>' + E(cart.text) + '</figcaption></figure>' : '') +
+      (cart ? '<figure class="np-cartoon"><div class="np-art">' + News.art(cart.mood, 'cartoon' + key + ctx.today, { style: st2, label: cart.text, text: cart.text, used: pageArt }) + '</div><figcaption>' + E(cart.text) + '</figcaption></figure>' : '') +
       (jokes.length ? '<div class="np-jokes"><h4>Biology Jokes</h4>' + jokes.map(function (j) { return '<p>' + E(j) + '</p>'; }).join('') + '</div>' : '') + '</div>' +
       (strip ? '<div class="np-strip"><h4>Wormy &amp; Gizzard</h4><div class="np-panels">' + strip.map(function (p, i) {
-        return '<div class="np-panel"><div class="np-panelart">' + News.art(moods[i % 3], 'strip' + key + ctx.today + i, { style: st2 }) + '</div><p>' + E(p) + '</p></div>'; }).join('') + '</div></div>' : '') +
+        return '<div class="np-panel"><div class="np-panelart">' + News.art(moods[i % 3], 'strip' + key + ctx.today + i, { style: st2, scene: strScene, text: p, used: pageArt }) + '</div><p>' + E(p) + '</p></div>'; }).join('') + '</div></div>' : '') +
       '</section>';
   }
   function puzzle(f) {
@@ -185,6 +188,7 @@
   function paperHTML(env, key, list, g, ctx) {
     var keys = g.keys, sup = News.superlatives(list, ctx), mine = key === 'world' ? list : (g.by[key] || []);
     var P, body;
+    pageArt = News.art.page();          // a fresh memory for each paper drawn
     if (key === 'world') {
       P = News.world({ ctx: ctx, all: list, supers: sup });
       curStyle = P.paper.art || ['cartoon', 'stick'];
@@ -255,7 +259,7 @@
       '<header class="np-mast np-mast-small"><div class="np-title"><h1>' + E(paper.name) + '</h1><div class="np-tag">Special report · ' + E(dateLine(ctx)) + '</div></div></header>' +
       '<div class="np-body"><div class="np-main"><article class="np-story np-cover"><div class="np-kicker">' + E(b.team) + (b.bin != null ? ' · bin ' + E(b.bin) : '') + (b.cls ? ' · ' + E(label(key)) : '') + '</div>' +
       '<h2 class="np-head">' + E(st.headline) + '</h2><div class="np-byline">By ' + E(pick(REPORTERS, uid + ctx.today + 'd')) + '</div>' +
-      '<div class="np-art">' + News.art(st.mood || 'happy', uid + ctx.today, { label: st.headline, style: (paper.art || ['cartoon'])[0] }) + '</div>' +
+      '<div class="np-art">' + News.art(st.mood || 'happy', uid + ctx.today, { label: st.headline, style: (paper.art || ['cartoon'])[0], text: st.headline + ' ' + st.lede }) + '</div>' +
       '<p class="np-lede">' + E(st.lede) + '</p>' + (st.super ? '<div class="np-super">★ ' + E(st.super.text) + '</div>' : '') + '</article>' +
       '<h2 class="np-section">Sensor by Sensor</h2>' + (secs || '<p>This bin has no sensors reporting.</p>') + '</div>' +
       '<aside class="np-side">' + shows + weekBox(b) + '<section class="np-box"><h4>What To Investigate</h4><p>' + E(investigate(b)) + '</p></section></aside></div></div>';
