@@ -32,7 +32,8 @@ const digest = () => {
   const b = {};
   for (const [uid, e] of Object.entries(bins)) {
     b[uid] = {};
-    days.forEach((day, i) => { b[uid][day] = { soil_t: { min: 20, avg: 21 + (Number(e.bin) % 5) * 0.4 - i * 0.1, max: 23, n: 200, tmin: T() - 30000, tmax: T() - 9000, g: 0 }, moist: { min: 55, avg: 60 + (Number(e.bin) % 4) * 5, max: 70, n: 200, g: 0 } }; });
+    days.forEach((day, i) => { b[uid][day] = { soil_t: { min: 20, avg: 21 + (Number(e.bin) % 5) * 0.4 - i * 0.1, max: 23, n: 200, tmin: T() - 30000, tmax: T() - 9000, g: 0 }, moist: { min: 55, avg: 60 + (Number(e.bin) % 4) * 5, max: 70, n: 200, g: 0 },
+      surface: { min: 100, avg: 100 + i * 6, max: 140, n: 200, g: 0 } }; });
   }
   return { ok: true, tz: 'America/New_York', today: days[0], days, bins: b };
 };
@@ -131,6 +132,10 @@ const secs = await page.$$eval('.np-sensor h3', (h) => h.map((x) => x.textConten
 ok('a story opens the bin\'s whole report: sensor by sensor (never the ones it does not have)', secs.length >= 3 && !secs.some((s) => /air/i.test(s)), secs.join(' | '));
 ok('with a week of history for each', (await page.$$('.np-sensor .np-spark')).length >= 2);
 ok('and what to investigate', /Investigate/i.test(await page.textContent('.np-side')));
+{
+  const side = await page.textContent('.np-side');
+  ok('and the bin\'s week: its record days, none that were the same every day', /The Week at The Burrowers/.test(side) && /Fullest day: \w+day/.test(side) && !/Wettest day|Driest day/.test(side), side);
+}
 ok('and a way back to its paper, and to its readings', (await page.$('a[href="/news/c/Class%20A%7C3"]')) !== null && (await page.$('a[href="/bin/u41"]')) !== null);
 await page.goto(W + '/news/bin/u31'); await page.waitForSelector('.np-showgrid canvas', { timeout: 5000 });
 ok('a bin with screen drawings shows them as Art From the Bin', (await page.$$('.np-showgrid canvas')).length === 1 && (await page.$eval('#np-shows', (e) => !e.hidden)));

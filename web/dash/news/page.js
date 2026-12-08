@@ -255,7 +255,24 @@
       '<div class="np-art">' + News.art(st.mood || 'happy', uid + ctx.today, { label: st.headline, style: (paper.art || ['cartoon'])[0] }) + '</div>' +
       '<p class="np-lede">' + E(st.lede) + '</p>' + (st.super ? '<div class="np-super">★ ' + E(st.super.text) + '</div>' : '') + '</article>' +
       '<h2 class="np-section">Sensor by Sensor</h2>' + (secs || '<p>This bin has no sensors reporting.</p>') + '</div>' +
-      '<aside class="np-side">' + shows + '<section class="np-box"><h4>What To Investigate</h4><p>' + E(investigate(b)) + '</p></section></aside></div></div>';
+      '<aside class="np-side">' + shows + weekBox(b) + '<section class="np-box"><h4>What To Investigate</h4><p>' + E(investigate(b)) + '</p></section></aside></div></div>';
+  }
+  /* a bin's week, from the day summaries: its record days */
+  function weekBox(b) {
+    var days = (cache.digest && cache.digest.days) || [], rows = [];
+    function dayName(d) { var p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2], 12)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }); }
+    function rec(m, stat, dir, label, unit, dp) {
+      var xs = days.map(function (d) { var x = b.days[d] && b.days[d][m]; return x && x.n && isFinite(x[stat]) ? [x[stat], d] : null; }).filter(Boolean);
+      if (xs.length < 2) return;
+      xs.sort(function (a, c) { return (a[0] - c[0]) * dir; });
+      if (Math.abs(xs[0][0] - xs[xs.length - 1][0]) < (dp ? 0.15 : 1)) return;      // every day the same: no record to tell
+      rows.push('<b>' + label + ':</b> ' + dayName(xs[0][1]) + ' (' + (dp ? xs[0][0].toFixed(dp) : Math.round(xs[0][0])) + unit + ')');
+    }
+    rec('soil_t', 'max', -1, 'Warmest moment', ' °C', 1); rec('soil_t', 'min', 1, 'Coolest moment', ' °C', 1);
+    rec('moist', 'avg', -1, 'Wettest day', ' %', 0); rec('moist', 'avg', 1, 'Driest day', ' %', 0);
+    rec('surface', 'avg', 1, 'Fullest day', ' mm to the surface', 0);
+    if (!rows.length) return '';
+    return '<section class="np-box"><h4>The Week at ' + E(b.team) + '</h4>' + rows.map(function (r) { return '<p>' + r + '</p>'; }).join('') + '</section>';
   }
   function investigate(b) {
     var worst = News.METRICS.filter(function (M) { return !M.hidden && b.s[M.k]; }).map(function (M) { return b.s[M.k]; }).sort(function (x, y) { return rank(y) - rank(x); })[0];
