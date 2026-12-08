@@ -48,6 +48,14 @@
   function clock(ts) { var d = new Date(ts * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
   function hhmm(ts) { var d = new Date(ts * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
   function dateTime(ts) { if (!isNum(ts)) return '–'; var d = new Date(ts * 1000); return d.toLocaleDateString() + ' ' + hhmm(ts); }
+  /* The header's "updated" age: always two digits ("00 s ago" to "99 s ago") in fixed-width figures,
+     so it never changes width between polls ("just now" -> "7 s" -> "12 s" made the header shift).
+     Past 99 s something is wrong, and it says so the usual way. */
+  function ageTick(ts) {
+    if (!isNum(ts)) return 'never';
+    var s = Math.max(0, nowS() - ts);
+    return s < 100 ? (s < 10 ? '0' : '') + s + ' s ago' : ago(ts);
+  }
   function ago(ts) {
     if (!isNum(ts)) return 'never';
     var s = nowS() - ts;
@@ -123,6 +131,40 @@
     return 'ok';
   }
   var STATUS_LABEL = { ok: 'NOMINAL', warn: 'WARN', alarm: 'ALARM', stale: 'STALE' };
+  /* what puts a bin in each state, in general (the same thresholds as statusOf above) */
+  var STATUS_MEANS = {
+    ok: 'A fresh reading and nothing out of range.\n• a reading in the last 3 minutes\n• air temp between 15 and 27 °C\n• soil moisture 25 % or more\n• every part of the bin answering',
+    warn: 'Worth a look soon. Any one of these:\n• air temp above 27 °C or below 15 °C\n• soil moisture under 25 %\n• a part of the bin not answering (a sensor unplugged or failed)',
+    alarm: 'Needs someone now. Any one of these:\n• air temp above 30 °C or below 10 °C\n• soil moisture under 15 %',
+    stale: 'No reading for over 3 minutes: the bin is off, out of Wi-Fi reach, or no Burrow hears it.\n• its last values are shown greyed\n• they say nothing about the bin now'
+  };
+  /* ---- the site's rule: hovering tells more, a click takes you there. ---------------------------
+     The telling: anything with data-tip (and data-tip-title) gets the site's own hover card in
+     place of the browser's small grey one: a title, a sentence or two, and "• " lines as a list.
+     Shown on hover and on keyboard focus; gone on leaving, scrolling or Esc. */
+  var tipEl = null, tipFor = null;
+  function tipHide() { if (tipEl) tipEl.hidden = true; tipFor = null; }
+  function tipShow(a) {
+    if (!tipEl) { tipEl = el('div', 'tipcard'); tipEl.setAttribute('role', 'tooltip'); tipEl.hidden = true; document.body.appendChild(tipEl); }
+    var lines = String(a.getAttribute('data-tip') || '').split('\n'), items = lines.filter(function (l) { return /^• /.test(l); }), text = lines.filter(function (l) { return !/^• /.test(l); });
+    var foot = a.getAttribute('data-tip-foot');
+    tipEl.innerHTML = (a.getAttribute('data-tip-title') ? '<h4>' + esc(a.getAttribute('data-tip-title')) + '</h4>' : '') +
+      text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') +
+      (items.length ? '<ul>' + items.map(function (t) { return '<li>' + esc(t.slice(2)) + '</li>'; }).join('') + '</ul>' : '') +
+      (foot ? '<p class="tipfoot">' + esc(foot) + '</p>' : '');
+    tipEl.hidden = false; tipFor = a;
+    var r = a.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    var y = r.bottom + 8 + h > window.innerHeight && r.top - 8 - h > 0 ? r.top - 8 - h : r.bottom + 8;
+    tipEl.style.left = Math.round(x + window.scrollX) + 'px'; tipEl.style.top = Math.round(y + window.scrollY) + 'px';
+  }
+  function tipTarget(ev) { var t = ev.target; return t && t.closest ? t.closest('[data-tip]') : null; }
+  document.addEventListener('mouseover', function (ev) { var a = tipTarget(ev); if (a) { if (a !== tipFor) tipShow(a); } else if (tipFor) tipHide(); });
+  document.addEventListener('focusin', function (ev) { var a = tipTarget(ev); if (a) tipShow(a); });
+  document.addEventListener('focusout', tipHide);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') tipHide(); });
+  window.addEventListener('scroll', tipHide, true);
+  document.addEventListener('click', function () { setTimeout(function () { if (tipFor && !document.contains(tipFor)) tipHide(); }, 0); });
   /* why a bin is in its state, for the lamp's tooltip */
   function statusWhy(e, now) {
     now = now || nowS();
@@ -284,27 +326,49 @@
   function renderHeader() {
     var now = nowS(), counts = { ok: 0, warn: 0, alarm: 0, stale: 0 };
     Object.keys(S.bins).forEach(function (uid) { counts[statusOf(S.bins[uid], now)]++; });
-    var c = $('#counts');
-    c.innerHTML = ['ok', 'warn', 'alarm', 'stale'].map(function (k) {
-      return '<span class="count ' + k + '" title="' + STATUS_LABEL[k] + '"><i></i>' + counts[k] + ' <span class="sr-only">' + STATUS_LABEL[k] + '</span></span>';
+    var c = $('#counts'), want = S.wallStatus || '';
+    var chtml = ['ok', 'warn', 'alarm', 'stale'].map(function (k) {
+      var n = counts[k], on = want === k;
+      return '<button type="button" class="count ' + k + (on ? ' on' : '') + '" data-status="' + k + '" aria-pressed="' + on + '" data-tip-title="' + STATUS_LABEL[k] + ' · ' + n + ' bin' + (n === 1 ? '' : 's') + '" data-tip="' + esc(STATUS_MEANS[k]) + '" data-tip-foot="' +
+        (on ? 'The wall is showing just these. Click again for every bin.' : 'Click to see ' + (n === 1 ? 'this bin' : 'these bins') + ' on the wall.') + '"><i></i>' + n + ' <span class="sr-only">' + STATUS_LABEL[k] + '</span></button>';
     }).join('');
+    if (c.dataset.sig !== chtml) {          // only when a number or the choice changed: a pill under the mouse is not swapped out every second
+      c.dataset.sig = chtml; c.innerHTML = chtml;
+      if (tipFor && !document.contains(tipFor)) tipHide();
+    }
+    if (!c.onclick) c.onclick = function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-status]') : null; if (!b) return;
+      var k = b.getAttribute('data-status');
+      S.wallStatus = S.wallStatus === k ? '' : k;
+      if (S.view && S.view.setStatus) S.view.setStatus(S.wallStatus); else navigate('/');      // the wall, with just those
+      tipHide(); renderHeader();
+    };
     var eg = $('#edges');
     eg.innerHTML = Object.keys(S.edges).sort().map(function (name) {
       var e = S.edges[name] || {}, up = isNum(e.ts) && now - e.ts < 300;
       var clk = e.clk || '?', cloud = e.cloud_ok;
-      return '<span class="edge ' + (up ? '' : 'down') + '" title="' + esc(name) + ' · room ' + esc(e.room) + ' · clock ' + esc(clk) +
-        ' · castings ' + esc(e.castings) + (e.unverified ? ' (' + esc(e.unverified) + ' unverified)' : '') + ' · ' + (up ? 'up' : 'last seen ' + ago(e.ts)) + '">' +
+      var staff = !S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin');
+      return '<span class="edge ' + (up ? '' : 'down') + '"' + (staff ? ' role="link" tabindex="0" data-goto="/admin/edges"' : '') + ' data-tip-title="' + esc(name) + (up ? ' · reporting' : ' · NOT reporting') + '" data-tip="' +
+        esc('A Burrow: the small computer in room ' + e.room + ' that listens to the bins near it and passes their readings on.' +
+          '\n• ' + (up ? 'heard in the last 5 minutes' : 'last heard ' + ago(e.ts)) +
+          '\n• clock: ' + (clk === 'ntp' ? 'set from the internet (ntp)' : clk === 'peer' ? 'copied from another Burrow (peer)' : clk === 'free' ? 'running free: its times may be off' : clk) +
+          (isNum(e.castings) ? '\n• ' + e.castings + ' blocks of readings kept' + (e.unverified ? ', ' + e.unverified + ' not yet confirmed by the website' : '') : '') +
+          (e.cloud_ok === false ? '\n• it cannot reach the website right now' : '')) + '"' + (staff ? ' data-tip-foot="Click for this Burrow on the Devices page."' : '') + '>' +
         '<i></i>' + esc(e.edge || name) + ' <span class="muted">R' + esc(e.room) + '</span>' +
         ' <span class="clk ' + esc(clk) + '">' + esc(clk) + '</span>' +
         ' <span class="cloud ' + (cloud ? 'ok' : '') + '">' + (cloud ? 'cloud ok' : (S.local ? 'no cloud' : '')) + '</span>' +
         (isNum(e.castings) ? ' <span class="muted">' + e.castings + (e.unverified ? '/' + e.unverified + '!' : '') + '</span>' : '') + '</span>';
     }).join('');
+    if (!eg.onclick) {
+      eg.onclick = function (ev) { var a = ev.target.closest ? ev.target.closest('[data-goto]') : null; if (a) { tipHide(); navigate(a.getAttribute('data-goto')); } };
+      eg.onkeydown = function (ev) { if (ev.key === 'Enter' && ev.target.getAttribute && ev.target.getAttribute('data-goto')) { tipHide(); navigate(ev.target.getAttribute('data-goto')); } };
+    }
     var live = $('#live'), st = sseState();
     live.className = 'live ' + (st === 'on' ? 'on' : '');
     live.title = st === 'on' ? 'live stream connected' : st === 'down' ? 'live stream down; polling' : st === 'connecting' ? 'connecting…' : 'polling';
     $('#live span').textContent = st === 'on' ? (Object.keys(S.watch).length ? 'live 1/s' : 'live') : st === 'down' ? 'polling' : st === 'connecting' ? 'connecting' : 'polling';
     var ck = $('#clock');
-    ck.innerHTML = S.lastNow ? '<b>' + clock(Math.floor(S.lastNow / 1000)) + '</b> <span>' + ago(Math.floor(S.lastNow / 1000)) + '</span>' : 'loading…';
+    ck.innerHTML = S.lastNow ? '<b>' + clock(Math.floor(S.lastNow / 1000)) + '</b> <span>' + ageTick(Math.floor(S.lastNow / 1000)) + '</span>' : 'loading…';
     // nav highlights + who's signed in
     document.querySelectorAll('.nav a').forEach(function (a) {
       var p = a.getAttribute('href').replace(/\.html$/, '');      // the website serves /bluetooth.html as /bluetooth, a Burrow as written
@@ -328,7 +392,7 @@
     } else { who.hidden = true; who._html = null; }
   }
   // relative times drift; refresh the header text once a second (cheap)
-  setInterval(function () { if (S.lastNow) { var ck = $('#clock span'); if (ck) ck.textContent = ago(Math.floor(S.lastNow / 1000)); } }, 1000);
+  setInterval(function () { if (S.lastNow) { var ck = $('#clock span'); if (ck) ck.textContent = ageTick(Math.floor(S.lastNow / 1000)); } }, 1000);
 
   /* ---- routing ------------------------------------------------------- */
   function parseRoute(path) {
@@ -536,7 +600,7 @@
     ['net', 'Skin: WORM//NET'], ['paper', 'Skin: The Daily Worm'], ['orbital', 'Skin: Orbital'], ['garden', 'Skin: Worm Ranch']];
   function viewWall(main) {
     var NO_CLASS = '(no class yet)';        // a Pico that is in nobody's class list
-    var filter = { q: '', cls: '', period: '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
+    var filter = { status: S.wallStatus || '', q: '', cls: '', period: '', stat: '', has: '', quick: (function () { try { return localStorage.getItem('dash.quick') || ''; } catch (x) { return ''; } })(), seen: (function () { try { return localStorage.getItem('dash.seen') || ''; } catch (x) { return ''; } })() };
     var tiles = {};   // uid -> {a, sig, group}
     var tb = el('div', 'toolbar');
     tb.innerHTML = '<label class="sr-only" for="look">look</label><select id="look" title="How the wall looks: the standard tiles, or one of the mission-control skins for a big screen">' +
@@ -547,6 +611,8 @@
       '<label class="sr-only" for="fper">period</label><select id="fper"><option value="">all periods</option>' + [1, 2, 3, 4, 5, 6, 7].map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fseen">seen</label><select id="fseen" title="Active: a reading in the last 2 minutes. Dropped: its last reading is 2 to 4 minutes old, so it went quiet in the last 2 minutes.">' +
       [['', 'all bins'], ['recent', 'active or just dropped (2 min)'], ['active', 'active in the last 2 min'], ['dropped', 'dropped in the last 2 min']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<label class="sr-only" for="fstatus">status</label><select id="fstatus" title="NOMINAL, WARN, ALARM or STALE: the same as the coloured counts at the very top">' +
+      '<option value="">any status</option>' + ['ok', 'warn', 'alarm', 'stale'].map(function (k) { return '<option value="' + k + '">' + STATUS_LABEL[k] + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fhas">sensor</label><select id="fhas" title="Show only the bins whose board is sending this reading right now. The number is how many bins have it.">' +
       '<option value="">any sensor</option>' + SENSORS.map(function (s) { return '<option value="' + s[0] + '">has ' + s[1] + '</option>'; }).join('') + '</select>' +
       '<label class="sr-only" for="fquick">quick filter</label><select id="fquick" hidden title="Ready-made filters, made by the admin"></select>' +
@@ -611,6 +677,7 @@
     function applyHighlights() {
       var asked = fieldsOf(advTree, []); fieldsOf(quickTree, asked);
       if (filter.has && asked.indexOf(filter.has) < 0) asked.push(filter.has);
+      if (filter.status && asked.indexOf('status') < 0) asked.push('status');
       var sig = asked.join(',') + '|' + adv.sort + '|' + adv.dir;
       if (sig === hlSig) return;
       hlSig = sig; hlColors = {};
@@ -801,6 +868,8 @@
     window.addEventListener('resize', fitFrame);
     $('#q', tb).oninput = function () { filter.q = this.value.trim().toLowerCase(); draw(); };
     $('#fteacher', tb).onchange = function () { filter.cls = this.value; draw(); };
+    function setStatus(k) { filter.status = STATUS_LABEL[k] ? k : ''; S.wallStatus = filter.status; $('#fstatus', tb).value = filter.status; if (look.value) setLook(''); draw(); renderHeader(); }
+    $('#fstatus', tb).onchange = function () { setStatus(this.value); };
     $('#fper', tb).onchange = function () { filter.period = this.value; draw(); };
     $('#fhas', tb).onchange = function () { filter.has = this.value; draw(); };
     $('#fseen', tb).onchange = function () { filter.seen = this.value; try { localStorage.setItem('dash.seen', filter.seen); } catch (x) { } draw(); };
@@ -836,8 +905,9 @@
       var b = ev.target.closest ? ev.target.closest('[data-stat]') : null; if (!b) return;
       var k = b.getAttribute('data-stat');
       filter.stat = (k === 'all' || filter.stat === k) ? '' : k;
-      if (filter.stat) {
+      if (filter.stat || k === 'all') {        // a number, or "heard in 24 h" (every bin): the quick filters let go, so the wall shows what it says
         filter.q = ''; filter.cls = ''; filter.period = ''; filter.seen = ''; filter.has = ''; setQuick('');
+        filter.status = ''; S.wallStatus = ''; $('#fstatus', tb).value = ''; renderHeader();
         $('#q', tb).value = ''; $('#fteacher', tb).value = ''; $('#fper', tb).value = ''; $('#fseen', tb).value = ''; $('#fhas', tb).value = '';
         try { localStorage.setItem('dash.seen', ''); } catch (x) { }
       }
@@ -850,6 +920,7 @@
       if (quickTree && !evalNode(quickTree, e, now)) return false;
       if (!advOk(e, now)) return false;
       if (filter.seen) { var ss = seenState(e, now); if (filter.seen === 'recent' ? ss === 'gone' : ss !== filter.seen) return false; }
+      if (filter.status && statusOf(e, now) !== filter.status) return false;
       if (filter.cls && (clsOf(e) || NO_CLASS) !== filter.cls) return false;
       if (filter.period && String(periodOf(e)) !== filter.period) return false;
       if (filter.q && teamOf(e).toLowerCase().indexOf(filter.q) < 0) return false;
@@ -913,7 +984,7 @@
       var st = S.stats, off = uids.length - active;
       function stat(key, n, cls, label, tip) {
         var on = filter.stat === key;
-        return '<button type="button" class="stat ' + cls + (on ? ' on' : '') + '" data-stat="' + key + '" aria-pressed="' + on + '" title="' + esc(tip + (on ? '. Showing just these: click again for all.' : '. Click to show just these.')) + '"><b>' + n + '</b> ' + label + '</button>';
+        return '<button type="button" class="stat ' + cls + (on ? ' on' : '') + '" data-stat="' + key + '" aria-pressed="' + on + '" data-tip-title="' + esc(n + ' ' + label) + '" data-tip="' + esc(tip + '.') + '" data-tip-foot="' + (on ? 'Showing just these. Click again for every bin.' : 'Click to show just these.') + '"><b>' + n + '</b> ' + label + '</button>';
       }
       var hasSets = !!(st && st.recovered_uids && st.dropped_uids);      // which bins, not only how many (the website)
       if (hasSets) {
@@ -924,7 +995,7 @@
         stat('off', off, off ? 'bad' : '', 'dropped off, not back', 'Bins heard in the last 24 hours that have sent nothing for 2 minutes or more') +
         (st ? stat(hasSets ? 'recovered' : 'all', st.recovered, '', 'dropped and recovered', 'Bins that went quiet (several minutes, by their Burrow\'s count) and came back, in the last 24 hours') +
               stat(hasSets ? 'drops' : 'all', st.drops, '', 'drops in all', 'How many times a bin went quiet in the last 24 hours; one bin can count more than once. A click shows every bin that dropped') : '') +
-        '<button type="button" class="stat' + (filter.stat ? '' : ' on') + '" data-stat="all" aria-pressed="' + !filter.stat + '" title="Every bin with a reading in the last 24 hours. Click to show all."><b>' + uids.length + '</b> heard in 24 h</button>';
+        '<button type="button" class="stat' + (filter.stat ? '' : ' on') + '" data-stat="all" aria-pressed="' + !filter.stat + '" data-tip-title="' + uids.length + ' heard in 24 h" data-tip="Every bin with a reading in the last 24 hours. A bin silent for longer leaves the wall." data-tip-foot="Click to show every bin."><b>' + uids.length + '</b> heard in 24 h</button>';
       if (html !== statSig) { statbar.innerHTML = html; statSig = html; }       // only when something changed: a button being clicked is not replaced under the finger
       // the teachers (or, signed out, the lettered classes) the bins on the wall belong to
       var tsel = $('#fteacher', tb), tcount = {};
@@ -968,9 +1039,10 @@
     var saved = new URLSearchParams(location.search).get('skin');
     if (saved == null) { try { saved = localStorage.getItem('dash.skin') || ''; } catch (x) { saved = ''; } }
     setLook(saved);
+    $('#fstatus', tb).value = filter.status;
     advRender();
     loadPublished();
-    return { onNow: draw, destroy: function () { clearInterval(tick); window.removeEventListener('resize', fitFrame); } };
+    return { onNow: draw, setStatus: setStatus, destroy: function () { clearInterval(tick); window.removeEventListener('resize', fitFrame); } };
   }
 
   /* ---- view: deep history -------------------------------------------- */
