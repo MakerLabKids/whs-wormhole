@@ -103,21 +103,36 @@
   function moistures(d) { return [d.moist1_pct, d.moist2_pct].filter(isNum); }
   /* A bin's parts as the wall counts them. The board lists two BME280 places, "in" (0x76) and "out"
      (0x77); a bin has ONE air sensor, at either address (Adafruit's answer at 0x77), so the two
-     places count as one part, good when either answers. Only a board where both answer has two. */
-  function partsOf(d) {
+     places count as one part, good when either answers. Only a board where both answer has two.
+     A part not answering is MISSING (a warning) only if this bin has had it answering at some time
+     (the website remembers: parts_had in /api/now); one it never had is "not fitted" and counts for
+     nothing. Each part comes back with fitted: false for those. When what a bin had is not known
+     (an old website), every part counts, as before. */
+  function hadFor(uid) { return S.partsHad && uid != null ? (S.partsHad[uid] || []) : null; }
+  function partsOf(d, uid) {
     var parts = (Array.isArray(d.parts) ? d.parts : []).filter(function (x) { return x && typeof x === 'object'; });
+    var had = hadFor(uid), known = !!had, wasHad = function (name) { return !known || had.indexOf(name) >= 0; };
     var bme = parts.filter(function (x) { return /^BME280/.test(x.name || ''); });
     var good = bme.filter(function (x) { return x.ok; });
-    if (bme.length < 2 || good.length >= 2) return parts;
-    var one = good.length ? { name: good[0].name.replace(/^BME280 (in|out)/, 'BME280 air sensor'), ok: true } : { name: 'BME280 air sensor (0x76 or 0x77)', ok: false };
     var out = [], put = false;
-    parts.forEach(function (x) { if (/^BME280/.test(x.name || '')) { if (!put) { out.push(one); put = true; } } else out.push(x); });
+    parts.forEach(function (x) {
+      var isBme = /^BME280/.test(x.name || '');
+      if (isBme && bme.length >= 2 && good.length < 2) {           // the two places as one air sensor
+        if (put) return; put = true;
+        out.push(good.length ? { name: good[0].name.replace(/^BME280 (in|out)/, 'BME280 air sensor'), ok: true, fitted: true }
+          : { name: 'BME280 air sensor (0x76 or 0x77)', ok: false, fitted: bme.some(function (b) { return wasHad(b.name); }) });
+        return;
+      }
+      out.push({ name: x.name, ok: !!x.ok, fitted: !!x.ok || wasHad(x.name) });
+    });
     return out;
   }
-  function partsOk(d) {
-    var parts = partsOf(d);
-    var ok = parts.filter(function (p) { return p && p.ok; }).length;
-    return { ok: ok, total: parts.length };
+  function partsOk(d, uid) {
+    var parts = partsOf(d, uid).filter(function (p) { return p.fitted; });
+    return { ok: parts.filter(function (p) { return p.ok; }).length, total: parts.length };
+  }
+  function partsTip(d, uid) {
+    return partsOf(d, uid).map(function (x) { return x.ok ? '• ok: ' + x.name : x.fitted ? '• STOPPED answering: ' + x.name : '• not fitted (never seen on this bin): ' + x.name; }).join('\n');
   }
   /* Thresholds (see README and /about). Order matters: stale beats everything,
      since a reading from an hour ago says nothing about the bin now. */
@@ -126,7 +141,7 @@
     if (e.stale || !isNum(e.ts) || now - e.ts > STALE_S) return 'stale';
     var d = e.d || {}, t = airOf(d).t, ms = moistures(d);
     if ((isNum(t) && (t > 30 || t < 10)) || ms.some(function (m) { return m < 15; })) return 'alarm';
-    var p = partsOk(d);
+    var p = partsOk(d, e.uid);
     if ((isNum(t) && (t > 27 || t < 15)) || ms.some(function (m) { return m < 25; }) || p.ok < p.total) return 'warn';
     return 'ok';
   }
@@ -182,19 +197,25 @@
       if (x[1] < 15) why.push(x[0] + ' ' + f1(x[1]) + ' %, under 15 (alarm)');
       else if (x[1] < 25) why.push(x[0] + ' ' + f1(x[1]) + ' %, under 25 (warn)');
     });
-    partsOf(d).forEach(function (pt) { if (pt && pt.ok === false) why.push(pt.name + ' not responding (warn)'); });
+    partsOf(d, e.uid).forEach(function (pt) { if (pt && !pt.ok && pt.fitted) why.push(pt.name + ' stopped answering (warn)'); });
     return why.length ? why.join('\n') : 'air temp 15–27 °C, soil moisture 25 % or more, every part reporting';
   }
 
   /* ---- data: polling + SSE ------------------------------------------- */
+  /* a part seen answering here counts as had at once, before the website has noted it */
+  function notePartsHad(uid, d) {
+    if (!S.partsHad || !d || !Array.isArray(d.parts)) return;
+    d.parts.forEach(function (p) { if (p && p.ok && p.name) { var h = S.partsHad[uid] = S.partsHad[uid] || []; if (h.indexOf(p.name) < 0) h.push(p.name); } });
+  }
   function applyNow(j) {
     if (!j || !j.bins) return;
     S.edges = j.edges || {};
     S.classes = j.classes || {};
     S.stats = j.stats || null;
+    if (j.parts_had !== undefined) S.partsHad = j.parts_had || null;      // the parts each bin has ever had answering
     var seen = {};
     Object.keys(j.bins).forEach(function (uid) {
-      var e = j.bins[uid]; seen[uid] = 1;
+      var e = j.bins[uid]; seen[uid] = 1; e.uid = uid; notePartsHad(uid, e.d);
       var old = S.bins[uid];
       if (!old || (e.ts || 0) >= (old.ts || 0)) S.bins[uid] = e;
     });
@@ -228,7 +249,7 @@
     var e = row._entry ? Object.assign({}, row._entry) : entryFromRow(row);
     var old = prevEntry || S.bins[row.uid];
     if (old && (old.ts || 0) > (e.ts || 0)) return;   // out-of-order replay; keep the newer
-    e.stale = false;
+    e.stale = false; e.uid = row.uid; notePartsHad(row.uid, e.d);
     S.bins[row.uid] = e;
     // live sparklines keep the last 60 values of every numeric metric, in memory only
     var buf = S.liveBuf[row.uid] || (S.liveBuf[row.uid] = {});
@@ -516,7 +537,7 @@
     { k: 'surface', label: 'surface distance', type: 'num', unit: 'mm', get: function (e) { return dOf(e).surface_mm; } },
     { k: 'light', label: 'light', type: 'num', unit: '%', get: function (e) { return dOf(e).light_pct; } },
     { k: 'sound', label: 'sound', type: 'num', unit: '%', get: function (e) { return dOf(e).sound_pct; } },
-    { k: 'missing', label: 'parts not answering', type: 'num', get: function (e) { var q = partsOk(dOf(e)); return q.total ? q.total - q.ok : null; } },
+    { k: 'missing', label: 'parts not answering', type: 'num', get: function (e) { var q = partsOk(dOf(e), e.uid); return q.total ? q.total - q.ok : null; } },
     { k: 'rssi', label: 'Wi-Fi signal', type: 'num', unit: 'dBm', get: function (e) { return dOf(e).rssi; } },
     { k: 'net', label: 'Wi-Fi network', type: 'choice', get: function (e) { return dOf(e).net; } },
     { k: 'code', label: 'code version', type: 'choice', get: function (e) { return dOf(e).code; } },
@@ -564,7 +585,7 @@
   }
   function hasSensor(key, e) { for (var i = 0; i < SENSORS.length; i++) if (SENSORS[i][0] === key) return SENSORS[i][2]((e && e.d) || {}); return true; }
   function tileHTML(e, now) {
-    var d = e.d || {}, st = statusOf(e, now), p = partsOk(d), ms = moistures(d);
+    var d = e.d || {}, st = statusOf(e, now), p = partsOk(d, e.uid), ms = moistures(d);
     var probes = Array.isArray(d.probe_temps_c) ? d.probe_temps_c.filter(isNum) : [];
     var air = airOf(d), t = air.t;
     var tCls = isNum(t) ? (t > 30 || t < 10 ? 'bad' : t > 27 || t < 15 ? 'meh' : '') : '';
@@ -590,7 +611,7 @@
       '<span class="lamp hf" data-f="status" title="' + esc(statusWhy(e, now)) + '"><i></i>' + STATUS_LABEL[st] + '</span></div>' +
       '<div class="team" title="' + esc(teamOf(e)) + '"><span class="hf" data-f="team">' + esc(teamOf(e)) + '</span></div>' +
       '<div class="readings">' + rd + '</div>' +
-      '<div class="foot"><span class="parts hf ' + (p.total && p.ok < p.total ? 'bad' : '') + '" data-f="missing" title="' + esc(partsOf(d).map(function (x) { return (x.ok ? 'ok ' : 'FAIL ') + x.name; }).join('\n')) + '">' +
+      '<div class="foot"><span class="parts hf ' + (p.total && p.ok < p.total ? 'bad' : '') + '" data-f="missing" data-tip-title="Parts: ' + (p.total ? p.ok + ' of ' + p.total + ' answering' : 'none reported') + '" data-tip="' + esc(partsTip(d, e.uid) || 'The board has not said which parts it has.') + '">' +
       (p.total ? 'parts ' + p.ok + '/' + p.total : 'parts –') + '</span>' +
       '<span title="Wi-Fi mode · Burrow · signal">' + (d.mode ? esc(d.mode) + ' · ' : '') + mark('burrow', esc(e.edge || '–')) + (isNum(d.rssi) ? ' ' + mark('rssi', d.rssi + ' dBm') : '') + '</span>' +
       '<span class="age hf" data-f="since" data-ts="' + (e.ts || 0) + '">' + ago(e.ts) + '</span></div>';
@@ -1105,7 +1126,7 @@
         (d.ip ? ' · <span class="mono">' + esc(d.ip) + '</span>' : '') + (isNum(d.rssi) ? ' · ' + d.rssi + ' dBm' : '') + '</div></div>' +
         '<div class="nowrow">' + [['air temp', airOf(d).t, '°C'], ['air humidity', airOf(d).h, '%'], ['air pressure', isNum(airOf(d).p) ? Math.round(airOf(d).p) : null, ' hPa'], ['room temp', airOf(d).room, '°C'], ['soil moisture 1', d.moist1_pct, '%'], ['soil moisture 2', d.moist2_pct, '%'],
           ['soil temp', Array.isArray(d.probe_temps_c) ? d.probe_temps_c.filter(isNum).map(function (x) { return f1(x); }).join(' · ') : null, '°C'],
-          ['surface', isNum(d.surface_mm) ? Math.round(d.surface_mm) : null, ' mm'], ['light', d.light_pct, '%'], ['parts', (function () { var p = partsOk(d); return p.total ? p.ok + '/' + p.total : null; })(), ''], ['buffered', isNum(d.buffered) && d.buffered > 0 ? d.buffered : null, ' rows']]
+          ['surface', isNum(d.surface_mm) ? Math.round(d.surface_mm) : null, ' mm'], ['light', d.light_pct, '%'], ['parts', (function () { var p = partsOk(d, uid); return p.total ? p.ok + '/' + p.total : null; })(), ''], ['buffered', isNum(d.buffered) && d.buffered > 0 ? d.buffered : null, ' rows']]
           .filter(function (x) { return x[1] != null && x[1] !== ''; })
           .map(function (x) { return '<div class="rd"><span class="k">' + x[0] + '</span><span class="v">' + (typeof x[1] === 'number' ? f1(x[1]) : esc(x[1])) + '<small>' + x[2] + '</small></span></div>'; }).join('') +
         '</div>' + '<div class="spacer"></div>' +

@@ -5,6 +5,7 @@
 // /api/public/now (CORS for the project's GitHub Pages site).
 
 import { classesForNow } from "./classes.js";
+import { partsHad } from "./parts.js";
 import { err, json, now, safeParse, toInt } from "./util.js";
 
 const NOW_TTL_S = 10;
@@ -45,7 +46,8 @@ export async function apiNow(request, env, ctx, session) {
   // the class lists, by Pico number: the wall labels a bin by these before the board's own card
   const classes = await classesForNow(env, session).catch(() => ({}));
   const stats = await dropStatsCached(env, ctx, t).catch(() => null);
-  const resp = json({ ts: t, edges, bins, classes, stats }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
+  const had = await partsHad(env, t).catch(() => null);          // the parts each bin has ever had answering
+  const resp = json({ ts: t, edges, bins, classes, stats, parts_had: had }, 200, { "cache-control": `public, max-age=${NOW_TTL_S}` });
   ctx.waitUntil(cache.put(key, resp.clone()));
   return resp;
 }
@@ -139,6 +141,27 @@ const PUBLIC_ORIGINS = ["https://makerlabkids.github.io", "https://whs.makerlabk
 const PUBLIC_FIELDS = ["in_temp_c", "out_temp_c", "in_hum_pct", "out_hum_pct", "in_press_hpa", "moist1_pct",
   "moist2_pct", "light_pct", "lux", "sound_pct", "surface_mm", "probe_temps_c", "mode", "relay"];
 
+// A bin's parts as the wall counts them: the two BME280 places ("in" 0x76, "out" 0x77) are one air
+// sensor; a part the bin has never had answering is not fitted and not counted (when what it had
+// is known). The same rule as the dashboard's partsOf (web/dash/app.js).
+export function partsCount(parts, had) {
+  const list = (Array.isArray(parts) ? parts : []).filter((p) => p && typeof p === "object");
+  const isBme = (p) => /^BME280/.test(p.name || "");
+  const known = Array.isArray(had), hadSet = new Set(known ? had : []);
+  const bme = list.filter(isBme), others = list.filter((p) => !isBme(p));
+  let ok = 0, total = 0;
+  for (const p of others) {
+    if (p.ok) { ok++; total++; } else if (!known || hadSet.has(p.name)) total++;
+  }
+  if (bme.length) {
+    const bOk = bme.filter((p) => p.ok).length;
+    if (bOk >= 2) { ok += bOk; total += bme.length; }            // a board with both: two parts
+    else if (bOk === 1) { ok++; total++; }
+    else if (!known || bme.some((p) => hadSet.has(p.name))) total++;   // none answering: missing only if one ever did
+  }
+  return { ok, total };
+}
+
 export function publicCors(request, headers = {}) {
   const origin = request.headers.get("origin") || "";
   const ok = PUBLIC_ORIGINS.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
@@ -157,6 +180,7 @@ export async function apiPublicNow(request, env, ctx) {
 
   const { results } = await env.DB.prepare("SELECT edge_id, room, ts, clk, snapshot, updated_at FROM edges").all();
   const t = now();
+  const had = await partsHad(env, now()).catch(() => null);      // the parts each bin has ever had answering
   const edges = {}, bins = {};
   for (const r of results) {
     edges[r.edge_id] = { edge: r.edge_id, room: r.room, ts: r.ts, clk: r.clk, seen: r.updated_at };
@@ -169,11 +193,9 @@ export async function apiPublicNow(request, env, ctx) {
       const parts = Array.isArray(d.parts) ? d.parts : [];
       const dd = {};
       for (const k of PUBLIC_FIELDS) if (d[k] !== undefined) dd[k] = d[k];
-      // the board's two BME280 places ("in" 0x76, "out" 0x77) are one air sensor, good when either answers
-      const bme = parts.filter((p) => p && /^BME280/.test(p.name || "")), bmeOk = bme.filter((p) => p.ok).length;
-      const merged = bme.length >= 2 && bmeOk < 2 ? bme.length - 1 : 0;      // places that are not a part of their own
-      dd.parts_ok = parts.filter((p) => p && p.ok).length;
-      dd.parts_total = parts.length - merged;
+      const pc = partsCount(parts, had ? had[uid] : null);
+      dd.parts_ok = pc.ok;
+      dd.parts_total = pc.total;
       bins[uid] = { ts: e.ts, clk: e.clk, edge: e.edge || r.edge_id, room: e.room ?? r.room,
         team: e.team || e.name || null, period: e.period ?? null, bin: e.bin ?? null,
         stale: t - (e.ts || 0) > STALE_S, d: dd };

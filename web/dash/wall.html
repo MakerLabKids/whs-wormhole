@@ -459,9 +459,11 @@ function liveStatus(e, d) {              // the same thresholds as the dashboard
   var t = fin(d.in_temp_c) ? d.in_temp_c : d.out_temp_c, ms = [d.moist1_pct, d.moist2_pct].filter(fin);   // a board with one air sensor may have it at the "out" address
   if ((fin(t) && (t > 30 || t < 10)) || ms.some(function (m) { return m < 15; })) return 'ALARM';
   var missing = fin(d.parts_total) ? d.parts_ok < d.parts_total
-    : (function (ps) {       // the two BME280 places are one air sensor: good when either answers
+    : (function (ps) {       // the two BME280 places are one air sensor: good when either answers; a part never had is not missing
+        var had = live.had ? (live.had[e.uid] || []) : null, wasHad = function (n) { return !had || had.indexOf(n) >= 0; };
         var bme = ps.filter(function (p) { return p && /^BME280/.test(p.name || ''); }), airOk = bme.some(function (p) { return p.ok; });
-        return ps.some(function (p) { return p && p.ok === false && !(airOk && /^BME280/.test(p.name || '')); });
+        if (bme.length && !airOk && bme.some(function (p) { return wasHad(p.name); })) return true;
+        return ps.some(function (p) { return p && p.ok === false && !/^BME280/.test(p.name || '') && wasHad(p.name); });
       })(d.parts || []);
   if ((fin(t) && (t > 27 || t < 15)) || ms.some(function (m) { return m < 25; }) || missing) return 'WARN';
   return 'NOMINAL';
@@ -478,8 +480,9 @@ function liveScore(s) {                  // the sim's recipe, skipping what this
 }
 function applyLive(j) {
   var seen = {}, tnow = fin(j.ts) ? j.ts : Date.now() / 1000;
+  if (j.parts_had !== undefined) live.had = j.parts_had || null;      // the parts each bin has ever had (the website's /api/now)
   Object.keys(j.bins || {}).forEach(function (uid) {
-    var e = j.bins[uid], d = e.d || {};
+    var e = j.bins[uid], d = e.d || {}; e.uid = uid;
     var s = live.bins[uid];
     if (!s) { s = live.bins[uid] = { uid: uid, hist: [], score: 0, status: undefined, anomaly: 0 }; LIVEBINS.push(s); }
     var per = e.period != null ? e.period : (d.bin && d.bin.period);

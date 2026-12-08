@@ -1,6 +1,7 @@
 // Burrow -> Surface: /v1/edge/*  (PROTOCOL.md "Burrow -> Surface").
 // Auth: Authorization: Bearer <token>; EDGE_TOKENS is a JSON map edge -> token.
 
+import { partsStatements } from "./parts.js";
 import { postEvents } from "./alerts.js";
 import { chunks, err, hex, isInt, json, now, readJson, safeParse, timingSafeEqual } from "./util.js";
 import { rolloutFor } from "./admin.js";
@@ -244,6 +245,7 @@ async function snapshot(request, env, edge) {
   stmts.push(...boardStateStatements(env, news("s:", body.messages_state && typeof body.messages_state === "object" ? body.messages_state : {}, (s) => (s && typeof s === "object" ? [s.rev, s.slots] : undefined)), edge, t));
   stmts.push(...ackShowStatements(env, news("r:", bins, (e) => e?.d?.shows_rev), t));          // the boards' shows_rev
   stmts.push(...calStateStatements(env, body.cal_state, edge, t));   // the boards' corrections and calibration points
+  stmts.push(...(await partsStatements(env, bins, t).catch(() => [])));   // a part answering for the first time on a bin
   await env.DB.batch(stmts);
   if (repeats.size > 5000) repeats.clear();
   for (const [key, val] of fresh) repeats.set(key, { val, at: t });   // only once D1 has taken them

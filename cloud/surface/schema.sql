@@ -314,3 +314,29 @@ CREATE TABLE IF NOT EXISTS wall_filters (
   set_by TEXT,
   set_at INTEGER
 );
+
+-- The parts each bin has ever had answering (src/parts.js): a part that is not there is told apart
+-- from one that stopped (only the second is a warning). A snapshot adds a part the first time it
+-- answers on a bin.
+CREATE TABLE IF NOT EXISTS bin_parts (
+  uid      TEXT NOT NULL,
+  part     TEXT NOT NULL,       -- as the board names it: "BME280 out (0x77)", "DS18B20 bus (GP22)", ...
+  first_ok INTEGER,
+  PRIMARY KEY (uid, part)
+);
+-- Once, while it is empty: what the chart history shows each bin had (a reading only that part
+-- gives), so a sensor that died before this table existed is still known to have been there.
+WITH h AS MATERIALIZED (
+  SELECT uid,
+    MIN(CASE WHEN json_extract(data, '$.in_temp_c') IS NOT NULL OR json_extract(data, '$.in_hum_pct') IS NOT NULL THEN ts END) AS bme_in,
+    MIN(CASE WHEN json_extract(data, '$.out_temp_c') IS NOT NULL OR json_extract(data, '$.out_hum_pct') IS NOT NULL THEN ts END) AS bme_out,
+    MIN(CASE WHEN json_extract(data, '$.probe_temps_c_0') IS NOT NULL THEN ts END) AS ds18,
+    MIN(CASE WHEN json_extract(data, '$.surface_mm') IS NOT NULL OR json_extract(data, '$.surface_raw_mm') IS NOT NULL THEN ts END) AS vl53,
+    MIN(CASE WHEN json_extract(data, '$.moist1_pct') IS NOT NULL THEN ts END) AS moist
+  FROM rollups WHERE NOT EXISTS (SELECT 1 FROM bin_parts) GROUP BY uid)
+INSERT OR IGNORE INTO bin_parts (uid, part, first_ok)
+  SELECT uid, 'BME280 in (0x76)', bme_in FROM h WHERE bme_in IS NOT NULL
+  UNION ALL SELECT uid, 'BME280 out (0x77)', bme_out FROM h WHERE bme_out IS NOT NULL
+  UNION ALL SELECT uid, 'DS18B20 bus (GP22)', ds18 FROM h WHERE ds18 IS NOT NULL
+  UNION ALL SELECT uid, 'VL53L0X compaction (0x29)', vl53 FROM h WHERE vl53 IS NOT NULL
+  UNION ALL SELECT uid, 'moisture probe (GP26)', moist FROM h WHERE moist IS NOT NULL;

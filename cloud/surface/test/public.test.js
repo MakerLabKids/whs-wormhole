@@ -23,7 +23,7 @@ describe("/api/public/now", () => {
     expect(j.bins.aaa.period).toBe(1);
     expect(j.bins.aaa.d.in_temp_c).toBe(22.4);
     expect(j.bins.aaa.d.parts_ok).toBe(1);
-    expect(j.bins.aaa.d.parts_total).toBe(2);
+    expect(j.bins.aaa.d.parts_total).toBe(1);           // the DS18B20 it never had answering is not fitted, not missing
     expect(j.bins.aaa.d.ip).toBeUndefined();
     expect(j.bins.aaa.d.rssi).toBeUndefined();
     expect(j.bins.aaa.d.parts).toBeUndefined();
