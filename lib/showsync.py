@@ -46,8 +46,11 @@ def _exists(p):
     return False
 
 
-def fetch(host, port, path, dest, sha, timeout=10, sock=None):
-  """GET http://host:port/path into dest, streaming, checking sha256. True if it matched."""
+def fetch(host, port, path, dest, sha, timeout=10, sock=None, max_bytes=None):
+  """GET http://host:port/path into dest, streaming, checking sha256. True if it matched.
+  max_bytes: the most the file may be (MAX_FILE, a show's limit, when not given)."""
+  if max_bytes is None:
+    max_bytes = MAX_FILE
   import hashlib
   s = sock or socket.socket()
   tmp = dest + ".part"
@@ -80,7 +83,7 @@ def fetch(host, port, path, dest, sha, timeout=10, sock=None):
       while True:
         if chunk:
           n += len(chunk)
-          if n > MAX_FILE:
+          if n > max_bytes:
             raise OSError("too big")
           h.update(chunk)
           f.write(chunk)

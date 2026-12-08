@@ -273,4 +273,31 @@ assert o.on_reply(bad, ("h", 1)) is False
 assert "refused" in ota._load()["last_error"] and "evil" not in RESETS
 kids_untouched(KIDS)
 os.chdir(HERE)
+
+# ---- sizes: a board must be able to fetch every code file ----
+# The updater gives the fetcher its own limit (a fetcher that takes one), far above a show's.
+LIMITS = []
+def fetcher_with_limit(host, port, path, dest, want, max_bytes=None):
+  LIMITS.append(max_bytes)
+  with open(dest, "w") as f:
+    f.write(SERVED[want])
+  return True
+KIDS = setup()
+o = ota.Ota(fetcher=fetcher_with_limit, reset=lambda: None)
+o.on_reply(REPLY, ("10.0.0.1", 8080))
+assert LIMITS and all(x == ota.MAX_CODE_FILE for x in LIMITS), LIMITS
+assert ota.MAX_CODE_FILE >= 400 * 1024
+# every file of the real code is under the updater's limit...
+import showsync
+SIZES = {}
+for d, names in ((HERE + "/lib", os.listdir(HERE + "/lib")), (HERE + "/projects/worm-bin", ["main.py", "index.html"])):
+  for n in names:
+    if n.endswith(".py") or n.endswith(".html"):
+      SIZES[n] = os.stat(d + "/" + n)[6]
+assert max(SIZES.values()) < ota.MAX_CODE_FILE, SIZES
+# ...and, until every board runs 0.2.10 or later, under the OLD limit too (a show's, 110 KB): the
+# boards on 0.2.8 fetch with it. lib/picolab.py at 113,172 bytes stalled the fleet's update on
+# 2026-12-07 ("not fetched (too big)" once a minute). Drop this check once the fleet has moved.
+over = {n: s for n, s in SIZES.items() if s > showsync.MAX_FILE}
+assert not over, "too big for boards on 0.2.8 and before: %r (limit %d)" % (over, showsync.MAX_FILE)
 print("ota OK")

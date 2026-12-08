@@ -1422,7 +1422,8 @@
   function picoHTML(j, rollout, edges) {
     if (!j) return '<h3>Update the Bins\' code</h3><div class="empty">not available (deploy the Surface and run schema.sql)</div>';
     var rel = j.releases || [], tg = {}, star = null;
-    (j.targets || []).forEach(function (t) { if (t.uid === '*') star = t.version; else tg[t.uid] = t.version; });
+    var tgAt = {}, starAt = null;        // when each was asked for: an update that is "on its way" for long is stuck
+    (j.targets || []).forEach(function (t) { if (t.uid === '*') { star = t.version; starAt = t.set_at; } else { tg[t.uid] = t.version; tgAt[t.uid] = t.set_at; } });
     var latest = rel[0] ? rel[0].version : '';
     var remembered = ''; try { remembered = localStorage.getItem('pico.commit') || ''; } catch (e) {}
     var h = '<h3>Update the Bins\' code <small class="muted">over Wi-Fi, settings kept</small></h3>' +
@@ -1439,13 +1440,14 @@
     var now = nowS(), rows = '', counts = {}, seenNow = {}, busy = burrowsBusy(rollout, edges, now);
     (j.bins || []).forEach(function (b) {
       var want = tg[b.uid] || star || '';
-      var ps = picoState(b, want, real, now), behind = real.indexOf(b.code);
+      var ps = picoState(b, want, real, now), behind = real.indexOf(b.code), askedAt = tg[b.uid] ? tgAt[b.uid] : starAt;
       counts[ps] = (counts[ps] || 0) + 1;
       var was = picoWas[b.uid]; seenNow[b.uid] = ps;
       var state = ps === 'fail' ? '<span class="bad">rolled back: ' + esc(b.error) + '</span>'
         : ps === 'silent' ? 'silent: last heard ' + esc(ago(b.ts)) + (want && b.code !== want ? ' <span class="muted">(asked for ' + esc(want) + ')</span>' : '')
         : b.trial ? 'trying it (confirms after a minute)'
-        : ps === 'busy' ? 'on its way'
+        : ps === 'busy' ? (isNum(askedAt) && now - askedAt > 600
+            ? '<span class="bad">on its way for ' + esc(ago(askedAt).replace(/ ago$/, '')) + ': stuck?</span> <span class="muted">see what this bin says below</span>' : 'on its way')
         : ps === 'ok' ? 'up to date'
         : ps === 'one' ? '1 release behind'
         : behind > 1 ? behind + ' releases behind' : 'older than every release';

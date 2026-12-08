@@ -24,6 +24,10 @@ STAGE = ".ota/new"
 PREV = ".ota/prev"
 FILES_PER_PUSH = 100      # every file of an update in one go (it was 4 a push until 2026-12-07); an update names only the changed files
 CONFIG_END = "===== end of config"
+# A code file may be this big. The fetcher's own limit is a show's (110 KB), and lib/picolab.py
+# grew past it on 2026-12-07 (113,172 bytes): every board answered "not fetched (too big)" once a
+# minute and none could take the release. A board checks each file's fingerprint anyway.
+MAX_CODE_FILE = 400 * 1024
 
 
 def _log(*a):
@@ -322,7 +326,10 @@ class Ota:
       _makedirs(dest.rsplit("/", 1)[0])
       _feed()                 # the sensor loop waits while the files arrive: the watchdog must not bite
       try:
-        fetch(addr[0], addr[1], "/code/%s" % f["sha256"], dest, f["sha256"])
+        try:
+          fetch(addr[0], addr[1], "/code/%s" % f["sha256"], dest, f["sha256"], max_bytes=MAX_CODE_FILE)
+        except TypeError:       # a fetcher from before it took a limit (a show's: 110 KB)
+          fetch(addr[0], addr[1], "/code/%s" % f["sha256"], dest, f["sha256"])
       except Exception as e:
         _log("code: %s not fetched (%s): %d of %d here, the rest on the next push" % (f["path"], e, len(files) - len(todo) + i, len(files)))
         st["staging"] = staging

@@ -76,6 +76,16 @@ except OSError as e:
   assert "sha256" in str(e), e
 assert open(dest, "rb").read() == body                       # the good copy stays
 assert "x.pbm.part" not in os.listdir(SD)                     # no leftovers
+# the size limit: a show's by default; a caller (the code updater) may give its own
+big = b"y" * (showsync.MAX_FILE + 600)          # what lib/picolab.py was on 2026-12-07: a little over
+try:
+  showsync.fetch("h", 1, "/p", SD + "/big.bin", sha(big), sock=Sock(b"HTTP/1.0 200 OK\r\n\r\n" + big))
+  raise AssertionError("over a show's limit must fail without a limit of its own")
+except OSError as e:
+  assert "too big" in str(e), e
+assert showsync.fetch("h", 1, "/p", SD + "/big.bin", sha(big), sock=Sock(b"HTTP/1.0 200 OK\r\n\r\n" + big), max_bytes=400 * 1024)
+assert len(open(SD + "/big.bin", "rb").read()) == len(big)
+os.remove(SD + "/big.bin")
 try:
   showsync.fetch("h", 1, "/p", SD + "/y.pbm", "0" * 64, sock=Sock(b"HTTP/1.0 404 Not Found\r\n\r\n{}"))
   raise AssertionError("a 404 must fail")

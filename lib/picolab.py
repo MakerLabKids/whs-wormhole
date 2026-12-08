@@ -30,7 +30,7 @@ from machine import I2C, Pin, unique_id
 #   1.0.0  go-live: after this, no breaking changes.
 # Shown by the self-test (header + healthy message + OLED) and the worm-bin
 # startup screen, so a board tells you what it runs with no computer attached.
-VERSION = "0.2.9"
+VERSION = "0.2.10"
 
 _i2c = None
 
@@ -141,10 +141,7 @@ _journal = []              # [(seq, line)]
 _journal_seq = 0
 
 
-# Lines a bin prints all day (the worm bin's heartbeat every few seconds: its parts, and what is
-# on its screen): for the USB port, never for the journal. With 0.2.7 they were bin 67's whole
-# journal, 12 lines on every push (2026-12-07). They are named here, not changed in main.py, so
-# that a code update for this needs no new main.py on any board.
+# The worm bin's heartbeat (every few seconds): printed, never kept for a push (2026-12-07).
 JOURNAL_SKIP = ("screen ", "TROUBLE: ", "all parts OK")
 
 
@@ -154,7 +151,7 @@ def log(*args):
   line = "[%4ds] " % _uptime() + text
   print(line)
   try:
-    for skip in JOURNAL_SKIP:            # (MicroPython's startswith takes no tuple)
+    for skip in JOURNAL_SKIP:            # (no tuple for startswith here)
       if text.startswith(skip):
         return
     _journal_seq += 1
@@ -166,9 +163,7 @@ def log(*args):
 
 
 def say(*args):
-  """Print only (the USB port): for lines that repeat all day, like a show that finished
-  playing. They must never ride on a push: in 0.2.7 the show line went through log(), every
-  board sent 12 lines a minute, and the website ran out of its database's daily rows."""
+  """Print only (USB): for lines that repeat all day. They must never ride on a push."""
   print("[%4ds] " % _uptime() + " ".join([str(a) for a in args]))
 
 
@@ -735,8 +730,8 @@ class Display:
     if t < self._show_t:
       return
     o = self.oled
-    if o is None:                               # no screen on this board: there is no show to lose
-      self._show = None                         # (every such board logged "show lost: 'NoneType' ..." at each start)
+    if o is None:                               # no screen: no show to lose
+      self._show = None
       return
     try:
       o.fill(0)
@@ -1890,11 +1885,8 @@ class Buffer:
         k += 1
       if rows or (self._cur and self._cur[0] == name):
         return name, start, rows
-      # Nothing left to send in the oldest file, and it is not the one being written: it is done
-      # with. Without this the rows in the files behind it waited for ever: a board that had
-      # delivered every row of its open file and then restarted (a code update) kept that file
-      # first in line, and whatever it buffered afterwards was never sent ("buffered 22" on bin
-      # 67 for hours, 2026-12-07; bins 38 and 48 the same).
+      # The oldest file has nothing left and is not the open one: done with. (It used to stay
+      # first in line after a restart, and the rows behind it were never sent, 2026-12-07.)
       self._drop(name)
     return None, 0, []
 
