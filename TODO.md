@@ -3,10 +3,34 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## The newspapers (built overnight 2026-12-08): deploy owed
+Morning, in this order (no Burrow or Pico change needed):
+- [ ] `cd cloud/surface && git pull && npx wrangler d1 execute wormhole --remote --file schema.sql` FIRST.
+      New tables: bin_parts (filled once from the chart history), bin_days (finished days of the papers),
+      page_views (popular pages), wall_filters, db_cost. Safe to run again.
+- [ ] `npx wrangler deploy`.
+- [ ] Open https://whs.makerlabkids.com/news (also: "News" in the top bar, and the wall's look menu).
+- [ ] Read the World Worm and one class paper. Anything that reads wrong: tell Claude which story, or edit
+      the line in web/dash/news/copy-*.js (plain text, one list per sensor and state).
+
+How it works, where to change it:
+- Thresholds: `python3 tools/newsroom/thresholds.py` re-reads the recorded data and rewrites
+  web/dash/news/thresholds.json (care guides blended with the data). Run it again as data grows or after
+  calibrating sensors; commit; deploy.
+- Words: web/dash/news/copy-*.js (sensors, combinations, papers and superlatives, fillers). Add lines freely.
+  Check with `node tools/newsroom/test_engine.mjs` (add --live to run it on the real bins).
+- Pictures: news/art.js (5 styles, layered). Feature pictures: news/art/PROMPTS.md has 20 prompts; drop
+  files in news/art/features/ and list them in features.json.
+- Which paper a class gets, and its picture styles: news/copy-papers.js (names, looks, styles).
+- Popular pages: Admin, Stats.
+- [ ] Not built: choosing a paper's name per class by hand (it is picked steadily from the 20).
+- [ ] Not built: light and sound stories are written but hidden until bins have those sensors.
+- [ ] First Friday: check the Week in Review (needs bin_days: from the deploy on, a day is kept each day).
+
 ## Deploy owed (2026-12-08, commit after 7b25290)
 - [ ] Human: `cd cloud/surface && npx wrangler d1 execute wormhole --remote --file schema.sql` FIRST (table
       bin_parts, filled once from the chart history: without it every missing part still warns), then
-      `npx wrangler deploy`.
+      `npx wrangler deploy`. (Covered by the newspapers' steps above.)
 - [ ] Next Pico release carries web/dash/msg.js (its boxes fall back to the browser's on the board): no hurry.
 - [ ] Bluetooth page boxes moved to the site's box: tested for syntax only (no BLE board in the rig). Try a
       PIN and a rename on a real board before relying on it.
