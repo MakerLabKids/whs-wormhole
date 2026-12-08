@@ -67,4 +67,54 @@
     ["GSAINSCT", "CASTINGS: worm poop, the gardener's gold"], ["EATSE", "SETAE: the tiny bristles worms grip with"], ["UHMSU", "HUMUS: rich, dark, finished soil"],
     ["SMUUC", "MUCUS: the slime that keeps worm skin damp"], ["DEBGNID", "BEDDING: shredded paper and cardboard"], ["TOPCMSO", "COMPOST: what all this is for"]
   ];
+  /* ---- the comics page ---- */
+  F.comic.push(
+    ["WORMY: The paper says I'm 'hermaphroditic'.", "GIZZARD: It means you're male AND female.", "WORMY: So who do I sit with at lunch? GIZZARD: Everyone. That's the point."],
+    ["GIZZARD: I just regrew my tail!", "WORMY: Impressive. Can you regrow a head?", "GIZZARD: ...Let's not find out."],
+    ["WORMY: Why are we called red WIGGLERS?", "GIZZARD: Because we wiggle.", "WORMY: (stops wiggling) GIZZARD: Now you're just a red."],
+    ["WORMY: I ate my own body weight today!", "GIZZARD: Half your body weight.", "WORMY: I'm rounding up. GIZZARD: That's not how science works."],
+    ["GIZZARD: Breathe in... breathe out...", "WORMY: We breathe through our skin.", "GIZZARD: Then skin in... skin out..."],
+    ["WORMY: The probe says it's 100 % wet in here.", "GIZZARD: I'm bone dry.", "WORMY: Then who's lying? (Both look at the probe, sitting on the table.)"],
+    ["WORMY: Mitochondria is the powerhouse of the cell.", "GIZZARD: Why do you know that?", "WORMY: It's the only thing anyone remembers from biology."],
+    ["GIZZARD: Do you think the humans know we can feel them walking?", "WORMY: Vibrations travel through the soil.", "GIZZARD: Then why does Kevin stomp? (Kevin is a human.)"]
+  );
+  F.biojoke = [
+    "Why did the cell go to therapy? It had too many issues to divide.",
+    "What did the mitochondria say to the cell? 'You can count on me for energy.'",
+    "Why are worms great at biology? They're experts in soil-ular respiration.",
+    "What do you call a worm that studies plants? A bot-annelid.",
+    "Why did the bacteria cross the microscope? To get to the other slide.",
+    "What did one DNA strand say to the other? 'Do these genes make me look fat?'",
+    "Why don't worms argue with biologists? Because biologists always have a lot of segments to their argument.",
+    "What's a worm's favourite part of a cell? The nucleus. It's where all the good stuff is kept, like a compost heap.",
+    "How do you know a fungus is a good friend? It's always a fun-guy to have around the bin.",
+    "Why did the photon refuse to check a bag? It was travelling light.",
+    "What do you call an earthworm at a biology lecture? Attentive. It has five hearts in it.",
+    "Why did the leaf go to the doctor? It was feeling green.",
+    "What's a bacterium's favourite way to travel? Microbus.",
+    "Why are worms never lonely? Each one is basically its own best friend (hermaphrodites!).",
+    "Why did the decomposer get promoted? It really broke things down for the team.",
+    "What do you call a group of red wigglers playing music? A worm band. (They only play the bass, through the soil.)",
+    "What's a worm's favourite element? Carbon. It's in everything they eat.",
+    "Why do worms make great detectives? They always get to the bottom of things.",
+    "What did the soil say to the rain? 'If you keep this up, my worms will leave.'",
+    "Why was the cell's report card so good? It was full of cytoplasm-ic achievements. (Our joke writer has been fired.)",
+    "Knock knock. Who's there? Annelid. Annelid who? Annelid you in if you bring banana peels.",
+    "What do earthworms do on holiday? Go to the seaside and lie in the sand. Then immediately regret it."
+  ];
+  /* single-panel cartoons: a picture (in the paper's second style) and a caption; mood picks the picture */
+  F.cartoon = [
+    { mood: 'hot', text: "\"I told you the radiator was a bad neighbourhood.\"" },
+    { mood: 'missing', text: "\"Has anyone seen the air sensor? It was here a minute ago. So was the UFO.\"" },
+    { mood: 'soggy', text: "\"When they said 'add a little water', I don't think they meant the whole jug.\"" },
+    { mood: 'happy', text: "\"Five hearts, one banana peel. Living the dream.\"" },
+    { mood: 'cold', text: "\"I'm not saying it's cold, but I just saw a penguin ask for a blanket.\"" },
+    { mood: 'confused', text: "\"The probe says it's 85 degrees. I've decided not to believe it.\"" },
+    { mood: 'curious', text: "\"According to my research, we are 80 % water and 100 % fabulous.\"" },
+    { mood: 'win', text: "\"I'd like to thank the bacteria, the fungi, and whoever chopped the carrots small.\"" },
+    { mood: 'sleepy', text: "\"Wake me when it's above 15 degrees.\"" },
+    { mood: 'stormy', text: "\"The barometer is falling. Act natural. Pretend you're a rock.\"" },
+    { mood: 'hungry', text: "\"Is it feeding day yet? Is it now? How about now?\"" },
+    { mood: 'parched', text: "\"Water. Water. Oh, a cardboard mirage.\"" }
+  ];
 })((typeof window !== "undefined" ? window : globalThis).News);

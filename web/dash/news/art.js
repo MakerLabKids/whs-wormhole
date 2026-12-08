@@ -66,10 +66,11 @@
   function worm(o) {
     o = o || {};
     var x = o.x || 200, y = o.y || 190, s = o.s || 1, col = o.col || PINK, flip = o.flip ? -1 : 1;
-    var body = '<path d="M-90 10 Q-60 -25 -30 8 T30 8 T75 -6" fill="none" stroke="' + col + '" stroke-width="22" stroke-linecap="round"/>' +
-      '<path d="M-90 10 Q-60 -25 -30 8 T30 8 T75 -6" fill="none" stroke="' + PINK_D + '" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 9" opacity="0.45"/>' +
-      '<path d="M8 0 q4 12 0 20" stroke="' + PINK_D + '" stroke-width="9" fill="none" opacity="0.8"/>';
-    var head = '<circle cx="82" cy="-10" r="17" fill="' + col + '"/>';
+    // (class names: the picture styles restyle each part: wb body, wd its segments, wband the clitellum, wh head, wf face)
+    var body = '<path class="wb" d="M-90 10 Q-60 -25 -30 8 T30 8 T75 -6" fill="none" stroke="' + col + '" stroke-width="22" stroke-linecap="round"/>' +
+      '<path class="wd" d="M-90 10 Q-60 -25 -30 8 T30 8 T75 -6" fill="none" stroke="' + PINK_D + '" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 9" opacity="0.45"/>' +
+      '<path class="wband" d="M8 0 q4 12 0 20" stroke="' + PINK_D + '" stroke-width="9" fill="none" opacity="0.8"/>';
+    var head = '<circle class="wh" cx="82" cy="-10" r="17" fill="' + col + '"/>';
     var face = o.face || 'happy', f = '';
     var eyes = '<circle cx="77" cy="-15" r="3.2" fill="' + INK + '"/><circle cx="89" cy="-15" r="3.2" fill="' + INK + '"/>';
     if (face === 'happy') f = eyes + '<path d="M75 -5 q8 7 16 0" stroke="' + INK + '" stroke-width="2.5" fill="none"/>';
@@ -80,8 +81,15 @@
     if (face === 'cool') f = '<rect x="70" y="-20" width="26" height="8" rx="3" fill="' + INK + '"/><path d="M75 -5 q8 6 16 0" stroke="' + INK + '" stroke-width="2.5" fill="none"/>';
     if (face === 'proud') f = eyes + '<path d="M74 -6 q9 10 18 0 z" fill="' + INK + '"/>';
     var extra = o.extra || '';
-    return '<g transform="translate(' + x + ' ' + y + ') scale(' + (s * flip) + ' ' + s + ')">' + body + head + f + extra + '</g>';
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + (s * flip) + ' ' + s + ')">' + body + head + '<g class="wf">' + f + extra + '</g>' +
+      '<g class="gross" transform="translate(82 -10)">' + GROSS + '</g></g>';
   }
+  /* the gross-out sticker style's extras around a worm's head (hidden in every other style):
+     bloodshot eyes, a slime drip, stink lines and two flies */
+  var GROSS = '<path d="M-9 -8 l-4 -3 M-5 -9 l-2 -4 M7 -8 l4 -3 M3 -9 l2 -4" stroke="#D62828" stroke-width="1.2"/>' +
+    '<path d="M2 10 q2 14 -1 22 q-3 5 -5 0 q1 -8 0 -16" fill="#8BD346" stroke="#3E7C17" stroke-width="1.5"/>' +
+    '<path d="M-26 -30 q-6 -8 0 -16 q6 -8 0 -16 M-14 -36 q-6 -8 0 -16 M26 -30 q6 -8 0 -16 q-6 -8 0 -16" stroke="#7BA05B" stroke-width="2.5" fill="none" opacity="0.85"/>' +
+    '<g fill="#111"><circle cx="-40" cy="-46" r="3"/><circle cx="38" cy="-56" r="3"/></g><g fill="#DCEFFB" opacity="0.8"><ellipse cx="-43" cy="-50" rx="4" ry="2.5"/><ellipse cx="-37" cy="-50" rx="4" ry="2.5"/><ellipse cx="35" cy="-60" rx="4" ry="2.5"/><ellipse cx="41" cy="-60" rx="4" ry="2.5"/></g>';
   var DROP = function (dx, dy) { return '<path d="M' + dx + ' ' + dy + ' q4 7 0 10 q-4 -3 0 -10z" fill="#7FC8F0" stroke="#3E8FBF" stroke-width="1"/>'; };
   var WORMS = {
     happy: function () { return worm({ face: 'happy' }); },
@@ -148,17 +156,72 @@
   };
   function hash(s) { s = String(s); var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-  /* the picture for a mood: seed (a story id and the day) picks one background, worm and prop */
+  /* ---------------------------------------------------------------- picture styles
+     The same three layers, drawn five ways. A style may replace the background, restyle every shape
+     (CSS in the picture, scoped to the style's class: presentation attributes give way to CSS), add
+     filters (outline, glow, sketchy wobble, rock texture) and add its own extras.
+       cartoon   flat colours and outlines (as drawn)
+       stick     black-and-white stick figures: no background, every shape a sketchy black line
+       sticker   gross-out trading sticker: thick black outlines, sickly saturated colours, slime,
+                 flies and stink lines, inside a sticker-card border (an original look, no one's characters)
+       neon      hyper-colour future: synthwave sky, glowing grid floor, chrome-and-neon glowing shapes
+       cave      cave painting: red ochre and charcoal on rough rock */
+  var STYLES = {
+    cartoon: { css: '.st-cartoon .gross{display:none}' },
+    stick: {
+      bg: '<rect width="400" height="240" fill="#FFFFFF"/><path d="M6 214 q60 -6 120 2 t130 -3 t140 4" stroke="#111" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+        '<path d="M30 226 l10 -6 M140 228 l8 -5 M300 226 l9 -6" stroke="#111" stroke-width="1.6"/>',
+      defs: '<filter id="st-sketch"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>',
+      css: '.st-stick .bg,.st-stick .gross,.st-stick .wd{display:none}.st-stick .fg *{fill:none!important;stroke:#111!important;stroke-width:2.6px!important;stroke-linecap:round;stroke-linejoin:round;opacity:1!important}' +
+        '.st-stick .fg .wh{fill:#fff!important}.st-stick .fg .wf circle{fill:#111!important}.st-stick .fg text{fill:#111!important;stroke:none!important}.st-stick .fg{filter:url(#st-sketch)}'
+    },
+    sticker: {
+      defs: '<filter id="st-outline" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/><feFlood flood-color="#111"/><feComposite in2="d" operator="in" result="o"/>' +
+        '<feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+        '<filter id="st-sickly"><feColorMatrix type="hueRotate" values="55"/><feColorMatrix type="saturate" values="1.7"/></filter>',
+      css: '.st-sticker .bg{filter:url(#st-sickly)}.st-sticker .fg{filter:url(#st-outline)}.st-sticker .wb{stroke:#9ACD32!important}.st-sticker .wh{fill:#9ACD32!important}.st-sticker .wd{stroke:#5E8C1E!important;opacity:.7!important}',
+      over: '<rect x="5" y="5" width="390" height="230" rx="18" fill="none" stroke="#FF3EA5" stroke-width="10"/><rect x="12" y="12" width="376" height="216" rx="13" fill="none" stroke="#111" stroke-width="3"/>' +
+        '<path d="M368 10 l5 10 l11 -3 l-5 10 l10 6 l-11 3 l2 11 l-10 -5 l-6 10 l-4 -11 l-11 2 l6 -9 l-9 -7 l11 -2 l-1 -11 l9 7z" fill="#FFE600" stroke="#111" stroke-width="2"/>'
+    },
+    neon: {
+      bg: '<rect width="400" height="240" fill="url(#st-sky)"/><circle cx="200" cy="128" r="62" fill="url(#st-sun)"/>' +
+        [104, 114, 124, 134].map(function (y, i) { return '<rect x="130" y="' + y + '" width="140" height="' + (3 + i) + '" fill="#2A0845"/>'; }).join('') +
+        '<rect y="140" width="400" height="100" fill="#0D0221"/>' +
+        [0, 1, 2, 3, 4, 5, 6].map(function (i) { var y = 140 + Math.pow(i / 6, 1.8) * 100; return '<line x1="0" y1="' + y.toFixed(1) + '" x2="400" y2="' + y.toFixed(1) + '" stroke="#FF2E97" stroke-width="1.5" opacity="0.8"/>'; }).join('') +
+        [-6, -4, -2, 0, 2, 4, 6].map(function (i) { return '<line x1="' + (200 + i * 14) + '" y1="140" x2="' + (200 + i * 90) + '" y2="240" stroke="#FF2E97" stroke-width="1.5" opacity="0.8"/>'; }).join(''),
+      defs: '<linearGradient id="st-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0033"/><stop offset="0.7" stop-color="#6A0572"/><stop offset="1" stop-color="#FF2E97"/></linearGradient>' +
+        '<linearGradient id="st-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE600"/><stop offset="1" stop-color="#FF2E97"/></linearGradient>' +
+        '<linearGradient id="st-chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00F0FF"/><stop offset="0.5" stop-color="#E0FBFF"/><stop offset="1" stop-color="#B026FF"/></linearGradient>' +
+        '<filter id="st-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
+      css: '.st-neon .bg,.st-neon .gross{display:none}.st-neon .fg{filter:url(#st-glow)}.st-neon .prop *{fill:none!important;stroke:#00F0FF!important;stroke-width:2.5px!important}.st-neon .prop text{fill:#00F0FF!important;stroke:none!important}' +
+        '.st-neon .wb{stroke:url(#st-chrome)!important}.st-neon .wd{stroke:#B026FF!important;opacity:.6!important}.st-neon .wh{fill:url(#st-chrome)!important}.st-neon .wband{stroke:#FF2E97!important}.st-neon .wf *{stroke:#0B0033!important}.st-neon .wf circle,.st-neon .wf ellipse,.st-neon .wf rect{fill:#0B0033!important}'
+    },
+    cave: {
+      bg: '<rect width="400" height="240" fill="#B9875A" filter="url(#st-rock)"/><rect width="400" height="240" fill="#5A3A22" opacity="0.18"/>' +
+        '<g fill="#7A2E14" opacity="0.55"><circle cx="40" cy="40" r="3"/><circle cx="52" cy="36" r="3"/><circle cx="64" cy="40" r="3"/><circle cx="350" cy="210" r="3"/><circle cx="362" cy="214" r="3"/></g>' +
+        '<path d="M20 200 l16 -14 l16 14 M300 40 l12 -10 l12 10 l12 -10" stroke="#3B2A20" stroke-width="3" fill="none" opacity="0.6"/>',
+      defs: '<filter id="st-rock"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 0.73  0 0 0 0 0.53  0 0 0 0 0.35  0 0 0 0.9 0"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in2="SourceGraphic" mode="multiply"/></filter>' +
+        '<filter id="st-rough"><feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>',
+      css: '.st-cave .bg,.st-cave .gross,.st-cave .wd{display:none}.st-cave .fg{filter:url(#st-rough);opacity:.88}.st-cave .fg *{stroke:none!important;fill:#3B2A20!important}' +
+        '.st-cave .wb{stroke:#8B2E16!important;fill:none!important}.st-cave .wh{fill:#8B2E16!important}.st-cave .wband{stroke:#3B2A20!important;fill:none!important}.st-cave .wf circle,.st-cave .wf ellipse{fill:#E8D3B0!important}.st-cave .wf path{stroke:#E8D3B0!important;fill:none!important}'
+    }
+  };
+  var STYLE_NAMES = Object.keys(STYLES);
+
+  /* the picture for a mood: seed (a story id and the day) picks one background, worm and prop; opts.style its look */
   News.art = function (mood, seed, opts) {
     opts = opts || {};
     var M = MOODS[mood] || MOODS.happy, h = hash(seed + '|' + mood);
     var bg = M.bg[h % M.bg.length], wm = M.worm[(h >>> 4) % M.worm.length], pr = M.prop[(h >>> 9) % M.prop.length];
     var right = (h >>> 13) % 2 === 0, px = right ? 280 : 14;
+    var st = STYLES[opts.style] ? opts.style : 'cartoon', S = STYLES[st];
     var label = opts.label ? ' aria-label="' + String(opts.label).replace(/"/g, '&quot;') + '"' : ' aria-hidden="true"';
-    return '<svg class="newsart" viewBox="0 0 ' + W + ' ' + H + '" role="img"' + label + ' xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">' +
-      BG[bg]() + '<g transform="translate(' + px + ' 6)">' + PROPS[pr]() + '</g>' + WORMS[wm]() + '</svg>';
+    return '<svg class="newsart st-' + st + '" viewBox="0 0 ' + W + ' ' + H + '" role="img"' + label + ' xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">' +
+      '<defs>' + (S.defs || '') + '<style>' + S.css + '</style></defs>' + (S.bg || '') +
+      '<g class="bg">' + BG[bg]() + '</g><g class="fg"><g class="prop" transform="translate(' + px + ' 6)">' + PROPS[pr]() + '</g><g class="worm">' + WORMS[wm]() + '</g></g>' + (S.over || '') + '</svg>';
   };
+  News.art.styles = STYLE_NAMES;
   News.art.layers = { bg: Object.keys(BG), worm: Object.keys(WORMS), prop: Object.keys(PROPS), moods: Object.keys(MOODS) };
-  News.art.combos = function () { var n = 0; Object.keys(MOODS).forEach(function (k) { var M = MOODS[k]; n += M.bg.length * M.worm.length * M.prop.length * 2; }); return n; };
+  News.art.combos = function () { var n = 0; Object.keys(MOODS).forEach(function (k) { var M = MOODS[k]; n += M.bg.length * M.worm.length * M.prop.length * 2; }); return n * STYLE_NAMES.length; };
   if (typeof module !== 'undefined' && module.exports) module.exports = News;
 })(typeof window !== 'undefined' ? window : globalThis);

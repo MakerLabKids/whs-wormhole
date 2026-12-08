@@ -294,7 +294,7 @@
   function pickFiller(name, ctx, salt) { var L = (News.copy.fillers || {})[name]; return L && L.length ? L[(ctx.dayOfYear * 7 + hash(salt || name)) % L.length] : null; }
   function fillers(key, bins, ctx) {
     var F = News.copy.fillers || {}, out = {};
-    ['fact', 'classified', 'correction', 'letter', 'joke', 'tip', 'recipe', 'sport', 'poll', 'quote', 'weather', 'lost', 'help', 'ad', 'gossip', 'history', 'haiku', 'science', 'experiment', 'comic', 'puzzle'].forEach(function (n, i) {
+    ['fact', 'classified', 'correction', 'letter', 'joke', 'tip', 'recipe', 'sport', 'poll', 'quote', 'weather', 'lost', 'help', 'ad', 'gossip', 'history', 'haiku', 'science', 'experiment', 'comic', 'puzzle', 'biojoke', 'cartoon'].forEach(function (n, i) {
       var L = F[n]; if (!L || !L.length) return;
       out[n] = [0, 1, 2].map(function (j) { return L[(ctx.dayOfYear * 3 + j + hash(key + n)) % L.length]; })
         .filter(function (x, j, a) { return a.indexOf(x) === j; });

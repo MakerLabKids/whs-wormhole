@@ -89,8 +89,10 @@
       var f = fits[hash(st.uid + ctx.today) % fits.length];
       return '<img class="np-feature" src="/news/art/features/' + encodeURIComponent(f.file) + '" alt="' + E(f.alt || st.headline) + '" loading="lazy">';
     }
-    return News.art(mood, st.uid + ctx.today, { label: st.headline });
+    return News.art(mood, st.uid + ctx.today, { label: st.headline, style: curStyle[0] });
   }
+  /* the paper being drawn: its picture styles (its stories, its comics and corners) */
+  var curStyle = ['cartoon', 'stick'];
   function storyHTML(st, ctx, opts) {
     opts = opts || {};
     var art = opts.art ? '<div class="np-art">' + picture(st, ctx, opts.feature) + '</div>' : '';
@@ -126,7 +128,7 @@
       box('Worm Wisdom', (f.quote || []).slice(0, 1), 'np-quote') + box('Reader Poll', (f.poll || []).slice(0, 1)) + box('Top Tip', (f.tip || []).slice(0, 1)) +
       box('Lost &amp; Found', (f.lost || []).slice(0, 1)) + box('Joke Corner', (f.joke || []).slice(0, 2)) + gossip(f, list) +
       box('This Day in Worm History', (f.history || []).slice(0, 1)) + box('Haiku Corner', (f.haiku || []).slice(0, 1), 'np-haiku') + box('Ask the Scientist', (f.science || []).slice(0, 1)) +
-      box('Experiment of the Week', (f.experiment || []).slice(0, 1)) + comic(f) + puzzle(f) +
+      box('Experiment of the Week', (f.experiment || []).slice(0, 1)) + puzzle(f) +
       ((f.ad || [])[0] ? '<section class="np-box np-ad"><p>' + E(f.ad[0]) + '</p></section>' : '');
   }
   /* gossip names two of the paper's own teams */
@@ -135,9 +137,18 @@
     var i = hash(g) % list.length, j = (i + 1 + hash(g + 'b') % (list.length - 1)) % list.length;
     return '<section class="np-box np-gossip"><h4>Overheard in the Bin</h4><p>' + E(g.replace(/\{a\}/g, list[i].team).replace(/\{b\}/g, list[j].team)) + '</p></section>';
   }
-  function comic(f) {
-    var c = (f.comic || [])[0]; if (!c) return '';
-    return '<section class="np-box np-comic"><h4>Wormy &amp; Gizzard</h4><div class="np-panels">' + c.map(function (p) { return '<div class="np-panel">' + E(p) + '</div>'; }).join('') + '</div></section>';
+  /* the comics page: a single-panel cartoon (a picture in the paper's second style), the Wormy &
+     Gizzard strip (each panel with its own little picture), and worm and biology jokes */
+  function funnies(f, ctx, key) {
+    var strip = (f.comic || [])[0], cart = (f.cartoon || [])[0], jokes = (f.biojoke || []).slice(0, 3), st2 = curStyle[1] || 'stick';
+    if (!strip && !cart && !jokes.length) return '';
+    var moods = ['curious', 'confused', 'happy'];
+    return '<section class="np-funnies"><h2 class="np-section">The Funnies</h2><div class="np-funrow">' +
+      (cart ? '<figure class="np-cartoon"><div class="np-art">' + News.art(cart.mood, 'cartoon' + key + ctx.today, { style: st2, label: cart.text }) + '</div><figcaption>' + E(cart.text) + '</figcaption></figure>' : '') +
+      (jokes.length ? '<div class="np-jokes"><h4>Biology Jokes</h4>' + jokes.map(function (j) { return '<p>' + E(j) + '</p>'; }).join('') + '</div>' : '') + '</div>' +
+      (strip ? '<div class="np-strip"><h4>Wormy &amp; Gizzard</h4><div class="np-panels">' + strip.map(function (p, i) {
+        return '<div class="np-panel"><div class="np-panelart">' + News.art(moods[i % 3], 'strip' + key + ctx.today + i, { style: st2 }) + '</div><p>' + E(p) + '</p></div>'; }).join('') + '</div></div>' : '') +
+      '</section>';
   }
   function puzzle(f) {
     var p = (f.puzzle || [])[0]; if (!p) return '';
@@ -173,6 +184,7 @@
     var P, body;
     if (key === 'world') {
       P = News.world({ ctx: ctx, all: list, supers: sup });
+      curStyle = P.paper.art || ['cartoon', 'stick'];
       var W = News.copy.world, intro = W.intro[(ctx.dayOfYear) % W.intro.length];
       var round = keys.map(function (k) {
         var pp = News.paper({ ctx: ctx, all: list, bins: g.by[k], key: k, keys: keys, supers: sup });
@@ -186,6 +198,7 @@
     } else {
       P = News.paper({ ctx: ctx, all: list, bins: mine, key: key, keys: keys, supers: sup });
       if (key === UNCLAIMED) P.paper = News.copy.unclaimed;
+      curStyle = P.paper.art || ['cartoon', 'stick'];
       body = (P.cover ? storyHTML(P.cover, ctx, { cls: 'np-cover', h: 2, art: true, byline: true, feature: true, kicker: P.cover.score >= 65 ? 'Top story' : 'Today' }) : '<p>No bins in this paper yet.</p>') +
         '<div class="np-grid">' + P.stories.map(function (s, i) { return storyHTML(s, ctx, { art: i < 3 || s.score >= 65 }); }).join('') + '</div>';
     }
@@ -196,7 +209,7 @@
       '<header class="np-mast">' + weatherBox(mine, ctx) + '<div class="np-title"><div class="np-motto">' + E(paper.motto) + '</div><h1>' + E(paper.name) + '</h1><div class="np-tag">' + E(paper.tag) + '</div></div>' +
       '<div class="np-ear np-right"><b>' + (fri ? 'FRIDAY EDITION' : 'DAILY EDITION') + '</b>' + E(label(key)) + '<br>Price: ' + E(pick(['one banana peel', 'two coffee grounds', 'a handful of cardboard', 'one apple core', 'a crushed eggshell', 'free (but please feed the worms)'], key + ctx.today)) + '</div></header>' +
       '<div class="np-dateline"><span>' + E(dateLine(ctx)) + '</span><span>' + mine.length + ' bin' + (mine.length === 1 ? '' : 's') + ' reporting</span></div>' + breaking +
-      '<div class="np-body"><div class="np-main">' + body + (fri ? weekHTML(mine, ctx) : '') + '</div><aside class="np-side">' + fillersHTML(P.fillers || {}, mine, key) + '</aside></div>' +
+      '<div class="np-body"><div class="np-main">' + body + funnies(P.fillers || {}, ctx, key) + (fri ? weekHTML(mine, ctx) : '') + '</div><aside class="np-side">' + fillersHTML(P.fillers || {}, mine, key) + '</aside></div>' +
       '<footer class="np-foot">' + E(paper.name) + ' is written by the bins themselves, from their sensors, fresh every day. Click any story for the whole thing.</footer></div>';
   }
 
@@ -239,7 +252,7 @@
       '<header class="np-mast np-mast-small"><div class="np-title"><h1>' + E(paper.name) + '</h1><div class="np-tag">Special report · ' + E(dateLine(ctx)) + '</div></div></header>' +
       '<div class="np-body"><div class="np-main"><article class="np-story np-cover"><div class="np-kicker">' + E(b.team) + (b.bin != null ? ' · bin ' + E(b.bin) : '') + (b.cls ? ' · ' + E(label(key)) : '') + '</div>' +
       '<h2 class="np-head">' + E(st.headline) + '</h2><div class="np-byline">By ' + E(pick(REPORTERS, uid + ctx.today + 'd')) + '</div>' +
-      '<div class="np-art">' + News.art(st.mood || 'happy', uid + ctx.today, { label: st.headline }) + '</div>' +
+      '<div class="np-art">' + News.art(st.mood || 'happy', uid + ctx.today, { label: st.headline, style: (paper.art || ['cartoon'])[0] }) + '</div>' +
       '<p class="np-lede">' + E(st.lede) + '</p>' + (st.super ? '<div class="np-super">★ ' + E(st.super.text) + '</div>' : '') + '</article>' +
       '<h2 class="np-section">Sensor by Sensor</h2>' + (secs || '<p>This bin has no sensors reporting.</p>') + '</div>' +
       '<aside class="np-side">' + shows + '<section class="np-box"><h4>What To Investigate</h4><p>' + E(investigate(b)) + '</p></section></aside></div></div>';

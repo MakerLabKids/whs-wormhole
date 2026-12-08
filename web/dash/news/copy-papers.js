@@ -25,8 +25,16 @@
     { name: 'The Rotten Report', theme: 'report', tag: 'The Freshest News About Rot', motto: 'Smells Like Victory' },
     { name: 'The Earthworm Enquirer', theme: 'enquirer', tag: 'Asking the Questions Nobody Else Will Dig Into', motto: 'Shocking! Squirming! True!' }
   ];
-  C.unclaimed = { name: 'The Unclaimed Clarion', theme: 'unclaimed', tag: 'News From the Bins Nobody Has Adopted (Yet)', motto: 'Free to a Good Class' };
-  C.world.paper = { name: 'The World Worm', theme: 'world', tag: 'Every Bin. Every Class. Every Wiggle.', motto: 'International Edition' };
+  C.unclaimed = { name: 'The Unclaimed Clarion', theme: 'unclaimed', tag: 'News From the Bins Nobody Has Adopted (Yet)', motto: 'Free to a Good Class', art: ['stick', 'cave'] };
+  C.world.paper = { name: 'The World Worm', theme: 'world', tag: 'Every Bin. Every Class. Every Wiggle.', motto: 'International Edition', art: ['neon', 'cartoon'] };
+  /* each paper's picture styles (news/art.js): the first for its stories, the second for its comics
+     and corners. Chosen to suit the paper: the tabloids get the gross-out stickers, the old-school
+     papers stick figures or cave paintings, the flashy ones neon. */
+  var ART = { classic: ['cartoon', 'stick'], tabloid: ['sticker', 'cartoon'], broadsheet: ['stick', 'cartoon'], bugle: ['cartoon', 'sticker'], courier: ['stick', 'neon'],
+    times: ['stick', 'cave'], herald: ['cave', 'stick'], sentinel: ['neon', 'stick'], register: ['stick', 'cartoon'], voice: ['sticker', 'neon'], dispatch: ['cartoon', 'neon'],
+    mudslinger: ['sticker', 'cave'], bulletin: ['cartoon', 'stick'], clarion: ['cave', 'cartoon'], sun: ['neon', 'sticker'], gazette: ['cartoon', 'sticker'],
+    post: ['stick', 'cartoon'], observer: ['cave', 'neon'], report: ['sticker', 'stick'], enquirer: ['sticker', 'neon'] };
+  C.papers.forEach(function (p) { p.art = p.art || ART[p.theme] || ['cartoon', 'stick']; });
 
   C.bin.silent = [
     "{team} has gone quiet: nothing heard for {ago}. Is the board plugged in? Is its screen on? A silent bin can't tell us how its worms are doing, so go and look.",

@@ -52,8 +52,18 @@
 .np-box h4 { margin: 0 0 4px; font-family: var(--head); text-transform: uppercase; letter-spacing: 1.5px; font-size: 13.5px; }
 .np-box p { margin: 0 0 6px; }
 .np-haiku p { font-style: italic; white-space: pre-line; }
-.np-panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.np-panel { border: 2px solid var(--ink); padding: 6px; font-size: 12.5px; min-height: 70px; background: #fff; }
+.np-panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.np-panel { border: 2px solid var(--ink); font-size: 13.5px; background: #fff; display: flex; flex-direction: column; }
+.np-panel p { margin: 0; padding: 6px 8px; }
+.np-panelart { line-height: 0; border-bottom: 2px solid var(--ink); }
+.np-panelart svg { width: 100%; height: auto; aspect-ratio: 5 / 3; display: block; }
+.np-funrow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 14px; }
+.np-cartoon { margin: 0; }
+.np-cartoon figcaption { font-style: italic; text-align: center; margin-top: 4px; }
+.np-jokes h4, .np-strip h4 { margin: 0 0 6px; font-family: var(--head); text-transform: uppercase; letter-spacing: 1.5px; font-size: 13.5px; }
+.np-jokes p { margin: 0 0 8px; padding-left: 14px; text-indent: -14px; }
+.np-jokes p::before { content: '★ '; color: var(--accent); }
+@media (max-width: 620px) { .np-funrow { grid-template-columns: 1fr; } .np-panels { grid-template-columns: 1fr; } }
 .np-scramble { letter-spacing: 4px; font-family: 'Courier New', monospace; }
 .np-gossip p { font-style: italic; }
 .np-ad { border: 2px dashed var(--ink); padding: 8px; text-align: center; font-weight: 700; }

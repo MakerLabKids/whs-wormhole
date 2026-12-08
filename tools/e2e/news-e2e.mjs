@@ -96,7 +96,7 @@ const storiesB = await page.$$eval('.np-story', (s) => s.map((x) => x.dataset.ui
 ok('every bin of the class has a story', storiesB.join(' ') === 'u31 u32 u33 u34 u35 u36', storiesB.join(' '));
 const cover = await page.$eval('.np-cover', (e) => e.dataset.uid);
 ok('the cover is the most newsworthy (a stopped air sensor, an impossible probe, or an extreme)', ['u32', 'u33', 'u34', 'u36'].includes(cover), cover);
-const text = await page.textContent('.np-main');
+const text = await page.$$eval('.np-main .np-head, .np-main .np-lede, .np-main .np-super, .np-side p', (els) => els.map((e) => e.textContent).join(' '));   // the words, not the pictures' own styling
 ok('no story says a placeholder or "undefined"', !/[{}]|undefined|NaN/.test(text));
 ok('a superlative on a story', (await page.$$('.np-super')).length > 0);
 await page.selectOption('#np-pick', 'Class A|3');
@@ -106,6 +106,23 @@ ok('the other class: a different paper', nameA !== nameB && !/World/.test(nameA)
 ok('a silent bin is a story too', /Night Crawlers/.test(await page.textContent('.np-main')));
 ok('only the bin that went quiet is silent', (await page.$$eval('.np-story', (s) => s.filter((x) => /Silent|Quiet|Off the Air|Missing Bin|Search Party|Not Answering|Where in the World/.test(x.querySelector('.np-head').textContent)).map((x) => x.dataset.uid))).join(' ') === 'u42', await page.$$eval('.np-story .np-head', (h) => h.map((x) => x.textContent).join(' | ')));
 ok('both counted', hits.some((h) => h.key === 'Class B|2') && hits.some((h) => h.key === 'Class A|3'));
+
+// ---- picture styles and the comics
+{
+  const styleOf = (p) => p.$eval('.np-cover .np-art svg', (s) => (s.getAttribute('class') || '').replace('newsart', '').trim()).catch(() => 'feature');
+  const funStyle = (p) => p.$eval('.np-funnies .np-art svg', (s) => (s.getAttribute('class') || '').replace('newsart', '').trim());
+  const styles = new Set();
+  for (const k of ['world', 'Class B|2', 'Class A|3', 'unclaimed']) {
+    await page.selectOption('#np-pick', k); await page.waitForTimeout(350);
+    styles.add(await styleOf(page)); styles.add(await funStyle(page));
+    const fun = await page.$('.np-funnies');
+    ok('"' + k + '": a Funnies section with a cartoon, biology jokes and a Wormy & Gizzard strip with pictures', fun !== null && (await page.$$('.np-funnies .np-jokes p')).length === 3 &&
+      (await page.$$('.np-funnies .np-panel svg')).length === 3 && (await page.$('.np-funnies .np-cartoon figcaption')) !== null);
+    ok('"' + k + '": its comics drawn in its second style, not its first', (await funStyle(page)) !== (await styleOf(page)), (await styleOf(page)) + ' / ' + (await funStyle(page)));
+  }
+  ok('the papers between them use several picture styles', styles.size >= 3, [...styles].join(' '));
+  await page.selectOption('#np-pick', 'Class A|3'); await page.waitForTimeout(300);
+}
 
 // ---- a story's whole report
 await page.click('.np-story[data-uid="u41"]');
