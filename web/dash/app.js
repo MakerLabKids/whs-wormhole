@@ -1078,19 +1078,24 @@
     /* the bin's PIN, for a signed-in teacher or admin: worked out by the website from the name and
        address the bin last reported (the board's own rule); shown on demand, hidden again on a click */
     var staff = !S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin');
-    var pinShown = null, pinBusy = false;
+    var pinShown = null, pinKnown = null, pinBusy = false;     // shown on the page / looked up (a message on the projector uses it unseen)
     function pinButton() {
-      if (!staff) return '';
+      // never on the big screen: Projector mode is for the class to see, and a PIN on it is a PIN for everyone
+      if (!staff || document.body.classList.contains('projector')) return '';
       if (pinShown) return '<button type="button" class="btn sm pinbtn on" id="pinbtn" data-tip-title="PIN ' + esc(pinShown.pin) + '" data-tip="' +
         esc('Worked out from the name "' + pinShown.name + '" and the address ' + pinShown.ip + ' this bin last reported' + (pinShown.ts ? ' (' + ago(pinShown.ts) + ')' : '') + '.\n• it changes when the name or the address changes\n• the look-up is noted under your name') + '" data-tip-foot="Click to hide it.">PIN <b class="mono">' + esc(pinShown.pin) + '</b></button> ';
       return '<button type="button" class="btn ghost sm pinbtn" id="pinbtn"' + (pinBusy ? ' disabled' : '') + ' data-tip-title="Reveal this bin\'s PIN" data-tip="For opening its page or Bluetooth on a phone, or sending it a message. Teachers and admins only.\n• the look-up is noted under your name" data-tip-foot="Click to show it.">' + (pinBusy ? 'looking up…' : 'reveal PIN') + '</button> ';
     }
     function revealPin() {
-      if (pinShown) return Promise.resolve(pinShown.pin);
+      if (pinKnown) { if (!document.body.classList.contains('projector')) pinShown = pinKnown; drawHead(); return Promise.resolve(pinKnown.pin); }
       pinBusy = true; drawHead();
-      return api('/api/admin/pin?uid=' + encodeURIComponent(uid)).then(function (j) { pinShown = j; pinBusy = false; drawHead(); return j.pin; })
+      return api('/api/admin/pin?uid=' + encodeURIComponent(uid)).then(function (j) {
+        pinKnown = j; if (!document.body.classList.contains('projector')) pinShown = j;
+        pinBusy = false; drawHead(); return j.pin;
+      })
         .catch(function (e) { pinBusy = false; drawHead(); tell(e.message, { title: 'No PIN to show', warn: true }); return null; });
     }
+    function onProjector(on) { if (on) { pinShown = null; tipHide(); } drawHead(); }
     head.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('#pinbtn') : null; if (!b) return;
       if (pinShown) { pinShown = null; tipHide(); drawHead(); } else revealPin();
@@ -1156,7 +1161,7 @@
       function send(q, cb, ctx) {
         if (!q) { api('/api/messages?uid=' + encodeURIComponent(uid)).then(function (j) { cb(true, shape(j)); }).catch(function (e) { cb(false, e.body); }); return; }
         var pin = pinAsked;
-        if (staff) pin = pin || (pinShown && pinShown.pin);       // staff: the PIN as of now, never an old one kept on the browser
+        if (staff) pin = pin || (pinKnown && pinKnown.pin);       // staff: the PIN as of now, never an old one kept on the browser
         else try { pin = localStorage.getItem(pinKey) || pin; } catch (x) {}
         if (!pin && staff) {      // a teacher or admin: the website works the PIN out (and notes it)
           revealPin().then(function (v) { if (!v) { cb(false); return; } pinAsked = v; send(q, cb, ctx); });
@@ -1379,7 +1384,7 @@
       }
     });
     var watchTick = setInterval(function () { if (S.watch[uid]) showInfo(); }, 1000);
-    return { onNow: drawHead, onSSE: function () { showInfo(); if (curRange === 'live' && !charts.length) drawLive(); },
+    return { onNow: drawHead, onProjector: onProjector, onSSE: function () { showInfo(); if (curRange === 'live' && !charts.length) drawLive(); },
       destroy: function () { clearInterval(watchTick); setWatch(uid, false); destroyCharts(); } };
   }
 
@@ -2608,6 +2613,7 @@
   /* ---- boot ----------------------------------------------------------- */
   function projector(on) {
     document.body.classList.toggle('projector', on);
+    if (S.view && S.view.onProjector) S.view.onProjector(on);      // the bin page hides a revealed PIN
     $('#proj').classList.toggle('on', on); $('#proj').setAttribute('aria-pressed', on);
     try { localStorage.setItem(LS_PROJECTOR, on ? '1' : ''); } catch (e) { }
   }

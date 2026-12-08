@@ -76,6 +76,23 @@ if (save) {
 } else ok('the messages widget is on the page for a teacher', false, await page.$eval('body', (b) => b.innerText.slice(0, 300)));
 await page.close();
 
+// Projector mode: the button is not there, a shown PIN goes away, and a message still works unseen
+role = 'teacher'; looked.length = 0; messages.length = 0;
+page = await open();
+await page.click('#pinbtn'); await page.waitForFunction(() => /924/.test(document.querySelector('#pinbtn').textContent));
+await page.click('#proj'); await page.waitForTimeout(300);
+ok('switching the projector on hides a shown PIN and its button', (await page.$('#pinbtn')) === null && !/924/.test(await page.textContent('body')));
+looked.length = 0;
+await page.reload(); await page.waitForSelector('.binhead'); await page.waitForTimeout(600);   // the projector choice is kept on the browser: the page opens in it
+ok('a page opened in Projector mode has no "reveal PIN"', (await page.$eval('body', (b) => b.classList.contains('projector'))) && (await page.$('#pinbtn')) === null);
+await page.waitForSelector('button.msg-save[data-i="0"]', { timeout: 10000 });
+await page.fill('input.msg-title >> nth=0', 'Water me'); await page.click('button.msg-save[data-i="0"]'); await page.waitForTimeout(800);
+ok('a message from the projector still goes with the PIN, never shown', messages.length === 1 && messages[0].pin === '924' && !/924/.test(await page.textContent('body')), JSON.stringify(messages[0] || {}));
+await page.click('#proj'); await page.waitForTimeout(300);
+ok('projector off: the button is back, the PIN still hidden until asked', (await page.textContent('#pinbtn')).trim() === 'reveal PIN');
+await page.evaluate(() => localStorage.removeItem('dash.projector'));
+await page.close();
+
 // a team, and nobody: no button
 for (const r of ['team', null]) {
   role = r; page = await open();
