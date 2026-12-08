@@ -18,7 +18,9 @@
     // "/admin", ...), so a logged-in page view can write its visits row;
     // script, style and image files are served straight from assets; .html pages go
     // through the Worker too, so it can hold back the login-only ones (bluetooth.html).
-    "run_worker_first": ["/*", "!/*.js", "!/*.css", "!/*.svg", "!/*.png", "!/*.ico", "!/*.md"]
+    // Data files (the newspapers' thresholds.json and features.json) and photos are files too: a
+    // file served straight from assets is not a Worker request. No Worker route ends in these.
+    "run_worker_first": ["/*", "!/*.js", "!/*.css", "!/*.svg", "!/*.png", "!/*.jpg", "!/*.webp", "!/*.json", "!/*.ico", "!/*.md"]
   },
 
   "d1_databases": [
