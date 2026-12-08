@@ -1,0 +1,126 @@
+// The newsroom engine and its copy, under node:  node tools/newsroom/test_engine.mjs [--live]
+// Checks every list is long enough, every line fills cleanly, and the papers come out whole, on
+// made-up bins in every state; with --live, also on the website's real bins of right now.
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-papers.js', 'copy-fillers.js']) require(path.join(DIR, f));
+const News = globalThis.News;
+const TH = JSON.parse(fs.readFileSync(path.join(DIR, 'thresholds.json'), 'utf8'));
+let fails = 0;
+const ok = (name, cond, info = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (info !== '' ? '  (' + String(info).slice(0, 400) + ')' : '')); if (!cond) fails++; };
+
+// ---- every list long enough
+const STATES = ['xlo', 'lo', 'ok', 'hi', 'xhi', 'stopped', 'glitch'];
+const short = [];
+for (const M of News.METRICS.filter((m) => !m.hidden)) {
+  const L = News.copy.sensors[M.k];
+  for (const part of ['head', 'story', 'brief']) for (const st of STATES) { const n = ((L[part] || {})[st] || []).length; if (n < 7) short.push(M.k + '.' + part + '.' + st + '=' + n); }
+}
+ok('every visible sensor has 7+ headlines, stories and one-liners for every state', short.length === 0, short.join(' '));
+const shortCombos = News.copy.combos.filter((c) => c.head.length < 7 || c.story.length < 7).map((c) => c.id);
+ok('every combination has 7+ headlines and stories (' + News.copy.combos.length + ' combinations)', shortCombos.length === 0, shortCombos.join(' '));
+const shortSup = Object.entries(News.copy.supers).filter(([, l]) => l.length < 7).map(([k]) => k);
+ok('every superlative has 7+ lines (' + Object.keys(News.copy.supers).length + ' kinds)', shortSup.length === 0, shortSup.join(' '));
+ok('20 papers, all names different', News.copy.papers.length >= 20 && new Set(News.copy.papers.map((p) => p.name)).size === News.copy.papers.length);
+let lines = 0; const walk = (x) => { if (typeof x === 'string') lines++; else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
+walk(News.copy); console.log('      (' + lines + ' lines of copy in all)');
+
+// ---- every line fills cleanly, whatever is known
+const fullVars = { team: 'Soil Squad', bin: 31, cls: 'Ms Rivera', period: 2, what: 'soil temperature', v: '21.4°C', min: '20.1°C', max: '23.0°C', avg: '21.6°C', tmin: '7:10 AM', tmax: '1:45 PM', swing: '2.9°C', yv: '21.0°C', diff: '0.4°C up on yesterday',
+  soil_t: '21.4°C', moist: '62%', air_t: '22.1°C', air_h: '84%', air_p: '1019 hPa', surface: '112 mm', ago: '45 min', list: 'humidity and moisture', headline: 'A Headline', where: 'in its class', of: 6, id: 'x' };
+const bare = { team: 'Soil Squad', bin: 31, v: '21.4°C', soil_t: '21.4°C', moist: '62%', air_t: '22.1°C', air_h: '84%', air_p: '1019 hPa', surface: '112 mm', ago: '45 min', list: 'x', headline: 'H', where: 'in its class', of: 6, id: 'x' };
+const bad = [];
+const check = (t, where) => {
+  for (const vars of [fullVars, bare]) {
+    const out = News.fill(t, vars);
+    if (/[{}\[\]]/.test(out)) bad.push(where + ': ' + out);
+    if (/\(\s*\)|,\s*,|\s\.$|\(\s*,/.test(out)) bad.push(where + ' (dangling): ' + out);
+  }
+};
+const walk2 = (x, where) => { if (typeof x === 'string') check(x, where); else if (Array.isArray(x)) x.forEach((y, i) => walk2(y, where)); else if (x && typeof x === 'object') Object.entries(x).forEach(([k, v]) => walk2(v, where + '.' + k)); };
+walk2(News.copy.sensors, 'sensors'); walk2(News.copy.combos.map((c) => [c.head, c.story]), 'combos'); walk2(News.copy.supers, 'supers'); walk2(News.copy.bin, 'bin');
+ok('every line fills with no {token}, [bracket] or dangling punctuation left, with all or only the basic facts known', bad.length === 0, bad.slice(0, 4).join(' || '));
+const unknownTokens = new Set(); const known = new Set(Object.keys(fullVars));
+const walk3 = (x) => { if (typeof x === 'string') x.replace(/\{(\w+)\}/g, (a, k) => { if (!known.has(k)) unknownTokens.add(k); }); else if (x && typeof x === 'object') Object.values(x).forEach(walk3); };
+walk3(News.copy);
+ok('no line uses a token the engine never fills', unknownTokens.size === 0, [...unknownTokens].join(' '));
+
+// ---- made-up bins in every state
+const now = Math.floor(Date.UTC(2026, 11, 8, 17) / 1000), today = '2026-12-08', yday = '2026-12-07';
+const ctx = News.context({ now, today, yday, thresholds: TH });
+const parts = (ok) => ['BME280 out (0x77)', 'moisture probe (GP26)', 'VL53L0X compaction (0x29)', 'DS18B20 bus (GP22)'].map((name) => ({ name, ok: ok.includes(name) }));
+const ALL = ['BME280 out (0x77)', 'moisture probe (GP26)', 'VL53L0X compaction (0x29)', 'DS18B20 bus (GP22)'];
+const mk = (n, d, o = {}) => ({ uid: 'u' + n, bin: n, team: 'Team ' + n, cls: o.cls || 'Ms Rivera', period: o.period || 2, edge: 'burrow1', ts: o.ts || now - 30,
+  d: { moist1_pct: 62, probe_temps_c: [21.5], surface_mm: 112, rssi: -50, ...d }, parts: parts(o.ok || ALL.filter((p) => !/BME/.test(p) || 'out_temp_c' in d)),
+  partsHad: o.had || ALL.filter((p) => !/BME/.test(p) || 'out_temp_c' in d || o.hadBme), days: { [today]: o.today || {}, [yday]: o.yday || {} } });
+const bins = [
+  mk(31, {}), mk(32, { probe_temps_c: [33] }), mk(33, { probe_temps_c: [8] }), mk(34, { moist1_pct: 100 }), mk(35, { moist1_pct: 12 }), mk(36, { moist1_pct: 97 }),
+  mk(37, { out_temp_c: 22, out_hum_pct: 85, out_press_hpa: 1020 }), mk(38, {}, { ok: ALL.filter((p) => !/BME/.test(p)), hadBme: true }),
+  mk(39, {}, { ts: now - 3 * 3600 }), mk(40, { probe_temps_c: [-127] }), mk(41, { surface_mm: 300 }), mk(42, { probe_temps_c: [25], moist1_pct: 90 }),
+  mk(43, {}, { ok: ['BME280 out (0x77)', 'VL53L0X compaction (0x29)'].filter(() => false), cls: 'Mr Chen', period: 3 }),
+];
+bins[12].d = { rssi: -60 };
+News.statesFor(bins, ctx);
+const st = (n, m) => bins.find((b) => b.bin === n).s[m].state;
+ok('states: hot soil is extreme high, cold is extreme low', st(32, 'soil_t') === 'xhi' && st(33, 'soil_t') === 'xlo', st(32, 'soil_t') + ' ' + st(33, 'soil_t'));
+ok('states: moisture exactly 100 is a glitch; very dry extreme low; very wet extreme high', st(34, 'moist') === 'glitch' && st(35, 'moist') === 'xlo' && st(36, 'moist') === 'xhi', [st(34, 'moist'), st(35, 'moist'), st(36, 'moist')].join(' '));
+ok('states: a bin that never had an air sensor: off; one whose air sensor stopped: stopped', st(31, 'air_t') === 'off' && st(38, 'air_t') === 'stopped' && st(38, 'air_h') === 'stopped');
+ok('states: a DS18B20 saying -127 is a glitch', st(40, 'soil_t') === 'glitch');
+ok('states: a bin heard 3 h ago is silent', bins.find((b) => b.bin === 39).silent);
+ok('states: a bin whose probes both stopped', st(43, 'soil_t') === 'stopped' && st(43, 'moist') === 'stopped', st(43, 'soil_t') + ' ' + st(43, 'moist'));
+const story = (n) => News.binStory(bins.find((b) => b.bin === n), ctx);
+const s38 = story(38);
+ok('a stopped air sensor is one story, not three', s38.topic === 'air_t:stopped' && !s38.more.some((x) => /air sensor|humidity|barometer|pressure/i.test(x)), s38.headline + ' | ' + s38.more.join(' / '));
+ok('hot + wet together tell the combination story', story(42).topic === 'combo:hot-and-wet', story(42).topic);
+ok('both probes stopped: the "lost underground" story', story(43).topic === 'combo:lost-underground', story(43).topic);
+ok('a silent bin gets the silent story', story(39).topic === 'silent' && /Team 39/.test(story(39).lede));
+const allStories = bins.map((b) => News.binStory(b, ctx));
+const left = allStories.filter((s) => /[{}\[\]]/.test(s.headline + s.lede + s.more.join('') + s.quiet));
+ok('every story fills cleanly', left.length === 0, left.map((s) => s.headline).join(' | '));
+// a day later the same bin says something else; the same day, the same thing
+const ctx2 = News.context({ now: now + 86400, today: '2026-12-09', yday: today, thresholds: TH });
+const b32 = bins.find((b) => b.bin === 32);
+ok('the same day, the same words; the next day, different words', News.binStory(b32, ctx).lede === News.binStory(b32, ctx).lede && News.binStory(b32, ctx).lede !== News.binStory(b32, ctx2).lede);
+// two bins in the same state on the same day say different things (mostly)
+const twins = [50, 51, 52, 53, 54, 55, 56].map((n) => mk(n, { probe_temps_c: [33] }));
+News.statesFor(twins, ctx);
+const ledes = new Set(twins.map((b) => News.binStory(b, ctx).lede));
+ok('seven bins in the same state today: at least 4 different stories', ledes.size >= 4, ledes.size);
+
+// a paper and the World Worm
+const keys = ['Ms Rivera|2', 'Mr Chen|3'];
+const sup = News.superlatives(bins, ctx);
+const p = News.paper({ ctx, all: bins, bins: bins.filter((b) => b.cls === 'Ms Rivera'), key: keys[0], keys, supers: sup });
+ok('a class paper has a name, a cover, the other stories, and fillers', p.paper.name && p.cover && p.stories.length === bins.filter((b) => b.cls === 'Ms Rivera').length - 1 && Object.keys(p.fillers).length > 8, p.paper.name + ' / ' + p.cover.headline);
+ok('the cover goes to the most newsworthy bin', p.cover.score >= Math.max(...p.stories.map((s) => s.score)));
+ok('breaking news for the serious stories', p.breaking.length > 0 && /^(BREAKING|JUST IN|THIS JUST|STOP THE|NEWSFLASH|URGENT|ALERT)/.test(p.breaking[0]), p.breaking[0]);
+const names = keys.map((k) => News.paperFor(k, keys).name);
+ok('two classes get two different papers', names[0] !== names[1], names.join(' / '));
+const w = News.world({ ctx, all: bins, supers: sup });
+ok('World Worm: 5 to 10 bins picked, the good and those needing a hand', w.picked.length >= 5 && w.picked.length <= 10 && w.hand.length > 0, w.picked.length + ' picked, ' + w.hand.length + ' need a hand');
+
+// ---- the real bins, right now
+if (process.argv.includes('--live')) {
+  const get = async (p) => (await fetch('https://whs.makerlabkids.com' + p, { headers: { 'user-agent': 'wormhole-newsroom' } })).json();
+  const nowJ = await get('/api/now?x=' + Date.now()); let newsJ = await get('/api/news').catch(() => null); if (!newsJ || !newsJ.bins) newsJ = null;   // (not deployed yet: no day summaries)
+  const lctx = News.context({ now: nowJ.ts, today: newsJ && newsJ.today, yday: newsJ && newsJ.days && newsJ.days[1], thresholds: TH });
+  const live = Object.entries(nowJ.bins).map(([uid, e]) => {
+    const n = e.bin ?? e.d?.bin?.bin, c = (nowJ.classes || {})[n];
+    return { uid, bin: n, team: (c && c.team) || e.team || e.name || 'Bin ' + n, cls: c ? c.cls : null, period: c ? c.period : e.period, edge: e.edge, ts: e.ts, d: e.d,
+      parts: e.d?.parts || [], partsHad: nowJ.parts_had ? nowJ.parts_had[uid] || [] : null, days: newsJ ? Object.fromEntries(Object.entries(newsJ.bins[uid] || {})) : {} };
+  });
+  News.statesFor(live, lctx);
+  const lsup = News.superlatives(live, lctx);
+  const lw = News.world({ ctx: lctx, all: live, supers: lsup });
+  console.log('\n---- the live World Worm (' + live.length + ' bins) ----');
+  console.log('COVER: ' + lw.cover.headline + '\n  ' + lw.cover.lede);
+  lw.picked.slice(0, 6).forEach((s) => console.log('* ' + s.headline + '\n  ' + s.lede + (s.more.length ? ' ' + s.more.join(' ') : '') + (s.quiet ? ' ' + s.quiet : '') + (s.super ? '\n  [' + s.super.text + ']' : '')));
+  const tally = {}; live.forEach((b) => News.METRICS.forEach((M) => { const k = M.k + ':' + b.s[M.k].state; tally[k] = (tally[k] || 0) + 1; }));
+  console.log('states:', JSON.stringify(tally));
+  ok('live: every bin gets a story that fills cleanly', lw.all.length === live.length && lw.all.every((s) => !/[{}\[\]]/.test(s.headline + s.lede + s.more.join('') + s.quiet)));
+}
+console.log(fails ? fails + ' FAILED' : 'newsroom engine OK');
+process.exit(fails ? 1 : 0);
