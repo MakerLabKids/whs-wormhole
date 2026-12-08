@@ -117,7 +117,7 @@ describe("D1 rows per request", () => {
     const ev = await cost("/api/admin/events?limit=60&not=bin.log", { headers: { cookie: admin.cookie } });
     expect(ev.json().events).toEqual([]);
     expect(ev.json().note).toMatch(/schema\.sql/);
-    expect(ev.read).toBeLessThanOrEqual(60);
+    expect(ev.read).toBeLessThanOrEqual(90);                         // the session, and a look through the list of tables and indexes
     await applySchema();
     forgetDropIndex(); await forgetDropStats();
     expect((await cost("/api/now?budget=5")).json().stats.drops).toBe(11);

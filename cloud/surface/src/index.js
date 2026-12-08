@@ -12,6 +12,7 @@ import { handleEdge } from "./edge.js";
 import { apiShows } from "./shows.js";
 import { apiMessages } from "./messages.js";
 import { flushMeter, metered, routeName } from "./meter.js";
+import { listFilters } from "./filters.js";
 import { HttpError, err, ipHash, json, now } from "./util.js";
 import { apiBins, apiHistory, apiNow, apiPublicNow } from "./viewer.js";
 
@@ -53,6 +54,8 @@ async function handleApi(request, env, ctx, path) {
   if (path === "/api/teams" && m === "GET") return listTeams(env);
   if (path === "/api/login" && m === "POST") return login(request, env);
   if (path === "/api/admin/bootstrap") return handleAdmin(request, env, ctx, path, null);
+  // Public: the wall's published quick filters (the wall itself is open).
+  if (path === "/api/filters" && m === "GET") return listFilters(env, ctx);
   // Public, anonymous, trimmed and cached: the wall skins on GitHub Pages.
   if (path === "/api/public/now") return apiPublicNow(request, env, ctx);
 

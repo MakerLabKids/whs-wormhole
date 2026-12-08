@@ -1,3 +1,4 @@
+import { adminFilters } from "./filters.js";
 import { dbCost } from "./meter.js";
 import { makeRelease, picoStatus, setTarget } from "./picocode.js";
 import { apiCal } from "./cal.js";
@@ -55,6 +56,7 @@ export async function handleAdmin(request, env, ctx, path, session) {
   if (sub === "/sessions" && m === "GET") return readOnly || sessions(env);
   if (sub === "/stats" && m === "GET") return readOnly || stats(env);
   if (sub === "/dbcost" && m === "GET") return readOnly || dbCost(request, env);
+  if (sub === "/filters") return adminOnly || adminFilters(request, env, session);
   if (sub === "/alerts" && m === "GET") return readOnly || listAlerts(env);
   if (sub === "/alerts/test" && m === "POST") return adminOnly || testNotify(env);
   if (sub === "/events" && m === "GET") return readOnly || listEvents(request, env);

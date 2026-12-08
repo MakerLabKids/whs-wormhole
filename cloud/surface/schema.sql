@@ -305,3 +305,12 @@ CREATE TABLE IF NOT EXISTS db_cost (
   rows_written INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, route)
 );
+
+-- The wall's published quick filters (src/filters.js): a name and the conditions, as the wall's
+-- advanced filter panel builds them. Everyone gets them in a dropdown on the wall.
+CREATE TABLE IF NOT EXISTS wall_filters (
+  name   TEXT PRIMARY KEY,
+  def    TEXT NOT NULL,           -- JSON {root: group}
+  set_by TEXT,
+  set_at INTEGER
+);
