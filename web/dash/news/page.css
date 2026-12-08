@@ -34,6 +34,7 @@
 .np-byline { font-size: 12.5px; font-style: italic; color: var(--muted); margin-bottom: 6px; }
 .np-art { margin: 6px 0 8px; border: 1px solid var(--ink); background: #fff; line-height: 0; }
 .np-art svg { width: 100%; height: auto; display: block; aspect-ratio: 5 / 3; }
+.np-feature { width: 100%; display: block; aspect-ratio: 2 / 1; object-fit: cover; }
 .np-cover .np-art svg { aspect-ratio: 5 / 2.4; }
 .np-lede { margin: 0 0 6px; }
 .np-cover .np-lede { font-size: 18px; }

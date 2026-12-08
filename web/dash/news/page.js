@@ -25,8 +25,10 @@
     var fresh = cache.digest && Date.now() - cache.at < DIGEST_TTL;
     if (fresh && cache.th) return Promise.resolve();
     var th = cache.th ? Promise.resolve(cache.th) : fetch('/news/thresholds.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).catch(function () { return { metrics: {} }; });
+    if (!cache.features) cache.features = fetch('/news/art/features.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { features: [] }; })
+      .then(function (j) { cache.featureList = (j && Array.isArray(j.features) ? j.features : []).filter(function (f) { return f && f.file && Array.isArray(f.moods); }); }).catch(function () { cache.featureList = []; });
     var dg = env.api('/api/news').catch(function () { return null; });
-    cache.pending = Promise.all([th, dg]).then(function (r) { cache.th = r[0]; if (r[1] && r[1].bins) cache.digest = r[1]; cache.at = Date.now(); cache.pending = null; });
+    cache.pending = Promise.all([th, dg, cache.features]).then(function (r) { cache.th = r[0]; if (r[1] && r[1].bins) cache.digest = r[1]; cache.at = Date.now(); cache.pending = null; });
     return cache.pending;
   }
 
@@ -80,9 +82,18 @@
   function dateLine(ctx) {
     try { return new Intl.DateTimeFormat('en-US', { timeZone: ctx.tz, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(ctx.now * 1000)); } catch (e) { return ''; }
   }
+  /* a top story's picture: a feature picture that fits its mood (news/art/features.json), else layered art */
+  function picture(st, ctx, feature) {
+    var mood = st.mood || 'happy', fits = feature ? (cache.featureList || []).filter(function (f) { return f.moods.indexOf(mood) >= 0; }) : [];
+    if (fits.length) {
+      var f = fits[hash(st.uid + ctx.today) % fits.length];
+      return '<img class="np-feature" src="/news/art/features/' + encodeURIComponent(f.file) + '" alt="' + E(f.alt || st.headline) + '" loading="lazy">';
+    }
+    return News.art(mood, st.uid + ctx.today, { label: st.headline });
+  }
   function storyHTML(st, ctx, opts) {
     opts = opts || {};
-    var art = opts.art ? '<div class="np-art">' + News.art(st.mood || 'happy', st.uid + ctx.today, { label: st.headline }) + '</div>' : '';
+    var art = opts.art ? '<div class="np-art">' + picture(st, ctx, opts.feature) + '</div>' : '';
     var byline = opts.byline ? '<div class="np-byline">By ' + E(pick(REPORTERS, st.uid + ctx.today)) + '</div>' : '';
     var sup = st.super ? '<div class="np-super">★ ' + E(st.super.text) + '</div>' : '';
     var more = st.more && st.more.length ? ' ' + st.more.map(E).join(' ') : '';
@@ -167,7 +178,7 @@
         var pp = News.paper({ ctx: ctx, all: list, bins: g.by[k], key: k, keys: keys, supers: sup });
         return pp.cover ? '<li><a href="/news/c/' + encodeURIComponent(k) + '"><b>' + E(paperOf(k, keys).name) + '</b></a> (' + E(label(k)) + '): ' + E(pp.cover.headline) + '</li>' : '';
       }).join('');
-      body = (P.cover ? storyHTML(P.cover, ctx, { cls: 'np-cover', h: 2, art: true, byline: true }) : '') +
+      body = (P.cover ? storyHTML(P.cover, ctx, { cls: 'np-cover', h: 2, art: true, byline: true, feature: true }) : '') +
         '<p class="np-intro">' + E(intro) + '</p>' +
         (P.good.length ? '<h2 class="np-section">' + E(W.good[ctx.dayOfYear % W.good.length]) + '</h2><div class="np-grid">' + P.good.filter(function (s) { return s !== P.cover; }).map(function (s, i) { return storyHTML(s, ctx, { art: i < 2 }); }).join('') + '</div>' : '') +
         (P.hand.length ? '<h2 class="np-section np-hand">' + E(W.hand[ctx.dayOfYear % W.hand.length]) + '</h2><div class="np-grid">' + P.hand.filter(function (s) { return s !== P.cover; }).map(function (s, i) { return storyHTML(s, ctx, { art: i < 2 }); }).join('') + '</div>' : '') +
@@ -175,7 +186,7 @@
     } else {
       P = News.paper({ ctx: ctx, all: list, bins: mine, key: key, keys: keys, supers: sup });
       if (key === UNCLAIMED) P.paper = News.copy.unclaimed;
-      body = (P.cover ? storyHTML(P.cover, ctx, { cls: 'np-cover', h: 2, art: true, byline: true, kicker: P.cover.score >= 65 ? 'Top story' : 'Today' }) : '<p>No bins in this paper yet.</p>') +
+      body = (P.cover ? storyHTML(P.cover, ctx, { cls: 'np-cover', h: 2, art: true, byline: true, feature: true, kicker: P.cover.score >= 65 ? 'Top story' : 'Today' }) : '<p>No bins in this paper yet.</p>') +
         '<div class="np-grid">' + P.stories.map(function (s, i) { return storyHTML(s, ctx, { art: i < 3 || s.score >= 65 }); }).join('') + '</div>';
     }
     var paper = P.paper, fri = ctx.weekday === 5 || ctx.weekday === 6 || ctx.weekday === 0;

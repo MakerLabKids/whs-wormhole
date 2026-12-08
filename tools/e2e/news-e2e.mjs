@@ -153,6 +153,19 @@ await page.goto(W + '/news/bin/u36'); await page.waitForSelector('.np-sensor'); 
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/news-bin.png'), fullPage: true });
 await page.close();
 
+// ---- a feature picture, once one is listed, is used for a top story whose mood it fits
+{
+  const ctx2 = await browser.newContext({ viewport: { width: 1300, height: 1000 } });
+  await ctx2.route('**/news/art/features.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ features: [{ file: 'all.png', alt: 'a test feature', moods: ['hot', 'warm', 'happy', 'cool', 'cold', 'missing', 'confused', 'soggy', 'damp', 'thirsty', 'parched', 'stormy', 'sunny', 'hungry', 'full', 'curious', 'steamy', 'panic', 'sleepy', 'win'] }] }) }));
+  let asked = false;
+  await ctx2.route('**/news/art/features/all.png', (r) => { asked = true; r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }); });
+  const p2 = await open('/news/world', ctx2);
+  ok('a listed feature picture is the cover\'s picture; the other stories keep the layered pictures', (await p2.$('.np-cover img.np-feature[alt="a test feature"]')) !== null && (await p2.$$('.np-grid .np-art svg')).length > 0);
+  await p2.waitForTimeout(300);
+  ok('(and the browser fetched it)', asked);
+  await p2.close();
+}
+
 // ---- from the wall: the menu and the nav
 role = null;
 page = await open('/news/world');
