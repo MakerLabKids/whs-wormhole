@@ -72,20 +72,29 @@ ok('on its way is green', r[35].bg === 'rgb(238, 246, 228)' && r[35].text === 'o
 ok('trying it is green', r[37].bg === r[35].bg && /^trying it/.test(r[37].text), r[37].text);
 ok('silent is orange and says since when', r[36].bg === 'rgb(253, 240, 228)' && /^silent: last heard 1 h ago$/.test(r[36].text), r[36].bg + ' ' + r[36].text);
 ok('nothing flashes on the first look', Object.values(r).every((x) => !x.flash));
-const legend = await page.$$eval('.picolegend .chip', (c) => c.map((x) => x.textContent.trim()));
+const legend = await page.$$eval('.picolegend .chip', (c) => c.map((x) => x.innerText.trim()));
 ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 2 on the newest | 9 all', legend.join(' | '));
 
 // the legend filters: a click shows only those rows, and marks the chip
 const visible = () => page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '));
-const pressed = () => page.$$eval('.picolegend [aria-pressed="true"]', (c) => c.map((x) => x.textContent.trim()).join(' | '));
+const pressed = () => page.$$eval('.picolegend [aria-pressed="true"]', (c) => c.map((x) => x.innerText.trim()).join(' | '));
 await page.click('.picolegend [data-pstate="busy"]');
 ok('a click on "updating" shows only those bins', (await visible()) === '35 37', await visible());
 ok('and the chip is marked', (await pressed()) === '2 updating', await pressed());
 await page.click('.picolegend [data-pstate="fail"]');
 ok('another chip: only the rolled back', (await visible()) === '34' && (await pressed()) === '1 rolled back', await visible());
+// the same chip again: everything BUT those
+const mode = (k) => page.$eval('.picolegend [data-pstate="' + k + '"]', (c) => c.dataset.mode + ' ' + c.getAttribute('aria-pressed') + ' ' + c.innerText.trim().replace(/\s+/g, ' '));
 await page.click('.picolegend [data-pstate="fail"]');
-ok('the same chip again: every bin', (await visible()).split(' ').length === 9 && (await pressed()) === '9 all', await pressed());
+ok('a second click inverts: every bin but the rolled back', (await visible()) === '30 38 31 32 33 35 36 37', await visible());
+ok('and the chip says "all but"', (await mode('fail')) === 'not mixed ALL BUT 1 rolled back', await mode('fail'));
+await page.click('.picolegend [data-pstate="fail"]');
+ok('a third click: off, every bin', (await visible()).split(' ').length === 9 && (await mode('fail')) === 'off false 1 rolled back' && (await pressed()) === '9 all', await mode('fail'));
+// the useful one: everything that is not on the newest
+await page.click('.picolegend [data-pstate="ok"]'); await page.click('.picolegend [data-pstate="ok"]');
+ok('"all but: on the newest" is every bin that still needs something', (await visible()) === '31 32 33 34 35 36 37', await visible());
 await page.click('.picolegend [data-pstate="old"]');
+ok('another chip while one is inverted: just that one, selected', (await visible()) === '32 33' && (await mode('ok')) === 'off false 2 on the newest', await visible());
 await page.click('.picolegend [data-pstate=""]');
 ok('"all" shows every bin', (await visible()).split(' ').length === 9);
 
@@ -134,12 +143,12 @@ await page.waitForSelector('dialog.wormbox', { state: 'detached' });
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/wormbox-page.png') });
 
 // the next refresh: bin 35 arrived (green -> white), bin 32 was asked to update (yellow -> green)
-await page.click('.picolegend [data-pstate="one"]');
+await page.click('.picolegend [data-pstate="one"]'); await page.click('.picolegend [data-pstate="one"]');     // inverted: all but "one behind"
 step = 1;
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
 await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
 r = await rows();
-ok('the chosen chip is still chosen after the refresh', (await page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '))) === '31');
+ok('the chip is still inverted after the refresh', (await page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '))) === '30 38 32 33 34 35 36 37' && (await page.$eval('.picolegend [data-pstate="one"]', (c) => c.dataset.mode)) === 'not');
 await page.click('.picolegend [data-pstate=""]');
 ok('a bin that arrived is white now, and flashes', r[35].state === 'ok' && r[35].flash, JSON.stringify(r[35]));
 ok('a bin just asked to update is green now, and flashes', r[32].state === 'busy' && r[32].flash, JSON.stringify(r[32]));

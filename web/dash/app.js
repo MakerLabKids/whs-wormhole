@@ -1565,12 +1565,26 @@
      When a row's colour changes between two refreshes it flashes the old and the new a few times. */
   var PICO_STATES = { fail: 'rolled back', silent: 'silent over 10 min', busy: 'updating', old: 'two or more behind', one: 'one behind', ok: 'on the newest' };
   var PICO_SILENT_S = 600, picoWas = {};
-  var picoFilter = '';       // the legend chip that is pressed: only those rows are shown (kept across the page's refreshes)
+  /* A legend chip has three states, a click going from one to the next: off -> only these ->
+     all BUT these -> off. "All but: on the newest" is every bin that still needs attention.
+     Kept across the page's refreshes. */
+  var picoFilter = '', picoInvert = false;
   function picoApplyFilter(root) {
-    Array.prototype.forEach.call(root.querySelectorAll('.picotable tbody tr'), function (tr) { tr.hidden = !!picoFilter && tr.dataset.state !== picoFilter; });
+    Array.prototype.forEach.call(root.querySelectorAll('.picotable tbody tr'), function (tr) { tr.hidden = !!picoFilter && ((tr.dataset.state === picoFilter) === picoInvert); });
     Array.prototype.forEach.call(root.querySelectorAll('.picolegend [data-pstate]'), function (c) {
-      var on = c.getAttribute('data-pstate') === picoFilter; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on));
+      var k = c.getAttribute('data-pstate'), mine = k === picoFilter, st = !k ? (picoFilter ? 'off' : 'on') : mine ? (picoInvert ? 'not' : 'on') : 'off';
+      c.classList.toggle('on', st === 'on'); c.classList.toggle('inv', st === 'not');
+      c.setAttribute('aria-pressed', st === 'off' ? 'false' : st === 'on' ? 'true' : 'mixed');
+      c.setAttribute('data-mode', st);
+      if (k) c.title = st === 'off' ? 'Click: show only these bins' : st === 'on' ? 'Showing only these. Click again: show every bin BUT these' : 'Showing every bin but these. Click again: show all';
+      var pre = c.querySelector('.notmark'); if (pre) pre.hidden = st !== 'not';
     });
+  }
+  function picoChipClick(k) {
+    if (!k) { picoFilter = ''; picoInvert = false; }
+    else if (picoFilter !== k) { picoFilter = k; picoInvert = false; }
+    else if (!picoInvert) picoInvert = true;
+    else { picoFilter = ''; picoInvert = false; }
   }
   function picoState(b, want, real, now) {
     if (b.error) return 'fail';
@@ -1627,11 +1641,11 @@
         (tg[b.uid] ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
     });
     picoWas = seenNow;
-    if (picoFilter && !counts[picoFilter]) picoFilter = '';        // nothing left in that state: show all again
+    if (picoFilter && !picoInvert && !counts[picoFilter]) picoFilter = '';        // nothing left in that state: show all again
     var total = (j.bins || []).length;
     h += '<div class="picolegend" aria-label="what the row colours mean; click one to show only those bins">' + ['fail', 'silent', 'busy', 'old', 'one', 'ok'].map(function (k) {
-      return '<button type="button" class="chip pico-' + k + '" data-pstate="' + k + '" aria-pressed="false" title="Show only these bins; click again for all">' +
-        '<b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</button>'; }).join('') +
+      return '<button type="button" class="chip pico-' + k + '" data-pstate="' + k + '" aria-pressed="false">' +
+        '<span class="notmark" hidden>all but </span><b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</button>'; }).join('') +
       '<button type="button" class="chip" data-pstate="" aria-pressed="false" title="Show every bin"><b>' + total + '</b> all</button></div>' +
       '<div class="tablewrap"><table class="picotable"><thead><tr><th>bin</th><th>name</th><th>Burrow</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
     var held = Object.keys(busy);
@@ -1791,7 +1805,7 @@
         };
         picoApplyFilter(body);
         Array.prototype.forEach.call(body.querySelectorAll('#pico .picolegend [data-pstate]'), function (c) {
-          c.onclick = function () { var k = c.getAttribute('data-pstate'); picoFilter = picoFilter === k ? '' : k; picoApplyFilter(body); };
+          c.onclick = function () { picoChipClick(c.getAttribute('data-pstate')); picoApplyFilter(body); };
         });
         Array.prototype.forEach.call(body.querySelectorAll('#pico [data-pico]'), function (b) {
           b.onclick = function () {

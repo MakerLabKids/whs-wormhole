@@ -404,6 +404,8 @@ textarea { width: 100%; min-height: 120px; }
 .picolegend .chip { border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--card); cursor: pointer; }
 .picolegend .chip:hover { border-color: var(--muted); }
 .picolegend .chip.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }
+.picolegend .chip.inv { border-color: var(--alarm); border-style: dashed; box-shadow: inset 0 0 0 1px var(--alarm); font-weight: 600; }
+.picolegend .chip.inv .notmark { color: var(--alarm); text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; }
 .picolegend .chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .picolegend .chip.pico-ok { background: var(--pico-ok); } .picolegend .chip.pico-one { background: var(--pico-one); }
 .picolegend .chip.pico-old { background: var(--pico-old); } .picolegend .chip.pico-fail { background: var(--pico-fail); }
