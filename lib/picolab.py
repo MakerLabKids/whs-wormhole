@@ -30,7 +30,7 @@ from machine import I2C, Pin, unique_id
 #   1.0.0  go-live: after this, no breaking changes.
 # Shown by the self-test (header + healthy message + OLED) and the worm-bin
 # startup screen, so a board tells you what it runs with no computer attached.
-VERSION = "0.2.10"
+VERSION = "0.2.11"
 
 _i2c = None
 
@@ -714,10 +714,13 @@ class Display:
     """The running show, on the wall clock: frame elapsed // period, so a
     sensor sweep that stalls the loop skips frames rather than slowing the
     show down, and every show takes its frames / SHOW_FPS seconds plus
-    SHOW_HOLD_MS on the last frame. Then the name again, for a fresh hold."""
+    SHOW_HOLD_MS on the last frame. Then the name again. paced: waits out a stall."""
     s = self._show
     period = 1000 // getattr(s, "fps", self.SHOW_FPS)               # a kid's video sets its own speed
     elapsed = time.ticks_diff(now, self._show_at)
+    if getattr(s, "paced", False) and self._show_t < s.frames and elapsed > (self._show_t + 2) * period:
+      self._show_at = time.ticks_add(now, -self._show_t * period)
+      elapsed = self._show_t * period
     if elapsed >= (s.frames - 1) * period + getattr(s, "hold_ms", self.SHOW_HOLD_MS):   # and a picture its time
       say("%s: %d of %d frames in %d ms" % (getattr(s, "name", "show"), self._show_drawn, s.frames, elapsed))
       self._show, self._hold_at, self._x = None, now, None

@@ -124,12 +124,27 @@ class School:
 
 
 class SchoolBoot(School):
-  """Power-on: the whole logo and the name at once and held (the board is busy opening its network
-  and waking its parts for the first seconds, so a zoom there would freeze on an empty first
-  frame), then the wolverine pounces in again and lands."""
+  """Power-on: the wolverine pounces in and lands, WOODSTOCK HIGH types out below it, then the
+  Maker Lab Kids picture for one second; the readings follow (main.py). paced: the board is busy
+  opening its network and waking its parts in these seconds, and a stall pauses the animation
+  rather than skipping it (picolab Display._show_tick), so the zoom always plays whole."""
+  paced = True
+  MLK_FRAMES = 21                               # 20 frame periods at 20 fps: one second
+  frames = School.frames + MLK_FRAMES
+  hold_ms = 0                                   # the second is in the frames
+
+  def __init__(self):
+    School.__init__(self)
+    self.mlk = None
 
   def draw(self, o, t):
-    School.draw(self, o, 99 if t < 55 or t >= 93 else t - 55)
+    if t < School.frames:
+      School.draw(self, o, t)
+      return
+    if self.mlk is None:
+      self.mlk = logo("MLK")
+    fb, w, h = self.mlk
+    o.blit(fb, (W - w) // 2, (H - h) // 2)
 
 
 # ---- Maker Lab Kids: the gear, flask and rocket, wiped in -----------------

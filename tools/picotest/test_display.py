@@ -434,3 +434,16 @@ del picolab._journal[:]
 d._start_show(OneFrame, faketime.ticks_ms())
 assert d._show is None and picolab._journal == [], picolab._journal
 print("no screen, no show OK")
+
+# a paced show (the power-on logo) waits out a stall: every frame drawn, in order, none skipped
+class Paced(Show): name = "paced"; paced = True
+d = fresh(["Dirt Nerds", "x"])
+d.boot([("show", Paced), ("data", 1000)])
+show = d._show; assert show.drawn == [0], show.drawn
+run(d, 100)                                      # frames 1, 2
+faketime.advance(3); d.tick()                    # the board busy 3 s (opening its network)
+assert show.drawn == [0, 1, 2, 3], show.drawn    # it goes on from the next frame
+while d._show: run(d, 10)
+assert show.drawn == list(range(10)), show.drawn
+assert d._boot_data, "and the readings follow"
+print("paced show OK")

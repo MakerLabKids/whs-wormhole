@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Worm bin power-on</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1d1f23; color: #c9ccd1; font: 15px/1.4 system-ui, sans-serif; }
+  .wrap { text-align: center; }
+  .board { display: inline-block; padding: 18px; background: #0b3d2e; border-radius: 10px; box-shadow: 0 6px 30px #0008; }
+  .glass { padding: 6px; background: #000; border: 3px solid #222; border-radius: 3px; }
+  canvas { display: block; width: 512px; height: 256px; image-rendering: pixelated; }
+  .bar { margin: 14px auto 0; width: 548px; display: flex; gap: 12px; align-items: center; }
+  .track { flex: 1; height: 6px; background: #333; border-radius: 3px; position: relative; }
+  .fill { position: absolute; inset: 0 auto 0 0; background: #6aa9ff; border-radius: 3px; }
+  button { background: #2b2f36; color: #e8eaed; border: 1px solid #444; border-radius: 6px; padding: 6px 14px; font: inherit; cursor: pointer; }
+  .step { min-width: 13em; text-align: left; }
+  ol { text-align: left; width: 548px; margin: 18px auto 0; padding-left: 1.4em; color: #9aa0a6; }
+  ol li.on { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board"><div class="glass"><canvas id="c" width="128" height="64"></canvas></div></div>
+  <div class="bar"><button id="replay">Replay</button><div class="track"><div class="fill" id="fill"></div></div><span class="step" id="t">0.0 s</span></div>
+  <ol id="steps">
+    <li data-from="0" data-to="1500">The Woodstock wolverine zooms in and lands with a shake</li>
+    <li data-from="1500" data-to="5000">WOODSTOCK HIGH types out below it</li>
+    <li data-from="5000" data-to="6000">The Maker Lab Kids logo, one second</li>
+    <li data-from="6000" data-to="99999">The readings, live (10 s), then the usual cycle</li>
+  </ol>
+</div>
+<script>
+// Frames recorded from the real display code (tools/boot-preview.py), played at the board's timing.
+var c = document.getElementById('c'), x = c.getContext('2d'), img = x.createImageData(128, 64);
+var frames = [], end = 0, start = 0;
+function draw(hex) {
+  for (var y = 0; y < 64; y++) for (var px = 0; px < 128; px++) {
+    var b = parseInt(hex.substr((y * 16 + (px >> 3)) * 2, 2), 16), on = b & (0x80 >> (px & 7)), i = (y * 128 + px) * 4;
+    img.data[i] = on ? 225 : 0; img.data[i + 1] = on ? 240 : 0; img.data[i + 2] = on ? 255 : 0; img.data[i + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+}
+var shown = -1;
+function loop(now) {
+  var t = Math.min(now - start, end), k = 0;
+  while (k + 1 < frames.length && frames[k + 1][0] <= t) k++;
+  if (k !== shown) { draw(frames[k][1]); shown = k; }
+  document.getElementById('fill').style.width = (100 * t / end) + '%';
+  document.getElementById('t').textContent = (t / 1000).toFixed(1) + ' s';
+  document.querySelectorAll('#steps li').forEach(function (li) { li.className = t >= +li.dataset.from && t < +li.dataset.to ? 'on' : ''; });
+  if (t < end) requestAnimationFrame(loop);
+}
+function play() { shown = -1; start = performance.now(); requestAnimationFrame(loop); }
+document.getElementById('replay').onclick = play;
+fetch('boot.json').then(function (r) { return r.json(); }).then(function (j) { frames = j.frames; end = j.end; play(); });
+</script>
+</body>
+</html>
