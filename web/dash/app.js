@@ -2354,7 +2354,10 @@
         rows.sort(function (a, b) { return cmpNum(a.period, b.period) || cmpNum(a.bin, b.bin); });
         body.innerHTML = '<h3>Teams <small class="muted">(' + rows.length + ')</small></h3>' +
           table(rows, { hide: ['passphrase_hash', 'hash'], actions: function (t) {
-            return '<button class="btn sm ghost" data-act="reset" data-id="' + esc(t.id) + '" type="button">reset passphrase</button> ' +
+            var staff = t.role === 'teacher' || t.role === 'admin';
+            return (staff ? '<button class="btn sm" data-act="setpw" data-id="' + esc(t.id) + '" data-name="' + esc(t.name) + '" data-role="' + esc(t.role) + '" type="button" ' +
+                'data-tip-title="Set a new password" data-tip="For a teacher or admin who forgot theirs. You type the new one (8 or more characters), or leave it empty for a made-up one.\n• they are signed out everywhere at once\n• they can change it afterwards under My password" data-tip-foot="Click to type the new password.">set password…</button> '
+              : '<button class="btn sm ghost" data-act="reset" data-id="' + esc(t.id) + '" data-name="' + esc(t.name) + '" type="button">reset passphrase</button> ') +
               (t.disabled ? '' : '<button class="btn sm r" data-act="disable" data-id="' + esc(t.id) + '" data-name="' + esc(t.name) + '" type="button">disable</button>');
           } }) +
           '<div id="passout">' + passBlock + '</div>' +
@@ -2377,8 +2380,22 @@
         Array.prototype.forEach.call(body.querySelectorAll('button[data-act]'), function (b) {
           b.onclick = function () {
             var id = b.dataset.id;
-            if (b.dataset.act === 'reset') {
-              api('/api/admin/teams/' + encodeURIComponent(id) + '/reset', { method: 'POST', body: {} }).then(function (j) { showPass([j], 'New passphrase'); }).catch(alertErr);
+            if (b.dataset.act === 'setpw') {
+              var who = b.dataset.name, me = S.me && S.me.team && String(S.me.team.id) === String(id);
+              askText('A new password for ' + who + ': 8 or more characters. Leave it empty for a made-up one.\n\n' + who + ' is signed out everywhere at once' +
+                (me ? ' (that is you: you will have to sign in again)' : '') + ', and can change it afterwards under My password.', '', { title: 'Set ' + who + '\'s password', ok: 'Set the password' }).then(function (pw) {
+                if (pw === null) return;
+                pw = pw.trim();
+                if (pw && pw.length < 8) { tell('The password needs 8 or more characters. Nothing was changed.', { title: 'Too short' }); return; }
+                api('/api/admin/teams/' + encodeURIComponent(id) + '/reset', { method: 'POST', body: pw ? { password: pw } : {} }).then(function (j) {
+                  if (j && j.passphrase) { showPass([j], 'New password for ' + who); return; }
+                  tell(who + ' signs in with the new password from now on. Tell them in person; it is not shown or kept anywhere.', { title: 'Password set' }).then(function () { if (me) location.reload(); });
+                }).catch(alertErr);
+              });
+            } else if (b.dataset.act === 'reset') {
+              ask('A new passphrase is made up for "' + b.dataset.name + '"; the old one stops working and the team is signed out everywhere.', { title: 'Reset the passphrase?', ok: 'Reset it' }).then(function (yes) {
+                if (yes) api('/api/admin/teams/' + encodeURIComponent(id) + '/reset', { method: 'POST', body: {} }).then(function (j) { showPass([j], 'New passphrase'); }).catch(alertErr);
+              });
             } else ask('Their passphrase stops working at once.', { title: 'Disable "' + b.dataset.name + '"?', ok: 'Disable', warn: true }).then(function (yes) {
               if (yes) api('/api/admin/teams/' + encodeURIComponent(id), { method: 'DELETE' }).then(render).catch(alertErr);
             });
