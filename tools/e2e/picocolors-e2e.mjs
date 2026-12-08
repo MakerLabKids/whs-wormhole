@@ -16,6 +16,7 @@ const releases = [
   { version: '7235aa1', files: 20, created_by: 'baseline', created_at: 0 },
 ];
 let step = 0;
+const posts = [];
 const b = (bin, code, more = {}) => ({ uid: 'u' + bin, name: 'Bin ' + bin, bin, ts: T() - 20, edge: 'burrow1', code, trial: false, error: null, ...more });
 const pico = () => ({ ok: true, releases, targets: step === 0 ? [{ uid: 'u35', version: 'ccc3333' }] : [{ uid: 'u35', version: 'ccc3333' }, { uid: 'u32', version: 'ccc3333' }],
   bins: [
@@ -40,6 +41,7 @@ const srv = http.createServer((q, s) => {
   if (u.pathname === '/api/admin/events') return json({ ok: true, events: [] });
   if (u.pathname === '/api/admin/rollout') return json({ ok: true, open: 'burrow0', rollouts: [{ edge: 'burrow0', build: '3b3d50c', done_at: null, error: null },
     { edge: 'burrow1', build: '3b3d50c', done_at: T() - 500, error: null }] });
+  if (u.pathname === '/api/admin/pico/target' && q.method === 'POST') { let body = ''; q.on('data', (c) => { body += c; }); q.on('end', () => { posts.push(body); json({ ok: true }); }); return; }
   if (u.pathname === '/api/admin/pico') return json(pico());
   if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/live')) return json({}, 404);
   let f = path.join(DASH, u.pathname);
@@ -93,14 +95,43 @@ ok('a Burrow being updated: that cell is orange and says so; the row keeps its o
 ok('a Burrow not heard for a while: orange too', r[38].hold && /^burrow3 not heard for 15 min$/.test(r[38].burrow.replace(/\s+/g, ' ')), r[38].burrow);
 ok('a Burrow whose update is done is not marked', !r[32].hold);
 ok('a note above the table names them', /Wait before updating bins on burrow0 \(being updated to 3b3d50c\), burrow3 \(not heard for 15 min\)/.test(await page.textContent('#pico-hold')), await page.textContent('#pico-hold'));
-let asked = '';
-page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
-await page.click('.picotable tbody tr[data-state="ok"] button[data-pico="u30"]');
-ok('updating such a bin asks first, and says why to wait', /^WAIT: burrow0 is being updated to 3b3d50c\./.test(asked) && /Update anyway\?$/.test(asked), asked.slice(0, 120));
-asked = '';
-page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+// the question is the site's own box, not the browser's grey one
+let native = 0; page.on('dialog', (d) => { native++; d.dismiss(); });
+const box = async () => ({ title: await page.textContent('dialog.wormbox h3'), text: (await page.textContent('dialog.wormbox .wb-text')).replace(/\s+/g, ' '),
+  yes: await page.textContent('#wb-yes'), no: await page.textContent('#wb-no'), warn: await page.$eval('dialog.wormbox', (d) => d.classList.contains('warn')),
+  worm: (await page.$('dialog.wormbox svg.wormart .wbody')) !== null, modal: await page.$eval('dialog.wormbox', (d) => d.matches(':modal')) });
+await page.evaluate(() => window.scrollTo(0, 400));
+const y0 = await page.evaluate(() => window.scrollY);
+await page.click('.picotable tbody tr button[data-pico="u30"]');
+await page.waitForSelector('dialog.wormbox[open]');
+let q = await box();
+ok('updating a bin on a busy Burrow: a "wait" box that says why', q.warn && /^Wait: not the best moment$/.test(q.title) && /^burrow0 is being updated to 3b3d50c\./.test(q.text) && q.yes === 'Update anyway' && q.no === 'I will wait', JSON.stringify(q));
+ok('it is the site\'s own box, with the worm, over the page', q.worm && q.modal && native === 0);
+await page.waitForTimeout(300); await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/wormbox-warn.png') });
+await page.keyboard.press('Escape');
+await page.waitForSelector('dialog.wormbox', { state: 'detached' });
+ok('Esc is "no": nothing is sent', posts.length === 0, posts.join());
 await page.click('.picotable tbody tr button[data-pico="u31"]');
-ok('a bin on a steady Burrow is asked the usual question', !/WAIT/.test(asked) && /Go\?$/.test(asked), asked.slice(0, 60));
+await page.waitForSelector('dialog.wormbox[open]');
+await page.waitForTimeout(300); await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/wormbox.png') });
+q = await box();
+ok('a bin on a steady Burrow: the plain question, with the bin\'s name', !q.warn && q.title === 'Update Bin 31?' && /^Bin 31 gets ccc3333 on its next push/.test(q.text) && q.yes === 'Update' && q.no === 'Not now', JSON.stringify(q));
+await page.click('#wb-no');
+await page.waitForSelector('dialog.wormbox', { state: 'detached' });
+ok('"Not now": nothing is sent', posts.length === 0);
+await page.click('.picotable tbody tr button[data-pico="u31"]');
+await page.waitForSelector('dialog.wormbox[open]');
+await page.click('#wb-yes');
+await page.waitForFunction(() => window.__posted === undefined || true); await page.waitForTimeout(600);
+ok('"Update": the request goes out', posts.length === 1 && /"uid":"u31","version":"ccc3333"/.test(posts[0]), posts.join());
+ok('and the page stays where it was scrolled to (it used to jump to the top)', Math.abs((await page.evaluate(() => window.scrollY)) - y0) < 3 && y0 > 100, y0 + ' -> ' + await page.evaluate(() => window.scrollY));
+await page.fill('#pico-commit', 'nope');
+await page.click('#pico-release');
+await page.waitForSelector('dialog.wormbox[open]');
+ok('a missing commit: told in the same kind of box, one button', (await page.textContent('dialog.wormbox h3')) === 'Which commit?' && (await page.$('#wb-no')) === null);
+await page.click('#wb-yes');
+await page.waitForSelector('dialog.wormbox', { state: 'detached' });
+await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/wormbox-page.png') });
 
 // the next refresh: bin 35 arrived (green -> white), bin 32 was asked to update (yellow -> green)
 await page.click('.picolegend [data-pstate="one"]');

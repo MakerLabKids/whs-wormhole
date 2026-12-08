@@ -344,6 +344,35 @@
     return { name: 'wall' };
   }
   var NEEDS_LOGIN = { login: true, admin: true, signal: true };
+  /* ---- the site's own question box (instead of the browser's grey confirm / alert / prompt) ----
+     ask(text, opts) -> Promise<true|false>;  tell(text, opts) -> Promise;  askText(text, value, opts)
+     -> Promise<string|null>. opts: title, ok, cancel, warn (a "hold on" box). Text is plain; a blank
+     line starts a new paragraph. Esc, or a click outside the box, is "no". */
+  var WORM_ART = '<svg class="wormart" viewBox="0 0 140 44" aria-hidden="true"><path class="soil" d="M2 38 H138"/>' +
+    '<g class="wworm"><path class="wbody" d="M14 31 q11 -20 22 0 t22 0 t22 0 t22 -2"/><circle class="whead" cx="104" cy="27" r="8"/>' +
+    '<circle class="weye" cx="102" cy="25" r="1.7"/><circle class="weye" cx="108" cy="25" r="1.7"/><path class="wsmile" d="M101 29.5 q4 3.5 8 0"/></g></svg>';
+  function wormBox(o) {
+    return new Promise(function (resolve) {
+      var d = el('dialog', 'wormbox' + (o.warn ? ' warn' : ''));
+      var paras = String(o.text || '').split(/\n\s*\n/).map(function (t) { return '<p>' + esc(t).replace(/\n/g, '<br>') + '</p>'; }).join('');
+      d.innerHTML = '<form method="dialog">' + WORM_ART + '<h3>' + esc(o.title || '') + '</h3><div class="wb-text">' + paras + '</div>' +
+        (o.input !== undefined ? '<input type="text" id="wb-in" autocomplete="off" value="' + esc(o.input || '') + '">' : '') +
+        '<div class="wb-actions"><button value="yes" class="btn" id="wb-yes">' + esc(o.ok || 'OK') + '</button>' +
+        (o.cancel ? '<button value="no" class="btn ghost" id="wb-no">' + esc(o.cancel) + '</button>' : '') + '</div></form>';
+      document.body.appendChild(d);
+      d.addEventListener('click', function (ev) { if (ev.target === d) d.close('no'); });           // the dark part around the box
+      d.addEventListener('close', function () {
+        var yes = d.returnValue === 'yes', inp = $('#wb-in', d), v = o.input !== undefined ? (yes ? inp.value : null) : yes;
+        d.remove(); resolve(v);
+      });
+      if (d.showModal) d.showModal(); else { d.setAttribute('open', ''); }
+      var first = $('#wb-in', d) || $('#wb-yes', d); if (first) { first.focus(); if (first.select) first.select(); }
+    });
+  }
+  function ask(text, o) { o = o || {}; return wormBox({ text: text, title: o.title || (o.warn ? 'Hold on a moment' : 'Shall we?'), ok: o.ok || 'Yes, go ahead', cancel: o.cancel || 'Not now', warn: o.warn }); }
+  function tell(text, o) { o = o || {}; return wormBox({ text: text, title: o.title || 'Just so you know', ok: o.ok || 'Got it', warn: o.warn }); }
+  function askText(text, value, o) { o = o || {}; return wormBox({ text: text, title: o.title || 'One thing first', ok: o.ok || 'OK', cancel: o.cancel || 'Never mind', input: value || '' }); }
+  window.Worm = { ask: ask, tell: tell, askText: askText };       // msg.js and shows.js use the same boxes
   function navigate(path) { if (location.pathname !== path) history.pushState(null, '', path); render(); }
   document.addEventListener('click', function (ev) {
     if (STATIC) return;      // a real page load brings the app
@@ -865,11 +894,19 @@
         } else if (j) seenRev = null;
         return j;
       }
+      var pinAsked = null;        // the PIN typed on this page (also kept on the browser when it lets us)
       function send(q, cb, ctx) {
         if (!q) { api('/api/messages?uid=' + encodeURIComponent(uid)).then(function (j) { cb(true, shape(j)); }).catch(function (e) { cb(false, e.body); }); return; }
-        var pin = null;
-        try { pin = localStorage.getItem(pinKey); } catch (x) {}
-        if (!pin) { pin = prompt('The board\'s PIN? (on its screen: name + address, see the lab guide)'); if (!pin) { cb(false); return; } try { localStorage.setItem(pinKey, pin); } catch (x) {} }
+        var pin = pinAsked;
+        try { pin = localStorage.getItem(pinKey) || pin; } catch (x) {}
+        if (!pin) {       // ask once, then come back through here with it remembered
+          askText('The board\'s PIN?\n\nIt is on the board\'s screen (name and address); see the lab guide.', '', { title: 'The bin\'s PIN' }).then(function (v) {
+            if (!v) { cb(false); return; }
+            try { localStorage.setItem(pinKey, v); } catch (x) {}
+            pinAsked = v; send(q, cb, ctx);
+          });
+          return;
+        }
         var body = Msg.queryToBody(q); body.uid = uid; body.pin = pin;
         if (seenRev != null) { body.rev = seenRev; body.seen = (ctx && ctx.seen) || null; }
         api('/api/messages', { method: 'POST', body: body }).then(function (j) { cb(true, shape(j)); }).catch(function (e) {
@@ -1584,8 +1621,11 @@
     function fail(e) { body.innerHTML = '<div class="notice err">' + esc(e.message) + '</div>'; }
     function every(ms, fn) { fn(); timers.push(setInterval(fn, ms)); }
 
-    if (tab === 'edges') every(60000, function () {
+    /* The Devices tab redraws itself in place, every minute and after each action: the page stays
+       where it was scrolled to (an action used to rebuild the whole view and jump to the top). */
+    function refreshEdges() {
       Promise.all([api('/api/admin/edges'), api('/api/admin/alerts').catch(function () { return null; }), api('/api/admin/events?limit=60&not=bin.log').catch(function () { return null; }), api('/api/admin/rollout').catch(function () { return null; }), isAdmin ? api('/api/admin/pico').catch(function () { return null; }) : null, api('/api/admin/events?limit=300&kind=bin.log').catch(function () { return null; })]).then(function (r) {
+        var scrollY0 = window.scrollY;
         var j = r[0], rows = Array.isArray(j) ? j : (j && (j.edges || j.rows)) || [];
         body.className = 'devices-wrap';
         body.innerHTML = '<div class="card">' + alertsHTML(r[1]) + '</div>' +
@@ -1606,20 +1646,23 @@
           var edge = ev.target.getAttribute('data-edge'), act = ev.target.getAttribute('data-act');
           var build = (body.querySelector('#rollout-build') || {}).value || '';
           try { localStorage.setItem('rollout.build', build.trim()); } catch (e) {}
-          if (act === 'cancel') { api('/api/admin/rollout/cancel', { method: 'POST', body: { edge: edge } }).then(function () { render(); }).catch(fail); return; }
-          if (!/^[0-9a-f]{7,40}$/.test(build.trim())) { alert('Type the commit to move to (7+ hex characters, from git log).'); return; }
-          if (!confirm('Update ' + edge + ' to ' + build.trim() + '? It downloads, verifies, installs and restarts; about two minutes.')) return;
-          ev.target.disabled = true;
-          api('/api/admin/rollout', { method: 'POST', body: { edge: edge, build: build.trim() } }).then(function () { render(); }).catch(function (e) { alert(e.message); ev.target.disabled = false; });
+          if (act === 'cancel') { api('/api/admin/rollout/cancel', { method: 'POST', body: { edge: edge } }).then(refreshEdges).catch(fail); return; }
+          if (!/^[0-9a-f]{7,40}$/.test(build.trim())) { tell('Type the commit to move to in the box first (7 or more characters, from git log).', { title: 'Which commit?' }); return; }
+          var btn = ev.target;
+          ask(edge + ' moves to ' + build.trim() + '.\n\nIt downloads the code, checks it, installs it and restarts: about two minutes, and its bins wait meanwhile.', { title: 'Update ' + edge + '?', ok: 'Update ' + edge }).then(function (yes) {
+            if (!yes) return;
+            btn.disabled = true;
+            api('/api/admin/rollout', { method: 'POST', body: { edge: edge, build: build.trim() } }).then(refreshEdges).catch(function (e) { tell(e.message, { title: 'That did not work', warn: true }); btn.disabled = false; });
+          });
         };
         var pout = function (t, cls) { var o = body.querySelector('#pico-out'); if (o) o.innerHTML = '<span class="' + (cls || 'muted') + '">' + esc(t) + '</span>'; };
         var prel = body.querySelector('#pico-release');
         if (prel) prel.onclick = function () {
           var c = ((body.querySelector('#pico-commit') || {}).value || '').trim();
-          if (!/^[0-9a-f]{7,40}$/.test(c)) { alert('Type the commit (7+ hex characters, from git log).'); return; }
+          if (!/^[0-9a-f]{7,40}$/.test(c)) { tell('Type the commit in the box first (7 or more characters, from git log).', { title: 'Which commit?' }); return; }
           try { localStorage.setItem('pico.commit', c); } catch (e) {}
           prel.disabled = true; pout('fetching ' + c + ' from GitHub…');
-          api('/api/admin/pico/release', { method: 'POST', body: { commit: c } }).then(function () { render(); }).catch(function (e) { pout(e.message, 'bad'); prel.disabled = false; });
+          api('/api/admin/pico/release', { method: 'POST', body: { commit: c } }).then(refreshEdges).catch(function (e) { pout(e.message, 'bad'); prel.disabled = false; });
         };
         picoApplyFilter(body);
         Array.prototype.forEach.call(body.querySelectorAll('#pico .picolegend [data-pstate]'), function (c) {
@@ -1629,13 +1672,16 @@
           b.onclick = function () {
             var uid = b.getAttribute('data-pico'), v = (body.querySelector('#pico-version') || {}).value;
             var hold = uid === '*' ? ((body.querySelector('#pico-hold') || {}).textContent || '') : (b.getAttribute('data-hold') || '');
-            if (!confirm((hold ? 'WAIT: ' + (uid === '*' ? hold : hold + '.') + ' A bin updated through a Burrow that restarts can fail half way and roll back.\n\n' : '') +
-              (uid === '*' ? 'Every bin' : 'This bin') + ' gets ' + v + ' on its next push (a few minutes). Its name, shows, messages and settings stay. ' + (hold ? 'Update anyway?' : 'Go?'))) return;
-            api('/api/admin/pico/target', { method: 'POST', body: { uid: uid, version: v } }).then(function () { render(); }).catch(function (e) { pout(e.message, 'bad'); });
+            var who = uid === '*' ? 'Every bin' : ((b.closest('tr') && b.closest('tr').cells[1].textContent) || 'This bin');
+            ask((hold ? (uid === '*' ? hold : hold + '.') + ' A bin updated through a Burrow that restarts can fail half way and roll back.\n\n' : '') +
+              who + ' gets ' + v + ' on its next push (a few minutes). Its name, shows, messages and settings stay.',
+              { warn: !!hold, title: hold ? 'Wait: not the best moment' : (uid === '*' ? 'Update every bin?' : 'Update ' + who + '?'), ok: hold ? 'Update anyway' : 'Update', cancel: hold ? 'I will wait' : 'Not now' }).then(function (yes) {
+              if (yes) api('/api/admin/pico/target', { method: 'POST', body: { uid: uid, version: v } }).then(refreshEdges).catch(function (e) { pout(e.message, 'bad'); });
+            });
           };
         });
         Array.prototype.forEach.call(body.querySelectorAll('#pico [data-pico-stop]'), function (b) {
-          b.onclick = function () { api('/api/admin/pico/target', { method: 'POST', body: { uid: b.getAttribute('data-pico-stop'), version: null } }).then(function () { render(); }).catch(function (e) { pout(e.message, 'bad'); }); };
+          b.onclick = function () { api('/api/admin/pico/target', { method: 'POST', body: { uid: b.getAttribute('data-pico-stop'), version: null } }).then(refreshEdges).catch(function (e) { pout(e.message, 'bad'); }); };
         });
         var tb = body.querySelector('#alert-test');
         if (tb) tb.onclick = function () {
@@ -1644,8 +1690,10 @@
             out.innerHTML = (j.ok ? '<span class="good">delivered</span>' : '<span class="bad">not delivered: ' + esc(j.error || '?') + '</span>') + ' → ' + esc(j.target || 'no ALERT_URL');
           }).catch(function (e) { out.innerHTML = '<span class="bad">' + esc(e.message || String(e)) + '</span>'; }).then(function () { tb.disabled = false; });
         };
+        if (Math.abs(window.scrollY - scrollY0) > 2) window.scrollTo(0, scrollY0);       // the redraw must not move the page
       }).catch(fail);
-    });
+    }
+    if (tab === 'edges') every(60000, refreshEdges);
 
     else if (tab === 'sessions') every(30000, function () {
       api('/api/admin/sessions').then(function (j) {
@@ -1930,14 +1978,20 @@
         if ($('#clsteacher', body)) $('#clsteacher', body).onchange = function () { sel.teacher = this.value; sel.period = ''; say(''); draw(true); };
         if ($('#clsperiod', body)) $('#clsperiod', body).onchange = function () { sel.period = this.value; say(''); draw(true); };
         if ($('#clsrename', body)) $('#clsrename', body).onclick = function () {
-          var to = prompt('The new name for ' + sel.teacher + ':', sel.teacher);
-          if (to && to.trim() && to.trim() !== sel.teacher) { var name = to.trim(); post({ action: 'rename_teacher', from: sel.teacher, to: name }, function () { sel.teacher = name; draw(true); }); }
+          askText('The new name for ' + sel.teacher + ':', sel.teacher, { title: 'Rename the teacher', ok: 'Rename' }).then(function (to) {
+            if (to && to.trim() && to.trim() !== sel.teacher) { var name = to.trim(); post({ action: 'rename_teacher', from: sel.teacher, to: name }, function () { sel.teacher = name; draw(true); }); }
+          });
         };
         $('#clsadd', body).onclick = function () {
-          var t = prompt('Teacher:', sel.teacher || ''); if (!t || !t.trim()) return;
-          var p = prompt('Period (a number):', ''); if (p == null || !/^\d+$/.test(p.trim())) return;
-          sel = { teacher: t.trim(), period: Number(p) };
-          post({ action: 'save', rows: [{ teacher: sel.teacher, period: sel.period, grp: 1, team: '', bin: null }] });
+          askText('Which teacher?', sel.teacher || '', { title: 'A new class', ok: 'Next' }).then(function (t) {
+            if (!t || !t.trim()) return;
+            askText('Which period? (a number)', '', { title: 'A new class for ' + t.trim(), ok: 'Add the class' }).then(function (p) {
+              if (p == null) return;
+              if (!/^\d+$/.test(p.trim())) { tell('The period is a number, like 3.', { title: 'That is not a period' }); return; }
+              sel = { teacher: t.trim(), period: Number(p) };
+              post({ action: 'save', rows: [{ teacher: sel.teacher, period: sel.period, grp: 1, team: '', bin: null }] });
+            });
+          });
         };
         $('#clsfile', body).onchange = function () {
           var file = this.files[0]; if (!file) return;
@@ -1948,7 +2002,9 @@
             var c = { teacher: col(['teacher']), period: col(['period']), grp: col(['group', 'grp']), tbin: col(['teacher_bin', 'teachers_bin', 'tbin']), team: col(['team', 'team_name', 'group_name']), bin: col(['pico', 'pico_number', 'bin']) };
             if (c.teacher < 0 || c.period < 0 || c.grp < 0) { say('The file needs the columns teacher, period and group (then teacher_bin, team, pico).', true); return; }
             var out = rows.map(function (r) { var o = {}; Object.keys(c).forEach(function (k) { o[k] = c[k] >= 0 ? (r[c[k]] || '').trim() : ''; }); o.period = Number(o.period); o.grp = Number(o.grp); return o; });
-            if (out.length && confirm('Import ' + out.length + ' groups from ' + file.name + '? Groups already here are updated.')) post({ action: 'save', rows: out }, function () { say(out.length + ' groups imported.'); });
+            if (out.length) ask(out.length + ' groups from ' + file.name + '.\n\nGroups already here are updated; nothing is removed.', { title: 'Import these groups?', ok: 'Import' }).then(function (yes) {
+              if (yes) post({ action: 'save', rows: out }, function () { say(out.length + ' groups imported.'); });
+            });
           };
           rd.readAsText(file); this.value = '';
         };
@@ -1981,7 +2037,9 @@
           Array.prototype.forEach.call(body.querySelectorAll('.cls-del'), function (b) {
             b.onclick = function () {
               var g = Number(b.closest('tr').dataset.grp);
-              if (confirm('Remove group ' + g + ' from ' + sel.teacher + ', period ' + sel.period + '?')) post({ action: 'delete', teacher: sel.teacher, period: Number(sel.period), grp: g });
+              ask('Group ' + g + ' leaves ' + sel.teacher + ', period ' + sel.period + '. Its Pico is free for another group.', { title: 'Remove group ' + g + '?', ok: 'Remove it' }).then(function (yes) {
+                if (yes) post({ action: 'delete', teacher: sel.teacher, period: Number(sel.period), grp: g });
+              });
             };
           });
         }
@@ -2061,9 +2119,9 @@
             var id = b.dataset.id;
             if (b.dataset.act === 'reset') {
               api('/api/admin/teams/' + encodeURIComponent(id) + '/reset', { method: 'POST', body: {} }).then(function (j) { showPass([j], 'New passphrase'); }).catch(alertErr);
-            } else if (confirm('Disable "' + b.dataset.name + '"? Their passphrase stops working.')) {
-              api('/api/admin/teams/' + encodeURIComponent(id), { method: 'DELETE' }).then(render).catch(alertErr);
-            }
+            } else ask('Their passphrase stops working at once.', { title: 'Disable "' + b.dataset.name + '"?', ok: 'Disable', warn: true }).then(function (yes) {
+              if (yes) api('/api/admin/teams/' + encodeURIComponent(id), { method: 'DELETE' }).then(render).catch(alertErr);
+            });
           };
         });
         $('#newteam', body).onsubmit = function (ev) {
@@ -2088,7 +2146,7 @@
         wirePrint();
       }).catch(function (e) { body.innerHTML = '<div class="notice err">' + esc(e.message) + '</div>'; });
     }
-    function alertErr(e) { if (e.message !== 'not signed in') alert(e.message); }
+    function alertErr(e) { if (e.message !== 'not signed in') tell(e.message, { title: 'That did not work', warn: true }); }
     var lastCards = [];
     /* passphrases come back exactly once, so they go in a copyable block and on printable cards */
     function showPass(list, title) {
@@ -2254,6 +2312,56 @@
       return r.json();
     }).catch(function () { return { ok: true, role: 'local', local: true, offline: true }; });   // no API at all: behave like a Burrow and let polling complain
   }
+  /* A tab left open keeps running the page it loaded: after a deploy it shows the old page for as
+     long as it stays open (2026-12-07: the row colours and their flash "did not work" until a hard
+     refresh; the tab was older than the deploy). So the page asks every 2 minutes, and when the tab
+     comes back into view, whether its own script has changed (its ETag), and then says so and
+     reloads: at once when nobody is typing, else when the Reload button is pressed. */
+  var pageTag = null, pageStale = false;
+  function scriptTag() {
+    return fetch('/app.js', { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null; }).catch(function () { return null; });
+  }
+  function typing() {
+    var a = document.activeElement, t = a && a.tagName;
+    return !!a && (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || a.isContentEditable) && a.type !== 'button' && a.type !== 'submit';
+  }
+  function checkPage() {
+    if (pageStale) return;
+    scriptTag().then(function (tag) {
+      if (!tag) return;
+      if (pageTag === null) { pageTag = tag; return; }
+      if (tag === pageTag) return;
+      pageStale = true;
+      var bar = el('div', 'newpage');
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = 'This page has been updated. <button type="button" class="btn sm" id="newpage-go">Reload now</button> <span id="newpage-why"></span>';
+      document.body.appendChild(bar);
+      function reloadHere() {        // and come back to the same place on the page
+        try { sessionStorage.setItem('dash.scroll', JSON.stringify({ path: location.pathname, y: window.scrollY, at: Date.now() })); } catch (x) { }
+        location.reload();
+      }
+      $('#newpage-go', bar).onclick = reloadHere;
+      var left = 5;
+      (function tick() {
+        if (typing()) { $('#newpage-why', bar).textContent = 'It reloads by itself when you are done typing.'; setTimeout(tick, 2000); return; }
+        if (left <= 0) { reloadHere(); return; }
+        $('#newpage-why', bar).textContent = 'Reloading in ' + left + ' s…'; left--; setTimeout(tick, 1000);
+      })();
+    });
+  }
+  /* after such a reload: scroll back down once the page has filled in again (it fills in bit by bit) */
+  (function () {
+    var w = null;
+    try { w = JSON.parse(sessionStorage.getItem('dash.scroll') || 'null'); sessionStorage.removeItem('dash.scroll'); } catch (x) { }
+    if (!w || w.path !== location.pathname || !(w.y > 0) || Date.now() - w.at > 60000) return;
+    var tries = 0, iv = setInterval(function () {
+      var room = document.documentElement.scrollHeight - window.innerHeight;
+      if (room >= w.y || ++tries > 40) { window.scrollTo(0, Math.min(w.y, Math.max(0, room))); if (room >= w.y || tries > 40) clearInterval(iv); }
+    }, 250);
+  })();
+  checkPage();
+  setInterval(checkPage, 120000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkPage(); });
   whoami().then(function (me) {
     S.me = me; S.local = !!me.local;
     render();

@@ -389,6 +389,8 @@ textarea { width: 100%; min-height: 120px; }
 /* the Burrow cell of a bin whose Burrow is being updated or silent: not the moment to update that bin */
 .picotable td.pico-hold { background: var(--orange) !important; color: #fff; font-weight: 600; }
 .picotable td.pico-hold small { display: block; font-weight: 400; }
+/* "this page has been updated": a bar along the bottom, over everything */
+.newpage { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: var(--navy); color: #fff; padding: 10px 16px; text-align: center; box-shadow: 0 -2px 10px rgba(0,0,0,0.3); }
 .picolegend { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .picolegend .chip { border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--card); cursor: pointer; }
 .picolegend .chip:hover { border-color: var(--muted); }
@@ -397,3 +399,25 @@ textarea { width: 100%; min-height: 120px; }
 .picolegend .chip.pico-ok { background: var(--pico-ok); } .picolegend .chip.pico-one { background: var(--pico-one); }
 .picolegend .chip.pico-old { background: var(--pico-old); } .picolegend .chip.pico-fail { background: var(--pico-fail); }
 .picolegend .chip.pico-busy { background: var(--pico-busy); } .picolegend .chip.pico-silent { background: var(--pico-silent); }
+
+/* the site's own question box (app.js wormBox): a worm over a line of soil, then the question */
+dialog.wormbox { border: none; border-radius: 16px; padding: 0; max-width: min(460px, 92vw); width: 100%; background: var(--card); color: var(--text);
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35); border-top: 8px solid #8D5A3B; overflow: hidden; }
+dialog.wormbox.warn { border-top-color: var(--orange); }
+dialog.wormbox::backdrop { background: rgba(27, 20, 14, 0.55); }
+dialog.wormbox form { padding: 14px 22px 18px; margin: 0; }
+dialog.wormbox .wormart { display: block; width: 190px; height: 60px; margin: 2px auto 2px; overflow: visible; }
+dialog.wormbox .wormart .soil { stroke: #8D5A3B; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 7; fill: none; }
+dialog.wormbox .wormart .wbody { stroke: #E58A9C; stroke-width: 10; stroke-linecap: round; fill: none; }
+dialog.wormbox .wormart .whead { fill: #E58A9C; }
+dialog.wormbox .wormart .weye { fill: #3B2418; }
+dialog.wormbox .wormart .wsmile { stroke: #3B2418; stroke-width: 1.4; stroke-linecap: round; fill: none; }
+dialog.wormbox.warn .wormart .wsmile { d: path("M101 31 q4 -2.5 8 0"); }
+dialog.wormbox .wormart .wworm { animation: wormwiggle 1.6s ease-in-out infinite alternate; transform-origin: 60px 31px; }
+@keyframes wormwiggle { from { transform: translateX(-5px) scaleX(0.94); } to { transform: translateX(5px) scaleX(1.04); } }
+@media (prefers-reduced-motion: reduce) { dialog.wormbox .wormart .wworm { animation: none; } }
+dialog.wormbox h3 { margin: 4px 0 8px; text-align: center; font-size: 20px; }
+dialog.wormbox .wb-text p { margin: 0 0 10px; line-height: 1.45; }
+dialog.wormbox input[type=text] { width: 100%; box-sizing: border-box; margin: 2px 0 6px; }
+dialog.wormbox .wb-actions { display: flex; flex-direction: row-reverse; gap: 10px; margin-top: 12px; }
+dialog.wormbox .wb-actions .btn { min-width: 110px; }

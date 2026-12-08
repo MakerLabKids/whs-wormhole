@@ -73,7 +73,12 @@ window.Shows = (function () {
         f.arrayBuffer().then(function (buf) { return post({ name: name, pbm: b64(buf) }); });
       };
       Array.prototype.forEach.call(filesEl.querySelectorAll('[data-del]'), function (b) {
-        b.onclick = function () { if (confirm('Delete ' + b.getAttribute('data-del') + ' from this bin?')) post({ delete: b.getAttribute('data-del') }); };
+        b.onclick = function () {       // the site's own box where there is one (the website), the browser's elsewhere
+          var name = b.getAttribute('data-del');
+          var asked = window.Worm ? window.Worm.ask('It comes off the bin\'s screen and out of its playlist.', { title: 'Delete ' + name + '?', ok: 'Delete it' })
+            : Promise.resolve(confirm('Delete ' + name + ' from this bin?'));
+          asked.then(function (yes) { if (yes) post({ delete: name }); });
+        };
       });
       drawList();
     }
