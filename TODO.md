@@ -3,6 +3,14 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Deploy owed (2026-12-08, commit after 7b25290)
+- [ ] Human: `cd cloud/surface && npx wrangler d1 execute wormhole --remote --file schema.sql` FIRST (table
+      bin_parts, filled once from the chart history: without it every missing part still warns), then
+      `npx wrangler deploy`.
+- [ ] Next Pico release carries web/dash/msg.js (its boxes fall back to the browser's on the board): no hurry.
+- [ ] Bluetooth page boxes moved to the site's box: tested for syntax only (no BLE board in the rig). Try a
+      PIN and a rename on a real board before relying on it.
+
 ## Site down 2026-12-07 ~12:40-14:48 Eastern: D1's daily rows used up (free plan: 5 M read, 100 k written)
 Back at 14:48 when the human moved to Workers Paid; Surface code 5d9135f and schema.sql (six indexes)
 were deployed just before. What was measured afterwards: every uncached /api/now read every event of
