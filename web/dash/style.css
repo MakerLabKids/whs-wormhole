@@ -49,7 +49,14 @@ code, .mono { font-family: Consolas, Menlo, monospace; font-size: 0.92em; }
 /* ---- header ------------------------------------------------------------ */
 .top { background: var(--head-bg); color: var(--head-text); box-shadow: 0 2px 8px rgba(0,0,0,0.2);
        position: sticky; top: 0; z-index: 20; }
-.top .row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 8px 16px; }
+/* two lines that never re-wrap (a line that wrapped as numbers changed moved the whole page): too
+   long for a small screen, a line scrolls sideways instead */
+.top .row { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px 14px; padding: 8px 16px; min-height: 36px;
+            overflow-x: auto; overflow-y: hidden; scrollbar-width: none; white-space: nowrap; }
+.top .row::-webkit-scrollbar { display: none; }
+.top .row > * { flex-shrink: 0; }
+.top .row.row2nd { padding-top: 0; min-height: 28px; }
+.top .row .nav, .top .row .counts, .top .row .edges { flex-wrap: nowrap; }
 .brand { color: #FFF; font-weight: bold; font-size: 20px; text-decoration: none; letter-spacing: 0.5px;
          display: inline-flex; align-items: center; gap: 8px; }
 .brand .worm { font-size: 22px; }
@@ -95,7 +102,16 @@ a.devlink { color: inherit; text-decoration: underline dotted; }
 @keyframes pulse { 50% { opacity: 0.45; } }
 .clock { font-size: 13px; color: var(--head-dim); white-space: nowrap; }
 .clock b { color: #FFF; font-variant-numeric: tabular-nums; }
-.clock span { font-variant-numeric: tabular-nums; }
+.clock span { font-variant-numeric: tabular-nums; display: inline-block; min-width: 8.2ch; }
+.clock b { display: inline-block; min-width: 8ch; }
+.live span { display: inline-block; min-width: 7.5ch; }          /* "polling", "live", "connecting": one width */
+.edge, .count { font-variant-numeric: tabular-nums; }
+/* the top bar keeps its shape as the numbers change: each chip's parts in slots of a fixed width */
+.count { min-width: 3.4em; justify-content: center; box-sizing: border-box; }
+.edge .clk { display: inline-block; min-width: 3.2ch; }
+.edge .cloud { display: inline-block; min-width: 7.4ch; }
+/* an age that ticks: fixed-width figures in a slot as wide as "00 min ago" */
+.agefix { display: inline-block; min-width: 10ch; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .whoami { font-size: 13px; color: var(--head-dim); }
 .whoami b { color: #FFF; }
 .whoami button { background: none; border: 1px solid rgba(255,255,255,0.3); color: #FFF; border-radius: 6px;
@@ -212,7 +228,11 @@ body.projector .tile .rd .v.two { font-size: 19px; }
 .rd .v.bad, .rd .v .bad { color: var(--alarm); }
 .rd .v.meh, .rd .v .meh { color: #B2561A; }
 @media (prefers-color-scheme: dark) { .rd .v.meh { color: #F4A86E; } }
-.tile .foot { margin-top: 8px; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+/* one line, three fixed slots: parts | how it reaches us (cut with "…" when long; the whole of it on hover) | age */
+.tile .foot { margin-top: 8px; font-size: 11.5px; color: var(--muted); display: grid; grid-template-columns: auto minmax(0, 1fr) 10.5ch; column-gap: 8px; white-space: nowrap; align-items: baseline; }
+.tile .foot .via { overflow: hidden; text-overflow: ellipsis; text-align: center; grid-column: 2; }
+.tile .foot .parts { grid-column: 1; }
+.tile .foot .age { grid-column: 3; margin: 0; min-width: 0; width: 100%; box-sizing: border-box; }
 .tile .foot .parts.bad { color: var(--alarm); font-weight: bold; }
 .tile.dropped { outline: 2px dashed var(--alarm); outline-offset: -2px; }
 .tile.dropped .age { color: var(--alarm); font-weight: bold; }

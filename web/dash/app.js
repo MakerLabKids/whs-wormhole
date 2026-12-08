@@ -56,6 +56,17 @@
     var s = Math.max(0, nowS() - ts);
     return s < 100 ? (s < 10 ? '0' : '') + s + ' s ago' : ago(ts);
   }
+  /* An age that ticks on the page, always the same width: two figures ("07 s ago", "12 min ago",
+     "03 h ago"), in fixed-width digits; set in a slot as wide as the longest. Text that ticked in
+     plain words ("19 s ago" -> "1 min ago") grew and shrank, wrapped, and moved the page. */
+  function agoFixed(ts) {
+    if (!isNum(ts)) return 'never';
+    var s = Math.max(0, nowS() - ts), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (s < 60) return two(s) + ' s ago';
+    if (s < 3600) return two(Math.floor(s / 60)) + ' min ago';
+    if (s < 86400) return two(Math.floor(s / 3600)) + ' h ago';
+    return two(Math.min(99, Math.floor(s / 86400))) + ' d ago';
+  }
   function ago(ts) {
     if (!isNum(ts)) return 'never';
     var s = nowS() - ts;
@@ -160,7 +171,7 @@
   function statusWhy(e, now) {
     now = now || nowS();
     if (e.stale || !isNum(e.ts)) return 'no reading yet';
-    if (now - e.ts > STALE_S) return 'last reading ' + ago(e.ts) + ' ago';
+    if (now - e.ts > STALE_S) return 'last reading ' + ago(e.ts);
     var d = e.d || {}, t = airOf(d).t, why = [];
     if (isNum(t)) {
       if (t > 30) why.push('air temp ' + f1(t) + ' °C, above 30 (alarm)');
@@ -353,8 +364,9 @@
           (e.cloud_ok === false ? '\n• it cannot reach the website right now' : '')) + '"' + (staff ? ' data-tip-foot="Click for this Burrow on the Devices page."' : '') + '>' +
         '<i></i>' + esc(e.edge || name) + ' <span class="muted">R' + esc(e.room) + '</span>' +
         ' <span class="clk ' + esc(clk) + '">' + esc(clk) + '</span>' +
-        ' <span class="cloud ' + (cloud ? 'ok' : '') + '">' + (cloud ? 'cloud ok' : (S.local ? 'no cloud' : '')) + '</span>' +
-        (isNum(e.castings) ? ' <span class="muted">' + e.castings + (e.unverified ? '/' + e.unverified + '!' : '') + '</span>' : '') + '</span>';
+        ' <span class="cloud ' + (cloud ? 'ok' : '') + '">' + (cloud ? 'cloud ok' : (S.local ? 'no cloud' : '')) + '</span></span>';
+      /* (the count of readings kept, and how many are not yet confirmed, came and went on the chip and
+         moved the bar: they are in the chip's hover card instead) */
     }).join('');
     if (!eg.onclick) {
       eg.onclick = function (ev) { var a = ev.target.closest ? ev.target.closest('[data-goto]') : null; if (a) { tipHide(); navigate(a.getAttribute('data-goto')); } };
@@ -560,8 +572,9 @@
       '<div class="readings">' + rd + '</div>' +
       '<div class="foot"><span class="parts hf ' + (p.total && p.ok < p.total ? 'bad' : '') + '" data-f="missing" data-tip-title="Parts: ' + (p.total ? p.ok + ' of ' + p.total + ' answering' : 'none reported') + '" data-tip="' + esc(partsTip(d, e.uid) || 'The board has not said which parts it has.') + '">' +
       (p.total ? 'parts ' + p.ok + '/' + p.total : 'parts –') + '</span>' +
-      '<span title="Wi-Fi mode · Burrow · signal">' + (d.mode ? esc(d.mode) + ' · ' : '') + mark('burrow', esc(e.edge || '–')) + (isNum(d.rssi) ? ' ' + mark('rssi', d.rssi + ' dBm') : '') + '</span>' +
-      '<span class="age hf" data-f="since" data-ts="' + (e.ts || 0) + '">' + ago(e.ts) + '</span></div>';
+      '<span class="via" data-tip-title="How it reaches the website" data-tip="' + esc((d.mode ? 'Wi-Fi: ' + d.mode + ' (joined: on a Burrow\'s network; ap: its own hotspot)\n' : '') + '• through ' + (e.edge || 'no Burrow') + (isNum(d.rssi) ? '\n• signal ' + d.rssi + ' dBm (above -60 strong, below -75 weak)' : '')) + '">' +
+        (d.mode ? esc(d.mode) + ' · ' : '') + mark('burrow', esc(e.edge || '–')) + (isNum(d.rssi) ? ' ' + mark('rssi', d.rssi + ' dBm') : '') + '</span>' +
+      '<span class="age hf agefix" data-f="since" data-ts="' + (e.ts || 0) + '">' + agoFixed(e.ts) + '</span></div>';
   }
 
   var SKINS = [['', 'Standard wall'], ['deck', 'Skin: Flight Deck'], ['bin', 'Skin: The Living Bin'], ['board', 'Skin: The Leaderboard'],
@@ -1014,7 +1027,7 @@
         var e = S.bins[uid]; if (!e) return;
         var st = statusOf(e, now);
         if (!tiles[uid].a.classList.contains(st)) { tiles[uid].sig = null; }
-        var age = tiles[uid].a.querySelector('.age'); if (age) age.textContent = ago(e.ts);
+        var age = tiles[uid].a.querySelector('.age'); if (age) age.textContent = agoFixed(e.ts);
       });
       draw();
     }, 10000);
@@ -1117,7 +1130,7 @@
       var d = (e && e.d) || {};
       head.innerHTML = '<div><div class="team">' + esc(name) + '</div><div class="meta">Period ' + esc(per != null ? per : '?') + ' · Bin ' + esc(bn != null ? bn : '?') +
         ' · Room ' + esc(room != null ? room : '?') + ' · <span class="mono">' + esc(uid) + '</span>' + (d.name && d.name !== name ? ' · ' + esc(d.name) : '') + '</div>' +
-        '<div class="meta"><span class="lamp tile-' + st + '" title="' + (e ? esc(statusWhy(e)) : '') + '">' + STATUS_LABEL[st] + '</span> · last reading ' + (e ? ago(e.ts) + ' (' + clock(e.ts) + ', clock ' + esc(e.clk || '?') + ')' : 'none yet') +
+        '<div class="meta"><span class="lamp tile-' + st + '" title="' + (e ? esc(statusWhy(e)) : '') + '">' + STATUS_LABEL[st] + '</span> · last reading ' + (e ? '<span class="agefix">' + agoFixed(e.ts) + '</span> (' + clock(e.ts) + ', clock ' + esc(e.clk || '?') + ')' : 'none yet') +
         (d.ip ? ' · <span class="mono">' + esc(d.ip) + '</span>' : '') + (isNum(d.rssi) ? ' · ' + d.rssi + ' dBm' : '') + '</div></div>' +
         '<div class="nowrow">' + [['air temp', airOf(d).t, '°C'], ['air humidity', airOf(d).h, '%'], ['air pressure', isNum(airOf(d).p) ? Math.round(airOf(d).p) : null, ' hPa'], ['room temp', airOf(d).room, '°C'], ['soil moisture 1', d.moist1_pct, '%'], ['soil moisture 2', d.moist2_pct, '%'],
           ['soil temp', Array.isArray(d.probe_temps_c) ? d.probe_temps_c.filter(isNum).map(function (x) { return f1(x); }).join(' · ') : null, '°C'],
