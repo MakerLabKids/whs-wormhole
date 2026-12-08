@@ -21,7 +21,7 @@ per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334
       3. Devices, rollout, the human's rule (2 or 3 Burrows, then the bins, one Burrow kept on the old code
          as a fallback): burrow2 and burrow3 first (no bins on them: they prove the build), then burrow0
          (about 13 bins); LEAVE burrow1 (about 33 bins) on the old code. Read each card's "tunnel" line.
-      4. Pico release 3b3d50c (picolab 0.2.9: stuck buffers drain, no "show lost" line): bin 67 first; its
+      4. Pico release aaaa330 (picolab 0.2.10: stuck buffers drain, no "show lost" line; NOT 3b3d50c: its picolab.py is over the boards' 110 KB fetch limit and no board can take it): bin 67 first; its
          "buffered 22" should fall to 0 within a few minutes; then every bin.
       5. burrow1 last, once the bins have been steady for a while.
 - [ ] Human: Admin, Stats, "What the database costs" on 12-08: which requests read and write the rows.
