@@ -32,6 +32,21 @@
   table.names { border-collapse: collapse; font-size: 14px; }
   table.names td { padding: 3px 12px 3px 0; }
   pre.list { background: #1E293B; color: #E2E8F0; padding: 10px 14px; border-radius: 8px; font-size: 14px; overflow-x: auto; }
+  .board { display: inline-block; padding: 14px; background: #0B3D2E; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.25); max-width: 100%; }
+  .board .oled { border: 4px solid #111; border-radius: 3px; }
+  .simrow { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .simrow .controls { flex: 1; min-width: 240px; }
+  .simrow textarea { font: 14px ui-monospace, monospace; width: 100%; max-width: 22em; height: 7.5em; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .simrow input[type=text] { width: 100%; max-width: 22em; }
+  .phase { font-size: 14px; font-weight: 600; color: var(--navy); margin-top: 6px; }
+  .ai-only { border-left: 5px solid #7C5CBF; background: #F5F1FC; border-radius: 8px; padding: 10px 14px; margin: 12px 0; font-size: 14px; }
+  .ai-only summary { cursor: pointer; font-weight: 700; color: #4B2E83; }
+  .ai-only pre { white-space: pre-wrap; }
+  .aibar { font-size: 13px; color: var(--gray); margin: 6px 0 14px 0; }
+  .aibar button { font-size: 13px; padding: 4px 10px; background: #7C5CBF; }
+  body.noai .ai-only { display: none; }
+  body.noai-locked .aibar { display: none; }
+  .break { background: #FFF7E0; border-left: 5px solid #E8A33D; border-radius: 8px; padding: 10px 14px; font-size: 15px; margin: 12px 0; }
 </style>
 </head>
 <body>
@@ -52,6 +67,12 @@
      drawing; a <b>video</b> is a stack of drawings played fast, like a flip book. You draw it, this
      page turns it into a <b>show file</b>, and you put that file on the bin.</p>
 
+  <div class="break"><b>Over the break?</b> Everything up to step 3 works at home, in any browser, with nothing to
+     install: draw your show, turn it into a show file, and <a href="#sim-h">watch it play on a simulated bin screen</a>
+     exactly as the bin will play it. Then send it to your bin from the website (signed in, your bin's page,
+     <b>Shows on the screen</b>), or bring the file in when school starts.</div>
+  <div class="aibar">Some boxes on this page show how an AI helper could help: they are optional.
+     <button type="button" id="ai-toggle">Hide the AI tips</button></div>
   <div class="note"><b>The screen is tiny and only black and white.</b> It is 128 dots wide and 64
      tall, and every dot is either lit or dark. No colors, no grey. Bold shapes and thick lines
      look best; one-dot details can vanish. Plan for that and your show will look great.</div>
@@ -78,6 +99,15 @@
        Text: the screen's own letters are 8 dots tall, so any letters smaller than that will be
        hard to read.</p>
   </div></div>
+  <details class="ai-only"><summary>Optional: ask an AI for ideas (not for the drawing)</summary>
+    <p>An AI chat can help you plan, while you do the drawing. Try asking:</p>
+    <pre class="list">I am drawing a short animation for a tiny black-and-white screen, 128 by 64 dots,
+about 10 frames. It is for our class's worm compost bin. Give me five ideas with
+bold shapes that read well at that size, and for one of them, describe what
+changes in each frame.</pre>
+    <p>Check with your teacher before using an AI, and never put your name, your school or a photo of
+       anyone into one.</p>
+  </details>
   <div class="step"><div class="n">4</div><div class="body">
     <h3>A video? Add frames</h3>
     <p>The <b>frames</b> are down the left side. Click <b>Add new frame</b> (or the copy icon on a frame
@@ -125,6 +155,27 @@
     <div class="stat">The name is what you write in <code class="f">shows.txt</code>. Letters, numbers and dashes only.</div>
   </div>
 
+  <h2 id="sim-h">See it on your bin's screen</h2>
+  <p>This is your bin's screen, dot for dot, on the bin's own timing: its name and readings for as many seconds as
+     your bin keeps them up, the line that scrolls across the top, then <b>your show</b>, then the readings again.
+     It uses the drawing from step 2 (or the sample worm). Change the name and the rows to your own and watch.</p>
+  <div class="tool simrow">
+    <div class="board"><canvas class="oled" id="sim" width="512" height="256"></canvas>
+      <div class="phase" id="sim-phase" style="color:#CFE8D8">readings</div></div>
+    <div class="controls">
+      <div class="row"><label>Your bin's name (up to 16 letters fit)<br><input type="text" id="sim-name" value="My Bin" maxlength="40"></label></div>
+      <div class="row"><label>The readings, one per line (16 letters each)<br><textarea id="sim-rows" spellcheck="false">SOIL: 21.3C
+MOIST: 62%
+DIST: 118 mm
+FAN: off 48%</textarea></label></div>
+      <div class="row"><label>The line that scrolls past<br><input type="text" id="sim-marquee" value="Woodstock High School and Maker Lab Kids - Vermiculture PBL by:"></label></div>
+      <div class="row"><label>Seconds of readings <input type="range" id="sim-data" min="5" max="60" value="20"> <span id="sim-datav">20</span> s</label></div>
+      <div class="row"><button type="button" id="sim-skip">Skip to my show</button> <button type="button" id="sim-restart">From the start</button></div>
+    </div>
+  </div>
+  <div class="note">What you type here only changes this preview. To change the real screen, see
+     <a href="#mine-h">Make the readings screen your own</a> below.</div>
+
   <h2>3. Put it on your bin</h2>
   <div class="step"><div class="n">1</div><div class="body">
     <h3>Plug the bin's Pico into the computer and open Viper IDE</h3>
@@ -165,6 +216,40 @@ Worm Party</pre>
                        <tr><td>Compost</td><td>Hello Worm</td><td>Worm Lab</td><td>Conga</td><td>Worm Radar</td></tr></table>
   <p>Restart the bin after changing <code class="f">shows.txt</code>.</p>
 
+  <h2 id="mine-h">Make the readings screen your own</h2>
+  <p>Between shows, the screen shows your bin's name on top and its readings underneath. Some of it you can
+     change with a click, some with a little code.</p>
+  <h3>With clicks: the bin's Settings</h3>
+  <p>Open your bin's own page (the website's page for your bin links to it), then
+     <b>Settings</b>, group <b>Screen</b>. You need the bin's PIN. The bin restarts to use a new setting, and code
+     updates over Wi-Fi never undo your settings.</p>
+  <table class="names">
+    <tr><td><code class="f">MARQUEE</code></td><td>the line that scrolls across the top (empty: none)</td></tr>
+    <tr><td><code class="f">DATA_S</code></td><td>seconds of readings between shows</td></tr>
+    <tr><td><code class="f">PAGE_SEC_SENSOR</code></td><td>seconds per page when there are more readings than fit</td></tr>
+    <tr><td><code class="f">WORM_SHOWS</code></td><td>play the shows at all</td></tr>
+  </table>
+  <p>Your bin's name comes from your team's name: your teacher sets it on the website.</p>
+  <h3>With code: what each reading says</h3>
+  <p>The words on each row come from the function <code class="f">screen_rows</code> in your bin's
+     <code class="f">main.py</code>. Open it in Viper IDE (the cable, as in step 3), find a line like this one:</p>
+  <pre class="list">rows.append(("SOIL: %s" % ("fault!" if temps[0] is None else "%.1fC" % temps[0]), "sensor"))</pre>
+  <p>and change what it says. For example, the soil in Fahrenheit:</p>
+  <pre class="list">rows.append(("SOIL: %s" % ("fault!" if temps[0] is None else "%.0fF" % (temps[0] * 9 / 5 + 32)), "sensor"))</pre>
+  <p>A row holds 16 letters; anything longer is cut off. Try your new rows in the simulator above first: type
+     what your code will print, one per line, and check it fits. Then save, press <b>Ctrl+D</b> to restart, and
+     look at the real screen. If the bin stops with an error, Viper's terminal shows the line: fix it or undo
+     your change.</p>
+  <details class="ai-only"><summary>Optional: ask an AI to explain or change the code</summary>
+    <p>Paste the <code class="f">screen_rows</code> function into an AI chat and ask:</p>
+    <pre class="list">This MicroPython function makes the rows on a 16-character-wide screen.
+Explain what each part does in simple words. Then change only the soil row
+so it shows Fahrenheit instead of Celsius, and keep every row 16 characters
+or shorter.</pre>
+    <p>Read what it gives back before you use it: you are the one who has to understand your bin's code.
+       Change one thing at a time and test it.</p>
+  </details>
+
   <h2>Inside a show file</h2>
   <p>A show file is a <b>PBM</b> ("portable bitmap"), one of the oldest and simplest picture formats
      there is, so you could even make one with code. One frame is a few words of text and then the
@@ -178,6 +263,16 @@ Worm Party</pre>
      and its size. Without notes, a video plays 10 frames a second and a picture stays up 4 seconds.
      Each full-screen frame is 1 KB, so a 100-frame video is 100 KB; keep a team's whole
      <code class="f">shows</code> folder under about 500 KB so the bin keeps room for its readings.</p>
+  <details class="ai-only"><summary>Optional: make a show with code (and an AI to help)</summary>
+    <p>Because a show file is so simple, a short Python program on a computer can write one: a bouncing ball, a
+       growing plant, your bin's readings as a bar chart. Ask an AI:</p>
+    <pre class="list">Write a short Python 3 program (no extra libraries) that makes a PBM file
+"bounce.pbm": 20 frames, each "P4", then the width and height 128 64, then
+1024 bytes of dots, 8 to a byte, left to right, top row first, 1 = lit.
+Put "# fps 10" after "P4" on the first frame only. Draw a filled circle,
+8 dots across, bouncing from the left side to the right side.</pre>
+    <p>Run it, then pick <code class="f">bounce.pbm</code> in step 2 to preview it and watch it in the simulator.</p>
+  </details>
   <div class="note"><b>No cable? Send it over Wi-Fi.</b> Sign in on
      <a class="ext" href="https://whs.makerlabkids.com">whs.makerlabkids.com</a>, open your bin's page, and use
      <b>Shows on the screen</b>: add the .pbm you downloaded, untick or reorder what plays, Save. The bin
@@ -185,6 +280,8 @@ Worm Party</pre>
      that way and ones copied with the cable live side by side; the website only ever removes its own.</div>
 </div>
 
+<script src="screenkit.js"></script>
+<script src="screensim.js"></script>
 <script>
 // The converter: everything happens in this page; nothing is uploaded anywhere.
 const W = 128, H = 64, MAX_FRAMES = 100;
@@ -444,6 +541,40 @@ $("fromPiskel").addEventListener("click", () => {
 $("file").addEventListener("change", (e) => e.target.files[0] && load(e.target.files[0]));
 $("sample").addEventListener("click", sample);
 for (const id of ["mode", "cut", "dither", "fps", "hold", "name"]) $(id).addEventListener("input", refresh);
+
+// ---- the simulator: the bin's own cycle with this drawing as its show (docs/screensim.js)
+let sim = null, simStart = 0, simRaf = 0;
+function simBuild(keepTime) {
+  const rows = $("sim-rows").value.split("\n").map((r) => r.replace(/\s+$/, "")).filter((r) => r.length).slice(0, 6);
+  const show = out.length ? { frames: out, w: ow, h: oh, fps: +$("fps").value, holdMs: +$("hold").value * 100 } : null;
+  sim = ScreenSim({ name: $("sim-name").value || "My Bin", rows, marquee: $("sim-marquee").value, dataS: +$("sim-data").value, show });
+  $("sim-datav").textContent = $("sim-data").value;
+  if (!keepTime) simStart = performance.now();
+}
+function simLoop() {
+  cancelAnimationFrame(simRaf);
+  const t = performance.now() - simStart, ph = sim.phaseAt(t);
+  ScreenSim.paint($("sim"), sim.frameAt(t));
+  $("sim-phase").textContent = ph === "show" ? "your show" : ph === "marquee" ? "readings (the line scrolls past)" :
+    "readings: " + Math.max(0, Math.ceil((sim.readMs - (t % sim.round)) / 1000)) + " s until " + (out.length ? "your show" : "the next round");
+  simRaf = requestAnimationFrame(simLoop);
+}
+for (const id of ["sim-name", "sim-rows", "sim-marquee", "sim-data", "mode", "cut", "dither", "fps", "hold"]) $(id).addEventListener("input", () => simBuild(true));
+$("sim-skip").addEventListener("click", () => { simBuild(true); simStart = performance.now() - sim.readMs; });
+$("sim-restart").addEventListener("click", () => simBuild(false));
+const refreshBase = refresh;
+refresh = function () { refreshBase(); simBuild(true); };     // a new drawing goes straight into the simulator
+simBuild(false); simLoop();
+
+// ---- the AI tips: optional. One click hides them (remembered); a link with ?ai=off hides them with no way back
+(function () {
+  const locked = /[?&]ai=off\b/.test(location.search);
+  let off = locked; try { off = off || localStorage.getItem("shows.ai") === "off"; } catch (e) { }
+  const set = (v) => { document.body.classList.toggle("noai", v); $("ai-toggle").textContent = v ? "Show the AI tips" : "Hide the AI tips"; };
+  document.body.classList.toggle("noai-locked", locked);
+  set(off);
+  $("ai-toggle").addEventListener("click", () => { off = !off; set(off); try { localStorage.setItem("shows.ai", off ? "off" : "on"); } catch (e) { } });
+})();
 </script>
 </body>
 </html>
