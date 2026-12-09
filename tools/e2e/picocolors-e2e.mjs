@@ -19,7 +19,10 @@ const releases = [
 let step = 0;
 const posts = [];
 const b = (bin, code, more = {}) => ({ uid: 'u' + bin, name: 'Bin ' + bin, bin, ts: T() - 20, edge: 'burrow1', code, trial: false, error: null, ...more });
-const pico = () => ({ ok: true, releases, targets: step === 0 ? [{ uid: 'u35', version: 'ccc3333' }] : [{ uid: 'u35', version: 'ccc3333' }, { uid: 'u32', version: 'ccc3333' }],
+// step 2: every bin asked for ccc3333 at 200; bin 31's own (bbb2222, at 100) is older, so every bin's wins
+// (it used to win for good: "Update every bin" passed such a bin by); bin 37's own (at 300) is newer and wins
+const pico = () => ({ ok: true, releases, targets: step === 0 ? [{ uid: 'u35', version: 'ccc3333' }] : step === 1 ? [{ uid: 'u35', version: 'ccc3333' }, { uid: 'u32', version: 'ccc3333' }]
+    : [{ uid: '*', version: 'ccc3333', set_at: 200 }, { uid: 'u31', version: 'bbb2222', set_at: 100 }, { uid: 'u37', version: 'bbb2222', set_at: 300 }],
   bins: [
     b(30, 'ccc3333', { edge: 'burrow0' }),                                // newest: white; its Burrow is being updated
     b(38, 'ccc3333', { edge: 'burrow3' }),                                // its Burrow has not reported for 15 min
@@ -163,6 +166,14 @@ await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/picocolor
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
 await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
 ok('no flash when nothing changed', Object.values(await rows()).every((x) => !x.flash));
+// the newest instruction wins
+step = 2;
+await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
+await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
+const want = await page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[0].textContent,
+  tr.cells[4].textContent.trim() + (tr.querySelector('[data-pico-stop]') ? ' stop' : '')])));
+ok('a bin\'s own target older than every bin\'s: it gets every bin\'s, and no stop of its own', want[31] === 'ccc3333' && want[33] === 'ccc3333', JSON.stringify(want));
+ok('its own target set after every bin\'s: its own, with its stop', want[37] === 'bbb2222 stop', want[37]);
 
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await browser.close(); srv.close();

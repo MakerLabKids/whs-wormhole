@@ -168,6 +168,16 @@ export function changedFiles(target, base) {
   return diff.length ? diff : target.filter((f) => f.path === "main.py");
 }
 
+// The release a bin should run, from {uid|"*": {version, set_at}}: the newest instruction wins. Its
+// own target (Update this bin) only when set after the one for every bin; an older one of its own
+// used to win for good, and "Update every bin" passed such a bin by without a word (2026-12-09).
+// The Devices page (web/dash/app.js) follows the same rule.
+export function targetFor(targets, uid) {
+  const own = targets[uid], all = targets["*"];
+  if (own && (!all || (own.set_at || 0) > (all.set_at || 0))) return own.version;
+  return all ? all.version : null;
+}
+
 // For a snapshot reply: the bins in THIS snapshot that should run another release, each with the
 // files it needs. Only the changed files travel: an update is quicker, and the reply to a board's
 // push stays small (the boards flashed 2026-12-01 read at most about 2.5 KB of reply, which a
@@ -176,10 +186,10 @@ export async function pendingCode(env, bins) {
   const uids = Object.keys(bins || {});
   if (!uids.length) return [];
   const targets = {};
-  for (const t of (await env.DB.prepare("SELECT uid, version FROM pico_targets").all()).results) targets[t.uid] = t.version;
+  for (const t of (await env.DB.prepare("SELECT uid, version, set_at FROM pico_targets").all()).results) targets[t.uid] = t;
   const want = {};
   for (const uid of uids) {
-    const v = targets[uid] || targets["*"];
+    const v = targetFor(targets, uid);
     const d = bins[uid]?.d || {};
     if (!v || d.code === v) continue;
     if (typeof d.code_error === "string" && d.code_error.startsWith(v + ":")) continue;   // it failed there: not again

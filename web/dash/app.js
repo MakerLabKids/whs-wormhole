@@ -1851,8 +1851,10 @@
     var real = rel.filter(function (r) { return r.created_by !== 'baseline' && live[r.version]; }).map(function (r) { return r.version; });
     var now = nowS(), rows = '', counts = {}, seenNow = {}, busy = burrowsBusy(rollout, edges, now);
     (j.bins || []).forEach(function (b) {
-      var want = tg[b.uid] || star || '';
-      var ps = picoState(b, want, real, now), behind = real.indexOf(b.code), askedAt = tg[b.uid] ? tgAt[b.uid] : starAt;
+      // the newest instruction wins (as the Surface's targetFor): its own target only if set after every bin's
+      var own = tg[b.uid] && (!star || (tgAt[b.uid] || 0) > (starAt || 0));
+      var want = (own ? tg[b.uid] : star) || '';
+      var ps = picoState(b, want, real, now), behind = real.indexOf(b.code), askedAt = own ? tgAt[b.uid] : starAt;
       counts[ps] = (counts[ps] || 0) + 1;
       var was = picoWas[b.uid]; seenNow[b.uid] = ps;
       var state = ps === 'fail' ? '<span class="bad">rolled back: ' + esc(b.error) + '</span>'
@@ -1867,7 +1869,7 @@
         '<td' + (busy[b.edge] ? ' class="pico-hold" title="' + esc(b.edge + ' is ' + busy[b.edge] + ': wait before updating this bin') + '"' : '') + ' data-burrow="' + esc(b.edge || '') + '">' + (b.edge ? devLink(b.edge) : '–') +
         (busy[b.edge] ? ' <small>' + esc(busy[b.edge]) + '</small>' : '') + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
         '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '"' + (busy[b.edge] ? ' data-hold="' + esc(b.edge + ' is ' + busy[b.edge]) + '"' : '') + '>Update</button>' : '') +
-        (tg[b.uid] ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
+        (own ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
     });
     picoWas = seenNow;
     if (picoFilter && !picoInvert && !counts[picoFilter]) picoFilter = '';        // nothing left in that state: show all again
