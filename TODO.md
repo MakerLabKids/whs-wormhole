@@ -3,6 +3,17 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Pico code compiled ahead (2026-12-09): two releases, in this order
+- [ ] Burrows: the commit "Pico code compiled ahead, step 1" (99e3c31) or later on 2-3 Burrows, one held
+      back (it just drops a release with compiled files whole: its bins wait, nothing breaks).
+- [ ] Surface: `npx wrangler deploy` (accepts .mpy, refuses a stale one).
+- [ ] Release A, from 99e3c31 (also carries the power-on screens below): bin 67, then every bin. It teaches
+      the boards' updater about compiled files; a board on today's updater would refuse release B whole.
+- [ ] When every bin reports 99e3c31: release B, from the commit "step 2" (package.json lists
+      the .mpy files). Bin 67 first: it should come up and say "up to date"; then every bin.
+- From now on: after ANY change to lib/*.py run `python3 tools/build-mpy.py` and commit build/mpy with it
+  (`--check` says if it is stale; the Surface refuses a release whose .mpy is stale, so nothing bad ships).
+
 ## Bins' power-on screens (2026-12-08): Pico release owed
 - [ ] Admin, Devices, Update the Bins' code: make a release from the commit "picolab 0.2.11: power-on..."
       (lib/picolab.py and lib/wormshow.py only, main.py untouched); bin 67 first, then the rest.
