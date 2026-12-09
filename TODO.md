@@ -7,6 +7,11 @@ record of what got done.
 Done: Surface deployed (checked live 2026-12-09: no PIN in /api/now, papers and Devices fix served);
 release A (694fc6b) runs on 39 of 40 bins.
 - [ ] Change the teacher PINs: anyone could read them in /api/now until the deploy.
+- [ ] `npx wrangler deploy` for 6307db3: "Update every bin" reaches bins that were once updated on their
+      own (the newest instruction wins). Until then, a bin that ignores "every bin" needs its own click.
+- [ ] Bin 68 runs aaaa330 and refused fdeb6a6 (its updater does not know compiled files): give it
+      694fc6b on its own first, then fdeb6a6. It is short of memory after 40 h up (buffer file unreadable
+      every minute): a power cycle before is wise.
 - [ ] Release B, from fdeb6a6 ("Release B: the worm bin runs its library compiled..."): bin 67 first
       (it should come up and say "up to date"), then every bin. Burrows pass compiled files on from
       99e3c31; bins behind a Burrow on older code just wait for it.
