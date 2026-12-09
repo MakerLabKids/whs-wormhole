@@ -13,9 +13,6 @@ release A (694fc6b) runs on 39 of 40 bins.
 - [ ] Release f0c950d (picolab 0.2.12): a restarted bin goes back to the access point that worked, leaves
       a dead one after 90 s (was 300), and logs which access point and why a push failed. Bin 67 first.
 - [ ] Bin 62 runs aaaa330 (its updater does not know compiled files): 694fc6b on its own first, then the newest.
-- [ ] Bin 68 runs aaaa330 and refused fdeb6a6 (its updater does not know compiled files): give it
-      694fc6b on its own first, then fdeb6a6. It is short of memory after 40 h up (buffer file unreadable
-      every minute): a power cycle before is wise.
 - [ ] Release B, from fdeb6a6 ("Release B: the worm bin runs its library compiled..."): bin 67 first
       (it should come up and say "up to date"), then every bin. Burrows pass compiled files on from
       99e3c31; bins behind a Burrow on older code just wait for it.
