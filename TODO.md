@@ -10,8 +10,9 @@ release A (694fc6b) runs on 39 of 40 bins.
 - [ ] `npx wrangler deploy` for 6307db3: "Update every bin" reaches bins that were once updated on their
       own (the newest instruction wins). Until then, a bin that ignores "every bin" needs its own click.
       Same deploy (a051db9): Devices table filters and sorts by every column; Update selected / Update shown.
-- [ ] Release f0c950d (picolab 0.2.12): a restarted bin goes back to the access point that worked, leaves
-      a dead one after 90 s (was 300), and logs which access point and why a push failed. Bin 67 first.
+- [ ] Release 2f2adf9 (picolab 0.2.13): a join takes an address from the network it lands on (a bin kept its
+      old subnet after a restart onto the other access point: the slow bins). Bin 67 first. Then a restart
+      of any bin should be heard within a minute.
 - [ ] Bin 62 runs aaaa330 (its updater does not know compiled files): 694fc6b on its own first, then the newest.
 - [ ] Release B, from fdeb6a6 ("Release B: the worm bin runs its library compiled..."): bin 67 first
       (it should come up and say "up to date"), then every bin. Burrows pass compiled files on from
