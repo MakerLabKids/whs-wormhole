@@ -3,36 +3,18 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
-## 2026-12-09: what the next `npx wrangler deploy` (cloud/surface) brings
-- The teacher's PIN no longer shown in the open /api/now (it was: every bin's, to anyone). Deploy soon.
-- Devices: a release makes bins "behind" only once it runs on some bin.
-- Newspapers: what changed today (fed, lid lifted, warm hand, compost warmth, moisture soaking in or drying,
-  barometer) and a Weather Desk box, from the bins' real week; more lines from two helpers, reviewed.
-- Surface accepts compiled Pico code (.mpy) and refuses a stale one.
-- (Website docs/ go live by themselves: the Make-your-own-show page now has the bin-screen simulator.)
-
-## Pico code compiled ahead (2026-12-09): two releases, in this order
-- [ ] Burrows: 99e3c31 or later (the PIN fix too: the newest) on 2-3 Burrows, one held
-      back (it just drops a release with compiled files whole: its bins wait, nothing breaks).
-- [ ] Surface: `npx wrangler deploy` (accepts .mpy, refuses a stale one).
-- [ ] Release A, from the commit "Teacher's PIN off the wall..." (2026-12-09) or later while package.json
-      lists no .mpy: bin 67, then every bin. Carries the power-on screens, the boards no longer sending the
-      teacher's PIN, and an updater that knows compiled files (a board on today's updater would refuse B).
-- [ ] When every bin reports release A: `python3 tools/build-mpy.py --package` (lists the .mpy and lib/SOURCE.py), commit, push (Claude can),
-      then release B from that commit. Bin 67 first: it should come up and say "up to date"; then every bin.
+## Pico code compiled ahead (2026-12-09)
+Done: Surface deployed (checked live 2026-12-09: no PIN in /api/now, papers and Devices fix served);
+release A (694fc6b) runs on 39 of 40 bins.
+- [ ] Change the teacher PINs: anyone could read them in /api/now until the deploy.
+- [ ] Release B, from fdeb6a6 ("Release B: the worm bin runs its library compiled..."): bin 67 first
+      (it should come up and say "up to date"), then every bin. Burrows pass compiled files on from
+      99e3c31; bins behind a Burrow on older code just wait for it.
 - [ ] Bin 38 (bench board, picolab 0.2.2 from 01c5491): no update reaches it over Wi-Fi (its updater
       runs out of memory carrying main.py, and every release brings a new main.py). Plug it in over USB once;
       Claude brings it to the newest, its hand-tuned settings moved across on the computer.
 - From now on: after ANY change to lib/*.py run `python3 tools/build-mpy.py` and commit build/mpy with it
   (`--check` says if it is stale; the Surface refuses a release whose .mpy is stale, so nothing bad ships).
-
-## Bins' power-on screens (2026-12-08): Pico release owed
-- [ ] Admin, Devices, Update the Bins' code: make a release from the commit "picolab 0.2.11: power-on..."
-      (now part of release A above: make that one instead).
-      Order: the wolverine zooms in and lands with WOODSTOCK HIGH (2 s, played straight through before
-      anything slow), that still picture while Wi-Fi and the parts come up (2 s at least), Maker Lab Kids 1 s, readings.
-      Preview: `micropython tools/boot-preview.py out.json`, then open tools/boot-preview.html next to it.
-      picolab.py is 167 bytes under the 110 KB fetch limit of boards on 0.2.8 and before (test_ota checks).
 
 ## The newspapers (built overnight 2026-12-08): deploy owed
 Morning, in this order (no Burrow or Pico change needed):
