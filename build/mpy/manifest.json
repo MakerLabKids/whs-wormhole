@@ -42,9 +42,9 @@
    "source_sha256": "c73b552d3787afbe2b24b406161b510c893eee5988f705e5037202f2b41f96d3"
   },
   "picolab.mpy": {
-   "sha256": "dab1411dd0d22d5714324df7ba5659d0609ef74013c9ceb6906b28b64491242a",
+   "sha256": "d6641f96617e1090c3a6a6dd1a87dd28e4fb81dcac6ac7a30e1d65c2eb045080",
    "source": "lib/picolab.py",
-   "source_sha256": "d8c00b19c3f15e7578afb4f70d7631bb95c571c710eded2f13545fd64a94b50a"
+   "source_sha256": "02d30265ff36f5c727dffb7156e4c4f62c308df69b0de07aa296c96acd189671"
   },
   "settings.mpy": {
    "sha256": "ea0fc72a710adbc43cd6879756e09113ddb20d8cb144d222cd6815ca85946499",

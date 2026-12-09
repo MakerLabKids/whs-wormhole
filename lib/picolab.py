@@ -2802,7 +2802,7 @@ class WebApp:
         "net": self.joined or self.ssid,
     }
     if self.bin:
-      d["bin"] = self.bin                     # team card: team/period/bin/room
+      d["bin"] = {k: v for k, v in self.bin.items() if k != "teacher_pin"}   # team card, never the PIN
     if self.sta and self.push:
       d["edge"] = self.edge if self.edge_ok else None
     return d

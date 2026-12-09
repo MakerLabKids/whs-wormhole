@@ -25,3 +25,4 @@ edge/burrow/BUILD
 
 # private notes: network map, token locations, Claude runbook (not for the public repo)
 notes/
+tools/newsroom/realdata/

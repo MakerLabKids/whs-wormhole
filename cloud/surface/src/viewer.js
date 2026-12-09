@@ -42,7 +42,7 @@ export async function apiNow(request, env, ctx, session) {
       if (!e || typeof e !== "object") continue;
       const cur = bins[uid];
       if (!cur || (e.ts || 0) > (cur.ts || 0)) {
-        bins[uid] = { ...e, edge: e.edge || r.edge_id, stale: t - (e.ts || 0) > STALE_S };
+        bins[uid] = { ...withoutSecrets(e), edge: e.edge || r.edge_id, stale: t - (e.ts || 0) > STALE_S };
       }
     }
   }
@@ -53,6 +53,16 @@ export async function apiNow(request, env, ctx, session) {
   const resp = json({ ts: t, edges, bins, classes, stats, parts_had: had }, 200, { "cache-control": `public, max-age=${nowTtl(t)}` });
   ctx.waitUntil(cache.put(key, resp.clone()));
   return resp;
+}
+
+// A board's push carries its whole team card (bin.json), and that holds the teacher's PIN (the one
+// that unlocks renaming the board): never on the wall, signed in or not. Found 2026-12-09 in the
+// open /api/now. The boards stop sending it (picolab 0.2.11), the Burrows drop it; this is for the rest.
+export function withoutSecrets(e) {
+  const card = e && e.d && e.d.bin;
+  if (!card || typeof card !== "object" || !("teacher_pin" in card)) return e;
+  const { teacher_pin, ...rest } = card;
+  return { ...e, d: { ...e.d, bin: rest } };
 }
 
 // The last 24 hours of "a bin went quiet" / "it is reporting again" (the Burrows' events), for the

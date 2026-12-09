@@ -27,3 +27,13 @@ n = ident_card(card, dict(want, tbin=40))
 assert n["tbin"] == 40 and n["bin"] == 42, n
 assert ident_card(n, dict(want, tbin=40)) is None
 print("ident OK")
+
+# the team card goes out with every push, never with the teacher's PIN in it
+import picolab
+class _App:
+  uid, name, ip, ssid, joined, sta, push = "abc", "Bin 42", "1.2.3.4", "x", "WormHole", None, False
+  bin = {"team": "Bin 42", "bin": 42, "teacher_pin": "9999"}
+d = picolab.WebApp.identity(_App())
+assert d["bin"] == {"team": "Bin 42", "bin": 42} and "9999" not in repr(d), d
+assert _App.bin["teacher_pin"] == "9999", "the board keeps it (it checks renames against it)"
+print("no PIN in a push OK")

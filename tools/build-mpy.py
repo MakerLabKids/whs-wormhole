@@ -17,6 +17,9 @@ Not compiled: a module with native code (@micropython.viper / native / asm_thumb
 has): its .mpy would hold machine code for one exact chip; it stays source and the board compiles it.
 
 --check: compile again into a temporary folder and fail if anything committed differs (a test runs it).
+--package: list the compiled modules in projects/worm-bin/package.json (so releases carry them). Only
+  once every bin runs an updater that knows .mpy (release A, TODO.md): today's refuses a whole release
+  naming a path it does not know. --unpackage takes them out again.
 """
 import hashlib
 import json
@@ -75,7 +78,29 @@ def build(dest):
     return files
 
 
+PKG = os.path.join(REPO, "projects", "worm-bin", "package.json")
+GH = "github:MakerLabKids/whs-wormhole/"
+
+
+def package(add):
+    with open(PKG) as f:
+        pkg = json.load(f)
+    urls = [u for u in pkg["urls"] if not (u[0].startswith("fs:") and u[0].endswith(".mpy"))]
+    if add:
+        for dest, _src in list(urls):
+            mod = dest[7:-3] if dest.startswith("fs:lib/") and dest.endswith(".py") else None
+            if mod and os.path.exists(os.path.join(OUT, mod + ".mpy")):
+                urls.append(["fs:%s.mpy" % mod, GH + "build/mpy/%s.mpy" % mod])
+    pkg["urls"] = urls
+    with open(PKG, "w") as f:
+        f.write(json.dumps(pkg, indent=2) + "\n")
+    print("package.json: %d compiled modules listed" % sum(1 for u in urls if u[0].endswith(".mpy")))
+
+
 def main():
+    if "--package" in sys.argv or "--unpackage" in sys.argv:
+        package("--package" in sys.argv)
+        return
     if "--check" in sys.argv:
         with tempfile.TemporaryDirectory() as tmp:
             files = build(tmp)

@@ -82,58 +82,6 @@
     [
       "fs:lib/blelink.py",
       "github:MakerLabKids/whs-wormhole/lib/blelink.py"
-    ],
-    [
-      "fs:picolab.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/picolab.mpy"
-    ],
-    [
-      "fs:settings.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/settings.mpy"
-    ],
-    [
-      "fs:ssd1306.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/ssd1306.mpy"
-    ],
-    [
-      "fs:bme280.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/bme280.mpy"
-    ],
-    [
-      "fs:ads1115.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/ads1115.mpy"
-    ],
-    [
-      "fs:vl53l0x.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/vl53l0x.mpy"
-    ],
-    [
-      "fs:bh1750.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/bh1750.mpy"
-    ],
-    [
-      "fs:pbmshow.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/pbmshow.mpy"
-    ],
-    [
-      "fs:showsync.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/showsync.mpy"
-    ],
-    [
-      "fs:calmode.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/calmode.mpy"
-    ],
-    [
-      "fs:ota.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/ota.mpy"
-    ],
-    [
-      "fs:logos.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/logos.mpy"
-    ],
-    [
-      "fs:blelink.mpy",
-      "github:MakerLabKids/whs-wormhole/build/mpy/blelink.mpy"
     ]
   ]
 }

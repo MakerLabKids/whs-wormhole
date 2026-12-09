@@ -16,6 +16,9 @@ class Now:
     def entry_from_row(row):
         d = row.get("d") or {}
         b = d.get("bin") or {}
+        if isinstance(b, dict) and "teacher_pin" in b:     # a board before 0.2.11 pushes its PIN: never shown
+            b = {k: v for k, v in b.items() if k != "teacher_pin"}
+            d = dict(d, bin=b)
         return {
             "ts": row.get("ts"), "clk": row.get("clk"), "src": row.get("src"),
             "edge": row.get("edge"), "room": row.get("room"),
