@@ -3,6 +3,14 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## 2026-12-09: what the next `npx wrangler deploy` (cloud/surface) brings
+- The teacher's PIN no longer shown in the open /api/now (it was: every bin's, to anyone). Deploy soon.
+- Devices: a release makes bins "behind" only once it runs on some bin.
+- Newspapers: what changed today (fed, lid lifted, warm hand, compost warmth, moisture soaking in or drying,
+  barometer) and a Weather Desk box, from the bins' real week; more lines from two helpers, reviewed.
+- Surface accepts compiled Pico code (.mpy) and refuses a stale one.
+- (Website docs/ go live by themselves: the Make-your-own-show page now has the bin-screen simulator.)
+
 ## Pico code compiled ahead (2026-12-09): two releases, in this order
 - [ ] Burrows: 99e3c31 or later (the PIN fix too: the newest) on 2-3 Burrows, one held
       back (it just drops a release with compiled files whole: its bins wait, nothing breaks).

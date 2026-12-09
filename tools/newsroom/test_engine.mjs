@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
-for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-events.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-events.js', 'copy-events2.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
 const News = globalThis.News;
 const TH = JSON.parse(fs.readFileSync(path.join(DIR, 'thresholds.json'), 'utf8'));
 let fails = 0;
