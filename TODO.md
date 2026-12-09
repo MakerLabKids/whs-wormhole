@@ -6,9 +6,10 @@ record of what got done.
 ## Bins' power-on screens (2026-12-08): Pico release owed
 - [ ] Admin, Devices, Update the Bins' code: make a release from the commit "picolab 0.2.11: power-on..."
       (lib/picolab.py and lib/wormshow.py only, main.py untouched); bin 67 first, then the rest.
-      Order: the wolverine zooms in, WOODSTOCK HIGH types out below, Maker Lab Kids 1 s, then the readings.
+      Order: the wolverine zooms in and lands with WOODSTOCK HIGH (2 s, played straight through before
+      anything slow), that still picture while Wi-Fi and the parts come up (2 s at least), Maker Lab Kids 1 s, readings.
       Preview: `micropython tools/boot-preview.py out.json`, then open tools/boot-preview.html next to it.
-      picolab.py is 74 bytes under the 110 KB fetch limit of boards on 0.2.8 and before (test_ota checks).
+      picolab.py is 167 bytes under the 110 KB fetch limit of boards on 0.2.8 and before (test_ota checks).
 
 ## The newspapers (built overnight 2026-12-08): deploy owed
 Morning, in this order (no Burrow or Pico change needed):

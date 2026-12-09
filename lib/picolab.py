@@ -1,19 +1,12 @@
 # picolab.py - shared plumbing for Maker Lab Kids Pico 2 W demos.
 #
-# Every demo follows the same rules:
-#   * Nothing crashes because a part is missing or flaky.
-#   * The OLED is optional. If it is absent (or dies) the demo keeps going
-#     and quietly retries it every few seconds.
-#   * Sensors are optional AND hot-pluggable: plug one in mid-run and it
-#     starts reporting within a couple of seconds, no restart needed.
-#   * Terminal logging: a startup banner and first readings immediately,
-#     then a slow heartbeat so the terminal stays readable.
-#   * The onboard LED is a truth light (StatusLight): if code is running
-#     the light is active, and blink codes say which part is unhappy.
-#   * Each board has a PERMANENT identity from its hardware serial:
-#     name "PicoLab<4hex>" (or name.txt), reported with its IP at /data.
-#   * Web demos either JOIN a network (wifi.json, with a rescue ladder)
-#     or open their own access point, serving index.html and /data.
+# The rules every demo keeps:
+#   * Nothing crashes for a missing or flaky part; the OLED is optional, retried if absent or dead.
+#   * Sensors are hot-pluggable: one plugged in mid-run reports within seconds, no restart.
+#   * Terminal: a banner and first readings at once, then a slow heartbeat.
+#   * The onboard LED is a truth light (StatusLight): blink codes name the unhappy part.
+#   * A PERMANENT identity from the hardware serial: "PicoLab<4hex>" (or name.txt), with IP at /data.
+#   * Web demos JOIN a network (wifi.json, rescue ladder) or open an access point (index.html, /data).
 
 import json
 import os
@@ -22,14 +15,9 @@ import time
 import machine
 from machine import I2C, Pin, unique_id
 
-# Version of the SOFTWARE THAT RUNS ON THE PICO (this framework + the project
-# programs + drivers). Bump on ANY change to on-Pico code, NOT for changes to
-# the repo's docs/JS/website. Scheme:
-#   0.1.x  patch: routine change (bumped freely).
-#   0.2.0  minor: a SIGNIFICANT change -- ASK THE OWNER before this bump.
-#   1.0.0  go-live: after this, no breaking changes.
-# Shown by the self-test (header + healthy message + OLED) and the worm-bin
-# startup screen, so a board tells you what it runs with no computer attached.
+# Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
+# for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
+# breaking changes after. Shown by the self-test and the worm-bin startup screen.
 VERSION = "0.2.11"
 
 _i2c = None
@@ -585,8 +573,9 @@ class Display:
       ("cycle",)                    the end, and straight into what follows a stretch of readings
                                     (a show), not a fresh HOLD_MS of them
     tick() drives it, so the loop keeps running underneath."""
-    self._boot = list(steps)
+    self._boot, self._first = list(steps), 1
     self._boot_next(time.ticks_ms())
+    self._first = 0
 
   def _boot_next(self, now):
     """Start the next boot step; at the end, the cycle."""
@@ -606,7 +595,7 @@ class Display:
           self._put_card((step[1], step[2], step[3]), now)
           return
       elif kind == "show":
-        self._start_show(step[1], now)
+        self._start_show(step[1], now, self._first)
         return
       elif kind == "cards":
         try:
@@ -706,9 +695,19 @@ class Display:
       self._hold_at = now                       # nothing to play: a fresh stretch of readings (and the marquee again)
     return False
 
-  def _start_show(self, cls, now):
-    self._show, self._show_t, self._show_at, self._show_drawn = cls(), 0, now, 0
-    self._show_tick(now)                        # frame 0 right away
+  def _start_show(self, cls, now, first=0):
+    s, p, n = cls(), 1000 // self.SHOW_FPS, 0
+    try:              # power-on: the moving part plays whole first; a stall after holds a still
+      while first and self.oled and n < getattr(s, "intro", 0):
+        a = time.ticks_ms()
+        self.oled.fill(0); s.draw(self.oled, n); self.oled.show(); n += 1
+        time.sleep_ms(max(0, p - time.ticks_diff(time.ticks_ms(), a)))
+    except Exception:
+      pass
+    if n:
+      now = time.ticks_ms()
+    self._show, self._show_t, self._show_at, self._show_drawn = s, n, time.ticks_add(now, -n * p), n
+    self._show_tick(now)
 
   def _show_tick(self, now):
     """The running show, on the wall clock: frame elapsed // period, so a

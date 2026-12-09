@@ -124,13 +124,15 @@ class School:
 
 
 class SchoolBoot(School):
-  """Power-on: the wolverine pounces in and lands, WOODSTOCK HIGH types out below it, then the
-  Maker Lab Kids picture for one second; the readings follow (main.py). paced: the board is busy
-  opening its network and waking its parts in these seconds, and a stall pauses the animation
-  rather than skipping it (picolab Display._show_tick), so the zoom always plays whole."""
-  paced = True
+  """Power-on: the wolverine pounces in and lands with WOODSTOCK HIGH beneath it (intro: these
+  frames play straight through before the board does anything slow), then that still picture while
+  the board wakes its parts and joins Wi-Fi (at least STILL frames; a stall just holds it longer:
+  paced), then the Maker Lab Kids picture for one second; the readings follow (main.py)."""
+  intro = 39                                    # zoom 0-29, shake 30-37, landed with the name at 38
+  STILL = 40                                    # two seconds, at the least
   MLK_FRAMES = 21                               # 20 frame periods at 20 fps: one second
-  frames = School.frames + MLK_FRAMES
+  frames = intro + STILL + MLK_FRAMES
+  paced = True
   hold_ms = 0                                   # the second is in the frames
 
   def __init__(self):
@@ -138,8 +140,10 @@ class SchoolBoot(School):
     self.mlk = None
 
   def draw(self, o, t):
-    if t < School.frames:
-      School.draw(self, o, t)
+    if t < self.intro + self.STILL:
+      School.draw(self, o, min(t, 37))
+      if t >= self.intro - 1:
+        o.text("WOODSTOCK HIGH", (W - 14 * 8) // 2, 56)
       return
     if self.mlk is None:
       self.mlk = logo("MLK")

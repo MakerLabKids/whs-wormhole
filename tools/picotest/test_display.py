@@ -447,3 +447,20 @@ while d._show: run(d, 10)
 assert show.drawn == list(range(10)), show.drawn
 assert d._boot_data, "and the readings follow"
 print("paced show OK")
+
+# the power-on show's moving part (intro) plays whole before boot() returns: the slow things after
+# it (Wi-Fi) stall on a still picture
+class Intro(Show): name = "intro"; intro = 4; paced = True
+d = fresh(["Dirt Nerds", "x"]); t0 = faketime.ticks_ms()
+d.boot([("card", "", ["X"], 0), ("call", lambda: None), ("show", Intro), ("data", 1000)])
+show = d._show
+assert show.drawn == [0, 1, 2, 3, 4], show.drawn                       # 0-3 played, 4 from the ticker
+assert faketime.ticks_diff(faketime.ticks_ms(), t0) == 4 * (1000 // D.SHOW_FPS)
+faketime.advance(5); d.tick()                                          # Wi-Fi: 5 s and no ticks
+assert show.drawn == [0, 1, 2, 3, 4, 5], show.drawn                   # still there, going on in order
+while d._show: run(d, 10)
+assert show.drawn == list(range(10)) and d._boot_data, show.drawn
+# only boot()'s first show: one started later by the ticker plays on the clock as ever
+d = fresh(["Dirt Nerds", "x"]); d.boot([("data", 100), ("show", Intro)]); run(d, 120)
+assert d._show and d._show.drawn == [0], d._show.drawn
+print("power-on intro OK")

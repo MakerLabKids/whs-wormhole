@@ -2,7 +2,7 @@
 
 Runs the real Display (lib/picolab.py) and the power-on show (lib/wormshow.py SchoolBoot) against
 the real OLED driver on a fake clock, with the steps main.py gives: the show, then the first
-readings. Writes every frame the screen got, with when: {"frames": [[ms, "hex of 1024 bytes"], ...]}.
+readings; a 4 s Wi-Fi join (no ticks) right after the show's moving part. Writes every frame the screen got, with when: {"frames": [[ms, "hex of 1024 bytes"], ...]}.
 tools/boot-preview.html plays it at the board's size and speed.
 """
 import sys
@@ -38,7 +38,8 @@ d = picolab.Display()
 d.oled = Oled(128, 64, FakeI2C())
 d.show(["Dirt Nerds", "SOIL: --", "MOIST: --", "DIST: --"])
 d.boot([("show", wormshow.SchoolBoot), ("data", 10000)])
-for i in range(2000):                 # 20 s in 10 ms ticks; the first readings come in at 2 s
+faketime.advance(4)                   # then the board joins Wi-Fi: 4 s with no ticks (it can be more)
+for i in range(2000):                 # 20 s in 10 ms ticks; the first readings come in
   faketime.advance(0.01)
   if i == 200:
     d.show(["Dirt Nerds", "SOIL: 18.4C", "MOIST: 62%", "DIST: 118 mm", "FAN: off 48%"])
