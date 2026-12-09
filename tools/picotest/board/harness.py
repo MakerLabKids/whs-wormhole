@@ -242,6 +242,35 @@ network.WORLD["aps"] = [("WormHole", BAD, -40), ("WormHole", GOOD, -70)]
 app = picolab.WebApp()
 check("unless the remembered one is much weaker than the loudest", sta().last_bssid == BAD)
 app.close()
+
+# A restart onto the OTHER network: the real cause (2026-12-09). Bin 36 was 192.168.80.36 on one access
+# point's network, restarted, joined the other (192.168.81.x) and still called itself .80.36: the fixed
+# address outlives a soft reset and a rejoin, no Burrow answered on the wrong subnet. A join must ask the
+# network it lands on for an address, then fix <that subnet>.<bin>.
+N80, N81 = b"\x84\xd2\x0b\x00\x00\x01", b"\xa9\x41\xf1\x00\x00\x02"
+network.WORLD["aps"] = [("WormHole", N80, -45, "192.168.80"), ("WormHole", N81, -60, "192.168.81")]
+def _net_post(host, port, path, body, **k):
+    st = network.WLAN.instances[network.STA_IF]
+    if st.ifcfg[0].rsplit(".", 1)[0] != network.subnet_of(st.last_bssid):
+        raise OSError(110)                 # on the wrong subnet nothing answers
+    return _real_post0(host, port, path, body, **k)
+picolab._http_post_json = _net_post
+for _f in ("ap.txt",):
+    try:
+        os.remove(_f)
+    except OSError:
+        pass
+network.WLAN.kept.clear()                           # a power-on: nothing kept on the chip
+app = picolab.WebApp()
+step(8)
+check("on the 80 network: 192.168.80.7, and a Burrow takes the push", app.ip == "192.168.80.7" and app.edge_ok)
+app.close()                                         # a soft reset: the chip keeps its fixed address
+network.WORLD["aps"] = [("WormHole", N81, -50, "192.168.81")]
+app = picolab.WebApp()
+check("restarted where only the 81 network reaches: it takes 192.168.81.7", app.ip == "192.168.81.7" and sta().last_bssid == N81)
+step(8)
+check("and its first push is taken", app.edge_ok)
+app.close()
 del network.WORLD["aps"]
 picolab._http_post_json = _real_post0
 bad = [n for n, ok in checks if not ok]

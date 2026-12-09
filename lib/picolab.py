@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.12"
+VERSION = "0.2.13"
 
 _i2c = None
 
@@ -1077,6 +1077,19 @@ def idle_ms(ms):
         log("idle:", e)
     feed()
     time.sleep_ms(min(20, left))
+
+
+def _fresh_station(sta):
+  """Before a join: the station off and on, so the join asks the network it lands on for an
+  address (as at power-on). The fixed <subnet>.<bin> set on one network otherwise outlives a soft
+  reset and every rejoin: 2026-12-09 bin 36, 192.168.80.36, restarted onto the 192.168.81 network
+  and kept .80.36, where no Burrow answers, for minutes, until a rejoin landed on the 80 one again."""
+  try:
+    sta.active(False)
+    time.sleep_ms(100)
+    sta.active(True)
+  except Exception:
+    pass
 
 
 def _try_join(sta, ssid, password, attempts=2, wait_s=12, bssid=None):
@@ -2223,7 +2236,7 @@ class WebApp:
           log("buffer: disabled:", e)
       try:
         sta = network.WLAN(network.STA_IF)
-        sta.active(True)
+        _fresh_station(sta)
         self.sta = sta
         password = creds.get("password", "")
 
@@ -2539,6 +2552,7 @@ class WebApp:
         self.sta.disconnect()
       except Exception:
         pass
+      _fresh_station(self.sta)
       bssid = self._pick_ap(name)
       if bssid:
         self.sta.connect(name, (self.creds or {}).get("password", ""), bssid=bssid)
@@ -2559,7 +2573,7 @@ class WebApp:
     log("hotspot pausing to look for", "/".join(self.ladder))
     self._close_ap()
     try:
-      self.sta.active(True)
+      _fresh_station(self.sta)
       time.sleep_ms(300)
       sc = None
       try:

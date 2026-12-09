@@ -5,7 +5,7 @@ The files at the top of the board named <name>.mpy are the library compiled to M
 those are what run. The SAME code as readable Python is in /lib/<name>.py, next to this file: read
 it, learn from it, change it.
 
-Version 0.2.12, compiled with MicroPython v1.29.0 (Maker Lab Kids, github.com/MakerLabKids/whs-wormhole,
+Version 0.2.13, compiled with MicroPython v1.29.0 (Maker Lab Kids, github.com/MakerLabKids/whs-wormhole,
 tools/build-mpy.py). Each compiled module carries a stamp, __source__ (its source file, the source's
 fingerprint, the version and the date it was compiled), and MODULES below lists them all.
 
@@ -20,7 +20,7 @@ rename it), then restart. The board then runs the .py (compiled on the board, a 
 A code update over Wi-Fi brings both back in step.
 """
 
-VERSION = "0.2.12"
+VERSION = "0.2.13"
 # module: (sha256 of /lib/<module>.py, the date it was compiled)
 MODULES = {
   "ads1115": ("e5bfabf42574597da3d4a70dfc576a55c30f3246bd0ae0380030e90a3581d649", "2026-12-09"),
@@ -31,7 +31,7 @@ MODULES = {
   "logos": ("558ebdda896f3a6ea3be35a946e423f6300ab4ee041b9610c39fddf2b0db8328", "2026-12-09"),
   "ota": ("e1691d292c25fa3e44c075b417453f423a9370ce8ec4b0623070ed0719b2ac37", "2026-12-09"),
   "pbmshow": ("c73b552d3787afbe2b24b406161b510c893eee5988f705e5037202f2b41f96d3", "2026-12-09"),
-  "picolab": ("a619c22210d9b3c53cc1574ed2c9765ba278b9193f3052f0277961a6751199ae", "2026-12-09"),
+  "picolab": ("8083af97a5742b3c5c73753abff908bb78253239bde3053ae8ab3f16330ab2f7", "2026-12-09"),
   "settings": ("94a4ab05f3a26a3df495e5d692007cd3278a2c2b2ef7959b794e8604d8cefaeb", "2026-12-09"),
   "showsync": ("186a75fcb24a6891efb0469035b29a261736951671eccf853b6bd163cdcd149f", "2026-12-09"),
   "ssd1306": ("e8412a4eba3dc01451f142d1a05b25de4359feacf0431f9527165ad3b661db79", "2026-12-09"),
