@@ -6,7 +6,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pendingCode, targetFor } from "../src/picocode.js";
-import { applySchema } from "./helpers.js";
+import { applySchema, bootstrapAdmin, postJson } from "./helpers.js";
 
 const F = (n) => JSON.stringify([{ path: "lib/picolab.py", sha256: n.repeat(64), size: 1 }]);
 
@@ -31,5 +31,22 @@ describe("a bin's target", () => {
     const bins = { "0000000000000001": { d: { code: "aaaa330" } }, "0000000000000002": { d: { code: "aaaa330" } }, "0000000000000003": { d: { code: "aaaa330" } } };
     const got = Object.fromEntries((await pendingCode(env, bins)).map((c) => [c.uid, c.version]));
     expect(got).toEqual({ "0000000000000001": "fdeb6a6", "0000000000000002": "99e3c31", "0000000000000003": "fdeb6a6" });
+  });
+
+  it("several bins in one request (the ticked ones, or the ones shown), and stopped the same way", async () => {
+    const admin = await bootstrapAdmin();
+    const post = (body) => postJson("/api/admin/pico/target", body, { cookie: admin.cookie });
+    const u = ["00000000000000a1", "00000000000000a2", "00000000000000a3"];
+    let r = await post({ uids: u, version: "99e3c31" });
+    expect(r.status).toBe(200);
+    const tg = Object.fromEntries((await r.json()).targets.map((t) => [t.uid, t.version]));
+    expect(u.map((x) => tg[x])).toEqual(["99e3c31", "99e3c31", "99e3c31"]);
+    expect((await post({ uids: [...u, "not a uid"], version: "99e3c31" })).status).toBe(400);   // one bad: none
+    expect((await post({ uids: [], version: "99e3c31" })).status).toBe(400);
+    expect((await post({ uids: u, version: "0000000" })).status).toBe(404);
+    expect((await post({ uids: u.slice(0, 2), version: null })).status).toBe(200);
+    const left = (await env.DB.prepare("SELECT uid FROM pico_targets WHERE uid LIKE '00000000000000a%'").all()).results.map((x) => x.uid);
+    expect(left).toEqual(["00000000000000a3"]);
+    expect((await postJson("/api/admin/pico/target", { uids: u, version: "99e3c31" })).status).toBe(401);   // not logged in
   });
 });

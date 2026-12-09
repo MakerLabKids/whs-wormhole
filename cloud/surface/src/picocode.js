@@ -1,12 +1,12 @@
 // Pico code over Wi-Fi: releases, targets, and the snapshot reply that carries them.
 //   GET  /api/admin/pico                      releases, targets, what each bin reports running
 //   POST /api/admin/pico/release {commit}     fetch that commit's worm-bin code files from GitHub, keep them
-//   POST /api/admin/pico/target {uid, version}  one bin ("*" = every bin), version null = stop
+//   POST /api/admin/pico/target {uid, version}  one bin ("*" = every bin), version null = stop; {uids: [..], version} several
 //   GET  /v1/edge/code/<sha>                  a file, for a Burrow to cache and hand to its Bins
 // A Bin reports d.code (the version it runs), d.code_trial, d.code_error ("<version>: why" after a
 // roll-back); a version that failed on a bin is not offered to it again. Only code paths travel
 // (the same rule as lib/ota.py code_path_ok): never boot.py, never a data file.
-import { err, json, now, readJson, safeParse, sha256Hex } from "./util.js";
+import { chunks, err, json, now, readJson, safeParse, sha256Hex } from "./util.js";
 
 const RAW = (env, commit, path) => `${env.GITHUB_RAW_BASE || "https://raw.githubusercontent.com/MakerLabKids/whs-wormhole"}/${commit}/${path}`;
 const PROJECT = "projects/worm-bin";
@@ -67,7 +67,23 @@ async function storeRelease(env, commit, who, at) {
 }
 
 export async function setTarget(request, env, session) {
-  const body = await readJson(request, 8 << 10);
+  const body = await readJson(request, 16 << 10);
+  // several bins at once (the Devices page: the ones ticked, or the ones its filter shows): one row each
+  if (Array.isArray(body.uids)) {
+    const uids = [...new Set(body.uids.filter((u) => typeof u === "string" && /^[0-9a-f]{8,32}$/.test(u)))];
+    if (!uids.length || uids.length !== body.uids.length || uids.length > 200) return err(400, "uids: 1 to 200 bins' uids");
+    if (body.version === null) {
+      for (const part of chunks(uids, 50)) await env.DB.prepare(`DELETE FROM pico_targets WHERE uid IN (${part.map(() => "?").join(", ")})`).bind(...part).run();
+      return picoStatus(env);
+    }
+    const rel = await env.DB.prepare("SELECT version FROM pico_releases WHERE version = ?1").bind(String(body.version || "")).first();
+    if (!rel) return err(404, "no release " + body.version + " (make it first)");
+    const who = session?.team?.name || session?.role || "admin", t = now();
+    await env.DB.batch(uids.map((u) => env.DB.prepare(`INSERT INTO pico_targets (uid, version, set_by, set_at) VALUES (?1, ?2, ?3, ?4)
+      ON CONFLICT(uid) DO UPDATE SET version = excluded.version, set_by = excluded.set_by, set_at = excluded.set_at`).bind(u, rel.version, who, t)));
+    await learnBaselines(env, new Set(uids)).catch((e) => console.error("baseline", e?.message || e));
+    return picoStatus(env);
+  }
   const uid = typeof body.uid === "string" && /^(\*|[0-9a-f]{8,32})$/.test(body.uid) ? body.uid : null;
   if (!uid) return err(400, "uid (a bin's uid, or * for every bin) required");
   if (body.version === null) {
@@ -121,7 +137,7 @@ async function codesNow(env) {
 // not have just stays unknown, and such a board gets the whole list.
 async function learnBaselines(env, uid) {
   const codes = await codesNow(env);
-  const wanted = new Set(Object.entries(codes).filter(([u]) => uid === "*" || u === uid).map(([, c]) => c).filter((c) => /^[0-9a-f]{7}$/.test(c || "")));
+  const wanted = new Set(Object.entries(codes).filter(([u]) => uid === "*" || u === uid || (uid instanceof Set && uid.has(u))).map(([, c]) => c).filter((c) => /^[0-9a-f]{7}$/.test(c || "")));
   if (!wanted.size) return;
   const have = new Set((await env.DB.prepare("SELECT version FROM pico_releases").all()).results.map((r) => r.version));
   for (const c of [...wanted].filter((x) => !have.has(x)).slice(0, 4)) await storeRelease(env, c, "baseline", 0);

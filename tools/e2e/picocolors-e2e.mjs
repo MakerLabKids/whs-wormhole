@@ -61,9 +61,9 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, colorScheme: 'light' });
 const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
 await page.goto(W + '/admin/edges'); await page.waitForSelector('.picotable tbody tr', { timeout: 15000 });
-const rows = () => page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[0].textContent, {
-  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[5].textContent.trim(), bg: getComputedStyle(tr.cells[1]).backgroundColor,
-  burrow: tr.cells[2].textContent.trim(), hold: tr.cells[2].classList.contains('pico-hold'), burrowBg: getComputedStyle(tr.cells[2]).backgroundColor }])));
+const rows = () => page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[1].textContent, {
+  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[6].textContent.trim(), bg: getComputedStyle(tr.cells[2]).backgroundColor,
+  burrow: tr.cells[3].textContent.trim(), hold: tr.cells[3].classList.contains('pico-hold'), burrowBg: getComputedStyle(tr.cells[3]).backgroundColor }])));
 let r = await rows();
 const states = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.state]));
 ok('each row has its state', JSON.stringify(states) === JSON.stringify({ 30: 'ok', 31: 'one', 32: 'old', 33: 'old', 34: 'fail', 35: 'busy', 36: 'silent', 37: 'busy', 38: 'ok' }), JSON.stringify(states));
@@ -80,7 +80,7 @@ const legend = await page.$$eval('.picolegend .chip', (c) => c.map((x) => x.inne
 ok('the legend counts each colour', legend.join(' | ') === '1 rolled back | 1 silent over 10 min | 2 updating | 2 two or more behind | 1 one behind | 2 on the newest | 9 all', legend.join(' | '));
 
 // the legend filters: a click shows only those rows, and marks the chip
-const visible = () => page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '));
+const visible = () => page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[1].textContent).join(' '));
 const pressed = () => page.$$eval('.picolegend [aria-pressed="true"]', (c) => c.map((x) => x.innerText.trim()).join(' | '));
 await page.click('.picolegend [data-pstate="busy"]');
 ok('a click on "updating" shows only those bins', (await visible()) === '35 37', await visible());
@@ -90,7 +90,7 @@ ok('another chip: only the rolled back', (await visible()) === '34' && (await pr
 // the same chip again: everything BUT those
 const mode = (k) => page.$eval('.picolegend [data-pstate="' + k + '"]', (c) => c.dataset.mode + ' ' + c.getAttribute('aria-pressed') + ' ' + c.innerText.trim().replace(/\s+/g, ' '));
 await page.click('.picolegend [data-pstate="fail"]');
-ok('a second click inverts: every bin but the rolled back', (await visible()) === '30 38 31 32 33 35 36 37', await visible());
+ok('a second click inverts: every bin but the rolled back', (await visible()) === '30 31 32 33 35 36 37 38', await visible());
 ok('and the chip says "all but"', (await mode('fail')) === 'not mixed ALL BUT 1 rolled back', await mode('fail'));
 await page.click('.picolegend [data-pstate="fail"]');
 ok('a third click: off, every bin', (await visible()).split(' ').length === 9 && (await mode('fail')) === 'off false 1 rolled back' && (await pressed()) === '9 all', await mode('fail'));
@@ -152,7 +152,7 @@ step = 1;
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
 await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
 r = await rows();
-ok('the chip is still inverted after the refresh', (await page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[0].textContent).join(' '))) === '30 38 32 33 34 35 36 37' && (await page.$eval('.picolegend [data-pstate="one"]', (c) => c.dataset.mode)) === 'not');
+ok('the chip is still inverted after the refresh', (await page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[1].textContent).join(' '))) === '30 32 33 34 35 36 37 38' && (await page.$eval('.picolegend [data-pstate="one"]', (c) => c.dataset.mode)) === 'not');
 await page.click('.picolegend [data-pstate=""]');
 ok('a bin that arrived is white now, and flashes', r[35].state === 'ok' && r[35].flash, JSON.stringify(r[35]));
 ok('a bin just asked to update is green now, and flashes', r[32].state === 'busy' && r[32].flash, JSON.stringify(r[32]));
@@ -170,10 +170,57 @@ ok('no flash when nothing changed', Object.values(await rows()).every((x) => !x.
 step = 2;
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
 await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
-const want = await page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[0].textContent,
-  tr.cells[4].textContent.trim() + (tr.querySelector('[data-pico-stop]') ? ' stop' : '')])));
+const want = await page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[1].textContent,
+  tr.cells[5].textContent.trim() + (tr.querySelector('[data-pico-stop]') ? ' stop' : '')])));
 ok('a bin\'s own target older than every bin\'s: it gets every bin\'s, and no stop of its own', want[31] === 'ccc3333' && want[33] === 'ccc3333', JSON.stringify(want));
 ok('its own target set after every bin\'s: its own, with its stop', want[37] === 'bbb2222 stop', want[37]);
+
+// sort by any column, filter by any column, update the ticked or the shown bins in one go
+const order = () => page.$$eval('.picotable tbody tr', (trs) => trs.filter((t) => !t.hidden).map((t) => t.cells[1].textContent).join(' '));
+ok('sorted by bin to start with', (await order()) === '30 31 32 33 34 35 36 37 38', await order());
+await page.click('.picotable [data-sort="bin"]');
+ok('the heading again: the other way', (await order()) === '38 37 36 35 34 33 32 31 30' && (await page.$eval('.picotable [data-sort="bin"]', (b) => b.closest('th').getAttribute('aria-sort'))) === 'descending', await order());
+await page.click('.picotable [data-sort="code"]');
+ok('by what it runs: the newest release first, then by bin', (await order()) === '30 35 36 38 31 34 37 32 33', await order());
+await page.click('.picotable [data-sort="state"]');
+const st0 = await page.$$eval('.picotable tbody tr', (trs) => trs.map((t) => t.dataset.state).join(' '));
+ok('by state: rolled back first', /^fail /.test(st0), st0);
+await page.click('.picotable [data-sort="bin"]');
+const box0 = await page.$eval('[data-pico-many="shown"]', (b) => { const r = b.getBoundingClientRect(); return r.x + ',' + r.width; });
+await page.selectOption('.picotable select[data-col="code"]', 'bbb2222');
+ok('filtered by the release it runs', (await order()) === '31 34 37', await order());
+ok('"Update shown" counts them', (await page.textContent('[data-pico-many="shown"]')) === 'Update shown (3)', await page.textContent('[data-pico-many="shown"]'));
+ok('the list says how many run each', (await page.$$eval('.picotable select[data-col="code"] option', (o) => o.map((x) => x.textContent).join(' | '))) === 'all | ccc3333 (4) | bbb2222 (3) | aaa1111 (1) | 7235aa1 (1)',
+  await page.$$eval('.picotable select[data-col="code"] option', (o) => o.map((x) => x.textContent).join(' | ')));
+ok('"clear filters" shows once there is one', (await page.$eval('#pico-clear', (b) => b.style.visibility)) === 'visible');
+await page.click('[data-pico-many="shown"]');
+await page.waitForSelector('dialog.wormbox[open]');
+q = await box();
+ok('"Update shown": the box names them', /^The 3 bins shown \(Bin 31, Bin 34, Bin 37\) get ddd4444/.test(q.text) && q.yes === 'Update 3', JSON.stringify(q));
+const n0 = posts.length;
+await page.click('#wb-yes'); await page.waitForTimeout(600);
+ok('and one request carries all three', posts.length === n0 + 1 && JSON.parse(posts[posts.length - 1]).uids.join() === 'u31,u34,u37' && JSON.parse(posts[posts.length - 1]).version === 'ddd4444', posts[posts.length - 1]);
+ok('the filter stays after the refresh', (await order()) === '31 34 37', await order());
+await page.selectOption('.picotable select[data-col="code"]', '');
+await page.fill('#pico-f-bin', '30-32, 38');
+ok('bin numbers and ranges', (await order()) === '30 31 32 38', await order());
+await page.click('#pico-all');
+ok('the box in the heading ticks every bin shown', (await page.textContent('[data-pico-many="sel"]')) === 'Update selected (4)', await page.textContent('[data-pico-many="sel"]'));
+await page.fill('#pico-f-bin', '');
+await page.click('.picotable tbody tr[data-uid="u36"] .pico-pick');
+ok('ticked bins stay ticked when the filter changes; another adds one', (await page.textContent('[data-pico-many="sel"]')) === 'Update selected (5)' &&
+  (await page.$eval('#pico-all', (c) => c.indeterminate)), await page.textContent('[data-pico-many="sel"]'));
+const box1 = await page.$eval('[data-pico-many="shown"]', (b) => { const r = b.getBoundingClientRect(); return r.x + ',' + r.width; });
+ok('the buttons do not move as their counts change', box0 === box1, box0 + ' vs ' + box1);
+await page.click('[data-pico-many="sel"]');
+await page.waitForSelector('dialog.wormbox[open]');
+q = await box();
+ok('"Update selected": the box names the ticked ones, and warns of the busy Burrows first', q.warn && /^Some are on burrow0 and burrow3, which are busy or not heard: .*The 5 ticked bins \(Bin 30, Bin 31, Bin 32, Bin 36, Bin 38\) get ddd4444/.test(q.text) && q.yes === 'Update anyway', q.text);
+await page.click('#wb-yes'); await page.waitForTimeout(600);
+ok('one request with the ticked bins', JSON.parse(posts[posts.length - 1]).uids.join() === 'u30,u31,u32,u36,u38', posts[posts.length - 1]);
+ok('and then nothing is ticked', (await page.textContent('[data-pico-many="sel"]')) === 'Update selected (0)' && (await page.$eval('[data-pico-many="sel"]', (b) => b.disabled)));
+await page.selectOption('.picotable select[data-col="state"]', 'ok'); await page.click('.picotable tbody tr[data-uid="u35"] .pico-pick');
+await page.locator('#pico').screenshot({ path: path.resolve(import.meta.dirname, 'shots/pico-filters.png') });
 
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await browser.close(); srv.close();

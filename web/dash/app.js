@@ -1795,8 +1795,64 @@
      all BUT these -> off. "All but: on the newest" is every bin that still needs attention.
      Kept across the page's refreshes. */
   var picoFilter = '', picoInvert = false;
+  /* The table's own filters and sort, kept across refreshes: a box per column (bin: numbers and ranges
+     like "30-34, 41"; name: any part of it) or a list of what is there (Burrow, running, asked for,
+     state), and a click on a column's heading sorts by it (again: the other way). Ticked bins stay
+     ticked. "Update selected" and "Update shown" give those bins the release in one request. */
+  var picoCols = { bin: '', name: '', edge: '', code: '', want: '', state: '' };
+  var picoSort = { k: 'bin', dir: 1 }, picoSel = {};
+  var PICO_ORDER = ['fail', 'silent', 'busy', 'old', 'one', 'ok'];
+  function picoBinMatch(q, bin) {
+    var toks = String(q).trim().replace(/\s*-\s*/g, '-').split(/[\s,]+/).filter(Boolean);
+    if (!toks.length) return true;
+    var n = bin === '' ? NaN : Number(bin);
+    return toks.some(function (t) {
+      var m = /^(\d+)-(\d+)$/.exec(t);
+      if (m) return n >= +m[1] && n <= +m[2];
+      if (/^\d+$/.test(t)) return n === +t;
+      return String(bin).indexOf(t) >= 0;
+    });
+  }
+  function picoRowShown(tr) {
+    if (picoFilter && ((tr.dataset.state === picoFilter) === picoInvert)) return false;
+    var c = picoCols;
+    if (c.bin && !picoBinMatch(c.bin, tr.dataset.bin)) return false;
+    if (c.name && tr.dataset.label.toLowerCase().indexOf(c.name.trim().toLowerCase()) < 0) return false;
+    return ['edge', 'code', 'want', 'state'].every(function (k) { return !c[k] || tr.dataset[k] === (c[k] === '(none)' ? '' : c[k]); });
+  }
+  function picoCount(root) {
+    var trs = Array.prototype.slice.call(root.querySelectorAll('.picotable tbody tr'));
+    var shown = trs.filter(function (t) { return !t.hidden; });
+    var sel = trs.filter(function (t) { return picoSel[t.dataset.uid]; });
+    var shownSel = shown.filter(function (t) { return picoSel[t.dataset.uid]; });
+    var put = function (sel2, n) { var b = root.querySelector(sel2); if (!b) return; b.querySelector('.pico-n').textContent = n; b.disabled = !n; };
+    put('[data-pico-many="sel"]', sel.length); put('[data-pico-many="shown"]', shown.length);
+    var all = root.querySelector('#pico-all');
+    if (all) { all.checked = !!shown.length && shownSel.length === shown.length; all.indeterminate = !!shownSel.length && shownSel.length < shown.length; }
+    var un = root.querySelector('#pico-unsel'); if (un) un.style.visibility = sel.length ? 'visible' : 'hidden';
+    var any = Object.keys(picoCols).some(function (k) { return picoCols[k]; });
+    var cl = root.querySelector('#pico-clear'); if (cl) cl.style.visibility = any ? 'visible' : 'hidden';
+  }
+  function picoApplySort(root) {
+    var tb = root.querySelector('.picotable tbody'); if (!tb) return;
+    var k = picoSort.k, d = picoSort.dir;
+    var key = function (t) {
+      return k === 'bin' ? Number(t.dataset.bin === '' ? 1e9 : t.dataset.bin) : k === 'code' ? Number(t.dataset.codeidx) : k === 'want' ? Number(t.dataset.wantidx)
+        : k === 'state' ? PICO_ORDER.indexOf(t.dataset.state) : (k === 'name' ? t.dataset.label : t.dataset.edge || '~').toLowerCase();
+    };
+    var trs = Array.prototype.slice.call(tb.children);
+    trs.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : Number(a.dataset.bin || 1e9) - Number(b.dataset.bin || 1e9)) * (x === y ? 1 : d); });
+    trs.forEach(function (t) { tb.appendChild(t); });
+    Array.prototype.forEach.call(root.querySelectorAll('.picotable [data-sort]'), function (b) {
+      var on = b.getAttribute('data-sort') === k, th = b.closest('th');
+      b.querySelector('.sortmark').textContent = on ? (d > 0 ? '▲' : '▼') : '▲';
+      b.querySelector('.sortmark').style.visibility = on ? 'visible' : 'hidden';
+      th.setAttribute('aria-sort', on ? (d > 0 ? 'ascending' : 'descending') : 'none');
+    });
+  }
   function picoApplyFilter(root) {
-    Array.prototype.forEach.call(root.querySelectorAll('.picotable tbody tr'), function (tr) { tr.hidden = !!picoFilter && ((tr.dataset.state === picoFilter) === picoInvert); });
+    Array.prototype.forEach.call(root.querySelectorAll('.picotable tbody tr'), function (tr) { tr.hidden = !picoRowShown(tr); });
+    picoCount(root);
     Array.prototype.forEach.call(root.querySelectorAll('.picolegend [data-pstate]'), function (c) {
       var k = c.getAttribute('data-pstate'), mine = k === picoFilter, st = !k ? (picoFilter ? 'off' : 'on') : mine ? (picoInvert ? 'not' : 'on') : 'off';
       c.classList.toggle('on', st === 'on'); c.classList.toggle('inv', st === 'not');
@@ -1841,7 +1897,11 @@
       '<div class="toolbar">commit <input id="pico-commit" class="mono" placeholder="e.g. 4df0cf4" value="' + esc(remembered) + '" style="width:12em"> ' +
       '<button type="button" class="btn sm" id="pico-release">Make release</button> ' +
       (latest ? 'release <select id="pico-version" class="mono">' + rel.map(function (r) { return '<option>' + esc(r.version) + '</option>'; }).join('') + '</select> ' +
-        '<button type="button" class="btn sm" data-pico="*">Update every bin</button>' + (star ? ' <button type="button" class="btn sm ghost" data-pico-stop="*">stop (every bin: ' + esc(star) + ')</button>' : '') : '') +
+        '<button type="button" class="btn sm" data-pico="*">Update every bin</button> ' +
+        '<button type="button" class="btn sm" data-pico-many="sel">Update selected (<span class="pico-n">0</span>)</button> ' +
+        '<button type="button" class="btn sm" data-pico-many="shown">Update shown (<span class="pico-n">0</span>)</button> ' +
+        '<button type="button" class="btn sm ghost" id="pico-unsel" style="visibility:hidden">untick all</button>' +
+        (star ? ' <button type="button" class="btn sm ghost" data-pico-stop="*">stop (every bin: ' + esc(star) + ')</button>' : '') : '') +
       ' <span id="pico-out" class="muted"></span></div>' +
       '';
     /* the releases made on purpose, newest first (a "baseline" is only what some board was found running) */
@@ -1850,6 +1910,9 @@
     var live = {}; (j.bins || []).forEach(function (b) { if (b.code && !b.trial && !b.error) live[b.code] = 1; });
     var real = rel.filter(function (r) { return r.created_by !== 'baseline' && live[r.version]; }).map(function (r) { return r.version; });
     var now = nowS(), rows = '', counts = {}, seenNow = {}, busy = burrowsBusy(rollout, edges, now);
+    var relIdx = {}; rel.forEach(function (r, i) { relIdx[r.version] = i; });
+    var vals = { edge: {}, code: {}, want: {}, state: {} }, here = {};
+    var tally = function (k, v) { vals[k][v] = (vals[k][v] || 0) + 1; };
     (j.bins || []).forEach(function (b) {
       // the newest instruction wins (as the Surface's targetFor): its own target only if set after every bin's
       var own = tg[b.uid] && (!star || (tgAt[b.uid] || 0) > (starAt || 0));
@@ -1865,20 +1928,46 @@
         : ps === 'ok' ? 'up to date'
         : ps === 'one' ? '1 release behind'
         : behind > 1 ? behind + ' releases behind' : 'older than every release';
-      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') + ' data-state="' + ps + '"><td>' + binLink(b.uid, esc(b.bin != null ? b.bin : '?')) + '</td><td>' + binLink(b.uid, esc(b.name || b.uid)) + '</td>' +
+      here[b.uid] = 1;
+      tally('edge', b.edge || ''); tally('code', b.code || ''); tally('want', want); tally('state', ps);
+      var label = b.name || b.uid;
+      rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') +
+        ' data-state="' + ps + '" data-uid="' + esc(b.uid) + '" data-bin="' + esc(b.bin != null ? b.bin : '') + '" data-label="' + esc(label) + '" data-edge="' + esc(b.edge || '') +
+        '" data-code="' + esc(b.code || '') + '" data-want="' + esc(want) + '" data-codeidx="' + (b.code in relIdx ? relIdx[b.code] : 999) + '" data-wantidx="' + (want in relIdx ? relIdx[want] : 999) + '">' +
+        '<td class="picksel"><input type="checkbox" class="pico-pick" aria-label="tick ' + esc(label) + '"' + (picoSel[b.uid] ? ' checked' : '') + '></td>' +
+        '<td>' + binLink(b.uid, esc(b.bin != null ? b.bin : '?')) + '</td><td>' + binLink(b.uid, esc(label)) + '</td>' +
         '<td' + (busy[b.edge] ? ' class="pico-hold" title="' + esc(b.edge + ' is ' + busy[b.edge] + ': wait before updating this bin') + '"' : '') + ' data-burrow="' + esc(b.edge || '') + '">' + (b.edge ? devLink(b.edge) : '–') +
         (busy[b.edge] ? ' <small>' + esc(busy[b.edge]) + '</small>' : '') + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
         '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '"' + (busy[b.edge] ? ' data-hold="' + esc(b.edge + ' is ' + busy[b.edge]) + '"' : '') + '>Update</button>' : '') +
         (own ? ' <button type="button" class="btn sm ghost" data-pico-stop="' + esc(b.uid) + '">stop</button>' : '') + '</td></tr>';
     });
     picoWas = seenNow;
+    Object.keys(picoSel).forEach(function (u) { if (!here[u]) delete picoSel[u]; });      // a bin no longer listed is not ticked
     if (picoFilter && !picoInvert && !counts[picoFilter]) picoFilter = '';        // nothing left in that state: show all again
+    // a heading sorts by its column; under it, that column's filter (a list of what is there, with how many)
+    var sortTh = function (k, t) { return '<th aria-sort="none"><button type="button" class="sortbtn" data-sort="' + k + '" title="Sort by ' + t + '; again: the other way">' + t + '<span class="sortmark" aria-hidden="true">▲</span></button></th>'; };
+    var nameOf = function (k, v) { return k === 'state' ? PICO_STATES[v] : v === '' ? '(none)' : v; };
+    var pick = function (k, t) {
+      var cur = picoCols[k], keys = Object.keys(vals[k]);
+      if (cur && keys.indexOf(cur === '(none)' ? '' : cur) < 0) keys.push(cur === '(none)' ? '' : cur);     // chosen, now on no bin: kept, with 0
+      keys.sort(function (a, b) { return k === 'state' ? PICO_ORDER.indexOf(a) - PICO_ORDER.indexOf(b) : k === 'edge' ? (a < b ? -1 : 1)
+        : ((a in relIdx ? relIdx[a] : 999) - (b in relIdx ? relIdx[b] : 999)) || (a < b ? -1 : 1); });
+      return '<th><select class="pico-f" data-col="' + k + '" aria-label="show only bins whose ' + t + ' is"><option value="">all</option>' + keys.map(function (v) {
+        var val = v === '' ? '(none)' : v;
+        return '<option value="' + esc(val) + '"' + (cur === val ? ' selected' : '') + '>' + esc(nameOf(k, v)) + ' (' + (vals[k][v] || 0) + ')</option>'; }).join('') + '</select></th>';
+    };
+    var thead = '<thead><tr><th></th>' + sortTh('bin', 'bin') + sortTh('name', 'name') + sortTh('edge', 'Burrow') + sortTh('code', 'running') + sortTh('want', 'asked for') + sortTh('state', 'state') + '<th></th></tr>' +
+      '<tr class="picofilters"><th><input type="checkbox" id="pico-all" aria-label="tick every bin shown"></th>' +
+      '<th><input type="text" class="pico-f" id="pico-f-bin" data-col="bin" placeholder="30-34, 41" value="' + esc(picoCols.bin) + '" autocomplete="off" aria-label="show only these bin numbers"></th>' +
+      '<th><input type="text" class="pico-f" id="pico-f-name" data-col="name" placeholder="any part" value="' + esc(picoCols.name) + '" autocomplete="off" aria-label="show only names with"></th>' +
+      pick('edge', 'Burrow') + pick('code', 'running release') + pick('want', 'asked-for release') + pick('state', 'state') +
+      '<th><button type="button" class="btn sm ghost" id="pico-clear" style="visibility:hidden">clear filters</button></th></tr></thead>';
     var total = (j.bins || []).length;
     h += '<div class="picolegend" aria-label="what the row colours mean; click one to show only those bins">' + ['fail', 'silent', 'busy', 'old', 'one', 'ok'].map(function (k) {
       return '<button type="button" class="chip pico-' + k + '" data-pstate="' + k + '" aria-pressed="false">' +
         '<span class="notmark" hidden>all but </span><b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</button>'; }).join('') +
       '<button type="button" class="chip" data-pstate="" aria-pressed="false" title="Show every bin"><b>' + total + '</b> all</button></div>' +
-      '<div class="tablewrap"><table class="picotable"><thead><tr><th>bin</th><th>name</th><th>Burrow</th><th>running</th><th>asked for</th><th>state</th><th></th></tr></thead><tbody>';
+      '<div class="tablewrap"><table class="picotable">' + thead + '<tbody>';
     var held = Object.keys(busy);
     if (held.length) h = h.replace('<div class="picolegend"', '<div class="notice" id="pico-hold">Wait before updating bins on ' +
       held.map(function (k) { return '<b>' + esc(k) + '</b> (' + esc(busy[k]) + ')'; }).join(', ') + ': their Burrow cell is marked.</div><div class="picolegend"');
@@ -2009,6 +2098,9 @@
     function refreshEdges() {
       Promise.all([api('/api/admin/edges'), api('/api/admin/alerts').catch(function () { return null; }), api('/api/admin/events?limit=60&not=bin.log').catch(function () { return null; }), api('/api/admin/rollout').catch(function () { return null; }), isAdmin ? api('/api/admin/pico').catch(function () { return null; }) : null, api('/api/admin/events?limit=300&kind=bin.log').catch(function () { return null; })]).then(function (r) {
         var scrollY0 = window.scrollY;
+        // a box being typed in keeps its focus and caret through the redraw (a filter, every 60 s)
+        var focusId = document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : '', caret = null;
+        try { caret = focusId ? document.activeElement.selectionStart : null; } catch (x) { }
         var j = r[0], rows = Array.isArray(j) ? j : (j && (j.edges || j.rows)) || [];
         body.className = 'devices-wrap';
         body.innerHTML = '<div class="card">' + alertsHTML(r[1]) + '</div>' +
@@ -2047,7 +2139,64 @@
           prel.disabled = true; pout('fetching ' + c + ' from GitHub…');
           api('/api/admin/pico/release', { method: 'POST', body: { commit: c } }).then(refreshEdges).catch(function (e) { pout(e.message, 'bad'); prel.disabled = false; });
         };
-        picoApplyFilter(body);
+        picoApplySort(body); picoApplyFilter(body);
+        Array.prototype.forEach.call(body.querySelectorAll('#pico [data-sort]'), function (b) {
+          b.onclick = function () { var k = b.getAttribute('data-sort'); picoSort = { k: k, dir: picoSort.k === k ? -picoSort.dir : 1 }; picoApplySort(body); };
+        });
+        Array.prototype.forEach.call(body.querySelectorAll('#pico .pico-f'), function (f) {
+          f[f.tagName === 'SELECT' ? 'onchange' : 'oninput'] = function () { picoCols[f.getAttribute('data-col')] = f.value; picoApplyFilter(body); };
+        });
+        var pclear = body.querySelector('#pico-clear');
+        if (pclear) pclear.onclick = function () {
+          Object.keys(picoCols).forEach(function (k) { picoCols[k] = ''; });
+          Array.prototype.forEach.call(body.querySelectorAll('#pico .pico-f'), function (f) { f.value = ''; });
+          picoApplyFilter(body);
+        };
+        Array.prototype.forEach.call(body.querySelectorAll('#pico .pico-pick'), function (c) {
+          c.onchange = function () { var u = c.closest('tr').dataset.uid; if (c.checked) picoSel[u] = 1; else delete picoSel[u]; picoCount(body); };
+        });
+        var pall = body.querySelector('#pico-all');
+        if (pall) pall.onchange = function () {
+          // ticks every bin shown; when they all are already, unticks them (the hidden ones keep theirs)
+          var on = pall.checked;
+          Array.prototype.forEach.call(body.querySelectorAll('#pico .picotable tbody tr'), function (tr) {
+            if (tr.hidden) return;
+            if (on) picoSel[tr.dataset.uid] = 1; else delete picoSel[tr.dataset.uid];
+            tr.querySelector('.pico-pick').checked = on;
+          });
+          picoCount(body);
+        };
+        var punsel = body.querySelector('#pico-unsel');
+        if (punsel) punsel.onclick = function () {
+          picoSel = {}; Array.prototype.forEach.call(body.querySelectorAll('#pico .pico-pick'), function (c) { c.checked = false; }); picoCount(body);
+        };
+        Array.prototype.forEach.call(body.querySelectorAll('#pico [data-pico-many]'), function (b) {
+          b.onclick = function () {
+            var kind = b.getAttribute('data-pico-many'), v = (body.querySelector('#pico-version') || {}).value;
+            var trs = Array.prototype.filter.call(body.querySelectorAll('#pico .picotable tbody tr'), function (tr) { return kind === 'sel' ? picoSel[tr.dataset.uid] : !tr.hidden; });
+            if (!trs.length) return;
+            var uids = trs.map(function (tr) { return tr.dataset.uid; });
+            var names = trs.map(function (tr) { return tr.dataset.bin !== '' ? 'Bin ' + tr.dataset.bin : tr.dataset.label; });
+            var held = {}; trs.forEach(function (tr) { var c = tr.querySelector('td.pico-hold'); if (c) held[tr.dataset.edge] = 1; });
+            var heldList = Object.keys(held);
+            var what = (kind === 'sel' ? 'The ' + uids.length + ' ticked bin' : 'The ' + uids.length + ' bin') + (uids.length === 1 ? '' : 's') + (kind === 'sel' ? '' : ' shown');
+            ask((heldList.length ? 'Some are on ' + heldList.join(' and ') + (heldList.length > 1 ? ', which are' : ', which is') + ' busy or not heard: a bin updated through a Burrow that restarts can fail half way and roll back.\n\n' : '') +
+              what + ' (' + names.join(', ') + ') get ' + v + ' on their next push (a few minutes). Their names, shows, messages and settings stay.',
+              { warn: !!heldList.length, title: heldList.length ? 'Wait: not the best moment' : 'Update ' + uids.length + ' bin' + (uids.length === 1 ? '' : 's') + '?',
+                ok: heldList.length ? 'Update anyway' : 'Update ' + uids.length, cancel: heldList.length ? 'I will wait' : 'Not now' }).then(function (yes) {
+              if (!yes) return;
+              b.disabled = true;
+              api('/api/admin/pico/target', { method: 'POST', body: { uids: uids, version: v } }).then(function () {
+                if (kind === 'sel') picoSel = {};
+                refreshEdges();
+              }).catch(function (e) { pout(e.message, 'bad'); b.disabled = false; });
+            });
+          };
+        });
+        if (focusId) {
+          var back = document.getElementById(focusId);
+          if (back && body.contains(back)) { back.focus(); try { if (caret != null) back.setSelectionRange(caret, caret); } catch (x) { } }
+        }
         Array.prototype.forEach.call(body.querySelectorAll('#pico .picolegend [data-pstate]'), function (c) {
           c.onclick = function () { picoChipClick(c.getAttribute('data-pstate')); picoApplyFilter(body); };
         });
@@ -2055,7 +2204,7 @@
           b.onclick = function () {
             var uid = b.getAttribute('data-pico'), v = (body.querySelector('#pico-version') || {}).value;
             var hold = uid === '*' ? ((body.querySelector('#pico-hold') || {}).textContent || '') : (b.getAttribute('data-hold') || '');
-            var who = uid === '*' ? 'Every bin' : ((b.closest('tr') && b.closest('tr').cells[1].textContent) || 'This bin');
+            var who = uid === '*' ? 'Every bin' : ((b.closest('tr') && b.closest('tr').dataset.label) || 'This bin');
             ask((hold ? (uid === '*' ? hold : hold + '.') + ' A bin updated through a Burrow that restarts can fail half way and roll back.\n\n' : '') +
               who + ' gets ' + v + ' on its next push (a few minutes). Its name, shows, messages and settings stay.',
               { warn: !!hold, title: hold ? 'Wait: not the best moment' : (uid === '*' ? 'Update every bin?' : 'Update ' + who + '?'), ok: hold ? 'Update anyway' : 'Update', cancel: hold ? 'I will wait' : 'Not now' }).then(function (yes) {
