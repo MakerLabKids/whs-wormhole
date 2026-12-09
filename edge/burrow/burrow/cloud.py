@@ -17,7 +17,7 @@ from .util import log
 
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
-PATH_RE = re.compile(r"^(main\.py|index\.html|cal\.js|msg\.js|toc\.txt|lib/[A-Za-z0-9_]+\.py)$")   # = lib/ota.py code_path_ok
+PATH_RE = re.compile(r"^(main\.py|index\.html|cal\.js|msg\.js|toc\.txt|lib/[A-Za-z0-9_]+\.py|[A-Za-z0-9_]+\.mpy)$")   # = lib/ota.py code_path_ok
 
 
 class Cloud:

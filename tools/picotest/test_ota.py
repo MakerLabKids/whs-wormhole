@@ -71,6 +71,11 @@ for p in ("main.py", "index.html", "cal.js", "msg.js", "toc.txt", "lib/picolab.p
 for p in ("boot.py", "bin.json", "wifi.json", "name.txt", "msg.json", "cal.json", "shows/x.pbm", "shows.txt",
           "lib/../bin.json", "/main.py", "lib/sub/x.py", "ota.json", "buf/0.bin"):
   assert not ota.code_path_ok(p), p
+# the library compiled (tools/build-mpy.py): <name>.mpy in the top folder, nothing else that ends so
+for p in ("picolab.mpy", "ota.mpy", "vl53l0x.mpy"):
+  assert ota.code_path_ok(p), p
+for p in ("lib/picolab.mpy", ".mpy", "x-y.mpy", "../x.mpy", "shows/x.mpy", "a.b.mpy"):
+  assert not ota.code_path_ok(p), p
 
 # ---- the whole flow, in a temp folder ----
 T = "/tmp/ota-test"
@@ -271,6 +276,31 @@ bad = {"code": {"version": "evil", "files": [{"path": "main.py", "sha256": sha(N
 o = ota.Ota(fetcher=fetcher, reset=lambda: RESETS.append("evil"))
 assert o.on_reply(bad, ("h", 1)) is False
 assert "refused" in ota._load()["last_error"] and "evil" not in RESETS
+kids_untouched(KIDS)
+os.chdir(HERE)
+
+# ---- the library compiled: <name>.mpy arrives in the top folder (MicroPython looks there before
+# /lib); a later release that brings lib/<name>.py without it (one from before compiling) takes the
+# .mpy away, or the board would go on running the code it was compiled from ----
+def release(version, files):
+  for v in files.values():
+    SERVED[sha(v)] = v
+  return {"code": {"version": version, "files": [{"path": p, "sha256": sha(v), "size": len(v)} for p, v in files.items()]}}
+KIDS = setup()
+o = ota.Ota(fetcher=fetcher, reset=lambda: None)
+assert o.on_reply(release("mpy0001", {"main.py": NEW, "lib/picolab.py": "V = 'c'\n", "picolab.mpy": "M\x06compiled c"}), ("h", 1)) is True
+assert boot.boot(arm=False) == "swapped"
+assert read("picolab.mpy") == "M\x06compiled c" and read("lib/picolab.py") == "V = 'c'\n"
+ota.Ota(fetcher=fetcher, reset=lambda: None).confirm()
+assert ota.stale_mpy(["lib/picolab.py", "picolab.mpy"]) == [] and ota.stale_mpy(["lib/other.py"]) == []
+assert ota.stale_mpy(["lib/picolab.py", "main.py"]) == ["picolab.mpy"]
+o = ota.Ota(fetcher=fetcher, reset=lambda: None)
+assert o.on_reply(release("old0001", {"main.py": OLD, "lib/picolab.py": "V = 'old'\n"}), ("h", 1)) is True
+assert not ota._exists("picolab.mpy"), "the compiled one goes: its source came without it"
+assert boot.boot(arm=False) == "swapped" and read("lib/picolab.py") == "V = 'old'\n"
+# and that trial failing puts the previous source back (it runs from source: the same code, slower)
+boot.rollback(ota._load(), "test")
+assert read("lib/picolab.py") == "V = 'c'\n" and not ota._exists("picolab.mpy")
 kids_untouched(KIDS)
 os.chdir(HERE)
 

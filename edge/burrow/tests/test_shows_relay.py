@@ -130,6 +130,17 @@ class CodeRelayTest(unittest.TestCase):
         self.assertTrue(self.svc.cloud.pass_once())
         self.assertEqual(len([c for c in self.fs.calls if c[1].startswith("/v1/edge/code/")]), 2)   # cached
 
+    def test_the_library_compiled_travels_too(self):
+        main, mpy = b"# main v3\n", b"M\x06\x00\x1f\x00\xffcompiled"     # binary, as tools/build-mpy.py makes it
+        sm, sc = hashlib.sha256(main).hexdigest(), hashlib.sha256(mpy).hexdigest()
+        self.fs.code_files = {sm: main, sc: mpy}
+        self.fs.code = [{"uid": UID, "version": "mpy1234", "files": [{"path": "main.py", "sha256": sm, "size": len(main)},
+                                                                      {"path": "picolab.mpy", "sha256": sc, "size": len(mpy)}]}]
+        self.assertTrue(self.svc.cloud.pass_once())
+        st, r = http("POST", self.svc.url + "/ingest", bin_payload(code="old0000"))
+        self.assertEqual([f["path"] for f in r["code"]["files"]], ["main.py", "picolab.mpy"])
+        self.assertEqual(self.get("/code/%s" % sc), (200, mpy))
+
     def test_a_release_naming_a_data_file_is_dropped_whole(self):
         main = b"# main\n"
         sm = hashlib.sha256(main).hexdigest()

@@ -47,13 +47,29 @@ def _feed():
 
 
 def code_path_ok(p):
-  """Only code is ever replaced: main.py, the board's page and scripts, lib/*.py. Never boot.py
-  (the safety net), never data (json, txt other than toc.txt, shows/, anything with ..)."""
+  """Only code is ever replaced: main.py, the board's page and scripts, lib/*.py, and the library
+  compiled (<name>.mpy in the top folder, tools/build-mpy.py). Never boot.py (the safety net),
+  never data (json, txt other than toc.txt, shows/, anything with ..)."""
   if not isinstance(p, str) or not p or ".." in p or p.startswith("/") or "//" in p:
     return False
   if p in ("main.py", "index.html", "cal.js", "msg.js", "toc.txt"):
     return True
+  if p.endswith(".mpy") and "/" not in p:
+    return len(p) > 4 and all(c.isalpha() or c.isdigit() or c == "_" for c in p[:-4])
   return p.startswith("lib/") and p.endswith(".py") and p.count("/") == 1
+
+
+def stale_mpy(paths, root=""):
+  """The compiled modules (<name>.mpy, top folder) this update leaves behind: lib/<name>.py comes and
+  <name>.mpy does not (a release from before the library was compiled). MicroPython looks in the top
+  folder first, so a left .mpy would go on running the code it was compiled from."""
+  out = []
+  for p in paths:
+    if p.startswith("lib/") and p.endswith(".py"):
+      m = p[4:-3] + ".mpy"
+      if m not in paths and _exists(root + m):
+        out.append(m)
+  return out
 
 
 def _load(path=STATE):
@@ -360,6 +376,12 @@ class Ota:
         st.pop("staging", None)
         _save(st, self._p(self.state))
         return False
+    for m in stale_mpy(paths, self.root):
+      try:
+        os.remove(self._p(m))
+        _log("code: %s removed (its source comes without it)" % m)
+      except OSError:
+        pass
     st.pop("staging", None)
     st["pending"] = {"version": v, "files": paths}
     _save(st, self._p(self.state))

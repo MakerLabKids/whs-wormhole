@@ -14,7 +14,7 @@ const PROJECT = "projects/worm-bin";
 export function codePathOk(p) {
   if (typeof p !== "string" || !p || p.includes("..") || p.startsWith("/") || p.includes("//")) return false;
   if (["main.py", "index.html", "cal.js", "msg.js", "toc.txt"].includes(p)) return true;
-  return /^lib\/[A-Za-z0-9_]+\.py$/.test(p);
+  return /^lib\/[A-Za-z0-9_]+\.py$/.test(p) || /^[A-Za-z0-9_]+\.mpy$/.test(p);   // <name>.mpy: the library compiled
 }
 
 function b64(buf) {
@@ -57,6 +57,8 @@ async function storeRelease(env, commit, who, at) {
     blobs.push([sha, b64(buf)]);
   }
   if (!files.some((f) => f.path === "main.py")) return err(502, "that commit's worm-bin has no main.py");
+  const stale = await staleCompiled(env, commit, files);
+  if (stale) return err(409, stale);
   const stmts = blobs.map(([sha, data]) => env.DB.prepare("INSERT OR IGNORE INTO pico_blobs (sha256, data) VALUES (?1, ?2)").bind(sha, data));
   stmts.push(env.DB.prepare(`INSERT INTO pico_releases (version, files, created_by, created_at) VALUES (?1, ?2, ?3, ?4)
       ON CONFLICT(version) DO UPDATE SET files = excluded.files`).bind(version, JSON.stringify(files), who, at));
@@ -125,12 +127,44 @@ async function learnBaselines(env, uid) {
   for (const c of [...wanted].filter((x) => !have.has(x)).slice(0, 4)) await storeRelease(env, c, "baseline", 0);
 }
 
+// The library compiled (tools/build-mpy.py) must be from this very commit's source: a board runs the
+// .mpy, not the .py beside it, so a .mpy left over from older source would put old code on every
+// bin. build/mpy/manifest.json names each .mpy's source and fingerprints; both must match the commit.
+// The answer: null when all is well, else why the release is refused.
+async function staleCompiled(env, commit, files) {
+  const mpys = files.filter((f) => f.path.endsWith(".mpy"));
+  if (!mpys.length) return null;
+  let man;
+  try {
+    const r = await fetch(RAW(env, commit, "build/mpy/manifest.json"), { headers: { "user-agent": "wormhole-surface" } });
+    if (!r.ok) return `the release has compiled files but no build/mpy/manifest.json (GitHub answered ${r.status})`;
+    man = await r.json();
+  } catch (e) {
+    return "could not read build/mpy/manifest.json: " + (e.message || e);
+  }
+  const bad = [];
+  for (const f of mpys) {
+    const m = man && man.files && man.files[f.path];
+    if (!m || m.sha256 !== f.sha256) { bad.push(f.path); continue; }
+    const r = await fetch(RAW(env, commit, m.source), { headers: { "user-agent": "wormhole-surface" } });
+    if (!r.ok || (await sha256Hex(await r.arrayBuffer())) !== m.source_sha256) bad.push(f.path);
+  }
+  return bad.length ? `compiled files not made from this commit's source: ${bad.join(", ")} (run python3 tools/build-mpy.py, commit, and release that commit)` : null;
+}
+
 // The files of `target` a board running `base` needs: those whose content differs, and new ones.
 // Nothing differs (the same code under another name): main.py alone, so the board still moves on.
 export function changedFiles(target, base) {
   if (!Array.isArray(base) || !base.length) return target;
   const old = new Map(base.map((f) => [f.path, f.sha256]));
   const diff = target.filter((f) => old.get(f.path) !== f.sha256);
+  // a source that changes takes its compiled one along, even unchanged: a board removes a .mpy whose
+  // source arrives without it (lib/ota.py stale_mpy), the way back to a release from before compiling
+  for (const f of target) {
+    const m = /^lib\/([A-Za-z0-9_]+)\.py$/.exec(f.path);
+    const c = m && target.find((x) => x.path === m[1] + ".mpy");
+    if (c && diff.includes(f) && !diff.includes(c)) diff.push(c);
+  }
   return diff.length ? diff : target.filter((f) => f.path === "main.py");
 }
 
