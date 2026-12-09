@@ -10,6 +10,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const T = () => Math.floor(Date.now() / 1000);
 // releases newest first; a "baseline" is only what a board was found running
 const releases = [
+  { version: 'ddd4444', files: 20, created_by: 'admin', created_at: 400 },    // made, on no bin yet: makes nobody "behind"
   { version: 'ccc3333', files: 20, created_by: 'admin', created_at: 300 },
   { version: 'bbb2222', files: 20, created_by: 'admin', created_at: 200 },
   { version: 'aaa1111', files: 20, created_by: 'admin', created_at: 100 },
@@ -124,7 +125,7 @@ await page.click('.picotable tbody tr button[data-pico="u31"]');
 await page.waitForSelector('dialog.wormbox[open]');
 await page.waitForTimeout(300); await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/wormbox.png') });
 q = await box();
-ok('a bin on a steady Burrow: the plain question, with the bin\'s name', !q.warn && q.title === 'Update Bin 31?' && /^Bin 31 gets ccc3333 on its next push/.test(q.text) && q.yes === 'Update' && q.no === 'Not now', JSON.stringify(q));
+ok('a bin on a steady Burrow: the plain question, with the bin\'s name', !q.warn && q.title === 'Update Bin 31?' && /^Bin 31 gets ddd4444 on its next push/.test(q.text) && q.yes === 'Update' && q.no === 'Not now', JSON.stringify(q));
 await page.click('#wb-no');
 await page.waitForSelector('dialog.wormbox', { state: 'detached' });
 ok('"Not now": nothing is sent', posts.length === 0);
@@ -132,7 +133,7 @@ await page.click('.picotable tbody tr button[data-pico="u31"]');
 await page.waitForSelector('dialog.wormbox[open]');
 await page.click('#wb-yes');
 await page.waitForFunction(() => window.__posted === undefined || true); await page.waitForTimeout(600);
-ok('"Update": the request goes out', posts.length === 1 && /"uid":"u31","version":"ccc3333"/.test(posts[0]), posts.join());
+ok('"Update": the request goes out', posts.length === 1 && /"uid":"u31","version":"ddd4444"/.test(posts[0]), posts.join());
 ok('and the page stays where it was scrolled to (it used to jump to the top)', Math.abs((await page.evaluate(() => window.scrollY)) - y0) < 3 && y0 > 100, y0 + ' -> ' + await page.evaluate(() => window.scrollY));
 await page.fill('#pico-commit', 'nope');
 await page.click('#pico-release');

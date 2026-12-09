@@ -462,7 +462,7 @@
     try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path, key: key || '' }), keepalive: true }).catch(function () { }); } catch (e) { }
   }
   /* the newspapers load their own scripts the first time they are opened (the rest of the site never needs them) */
-  var NEWS_FILES = ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-fillers.js', 'copy-fillers2.js', 'art.js', 'page.js'];
+  var NEWS_FILES = ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-events.js', 'copy-fillers.js', 'copy-fillers2.js', 'art.js', 'page.js'];
   var newsLoading = null;
   function loadNews() {
     if (newsLoading) return newsLoading;
@@ -1845,7 +1845,10 @@
       ' <span id="pico-out" class="muted"></span></div>' +
       '';
     /* the releases made on purpose, newest first (a "baseline" is only what some board was found running) */
-    var real = rel.filter(function (r) { return r.created_by !== 'baseline'; }).map(function (r) { return r.version; });
+    /* ...and only those LIVE: running on some bin, past its trial. A release still on its way (or
+       that no bin has taken yet) makes nobody "behind" until it is running somewhere. */
+    var live = {}; (j.bins || []).forEach(function (b) { if (b.code && !b.trial && !b.error) live[b.code] = 1; });
+    var real = rel.filter(function (r) { return r.created_by !== 'baseline' && live[r.version]; }).map(function (r) { return r.version; });
     var now = nowS(), rows = '', counts = {}, seenNow = {}, busy = burrowsBusy(rollout, edges, now);
     (j.bins || []).forEach(function (b) {
       var want = tg[b.uid] || star || '';
