@@ -20,6 +20,9 @@ class WLAN:
     def scan(self):
         if not self._active: raise OSError("scan on inactive interface")
         WORLD["scans"] += 1
+        aps = WORLD.get("aps")             # several access points: [(ssid, bssid, rssi)]
+        if aps:
+            return [(n.encode(), b, 6, r, 3, False) for n, b, r in aps if n in WORLD["present"]]
         return [(n.encode(), b"\x00"*6, 6, -60, 3, False) for n in WORLD["present"]]
     def connect(self, ssid, pw, bssid=None):
         self.last_bssid = bssid

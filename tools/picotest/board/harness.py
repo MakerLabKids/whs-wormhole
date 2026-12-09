@@ -56,7 +56,7 @@ def check(name, cond):
 import os
 for f in (os.listdir("buf") if "buf" in os.listdir() else []):   # a clean board for every run
     os.remove("buf/" + f)
-for f in ("boot.txt", "clock.txt"):
+for f in ("boot.txt", "clock.txt", "ap.txt"):
     try:
         os.remove(f)
     except OSError:
@@ -203,6 +203,47 @@ network.WORLD["present"] = set(["WormHole", "wormmaster"])
 step(130)
 check("rejoined, asking for an access point it has not given up on", app.joined is not None and network.WLAN.instances[network.STA_IF].last_bssid is not None)
 app.close()
+
+# A restart that lands on an access point that carries nothing (2026-12-09: bins 48 and 59 joined in 5 s
+# after an update, then no Burrow answered for 10 and 20 minutes, 5 minutes per try, nothing logged).
+BAD, GOOD = b"\xaa\xbb\xcc\x00\x00\x01", b"\xaa\xbb\xcc\x00\x00\x02"
+network.WORLD["present"] = set(["WormHole"])
+network.WORLD["aps"] = [("WormHole", BAD, -50), ("WormHole", GOOD, -58)]
+def _ap_post(host, port, path, body, **k):
+    if network.WLAN.instances[network.STA_IF].last_bssid == BAD:
+        raise OSError(110)
+    return _real_post0(host, port, path, body, **k)
+picolab._http_post_json = _ap_post
+try:
+    os.remove("ap.txt")
+except OSError:
+    pass
+def _lines(t):
+    return [x[1] for x in picolab._journal if t in x[1]]
+app = picolab.WebApp()
+sta = lambda: network.WLAN.instances[network.STA_IF]
+check("restart, nothing remembered: the loudest access point", sta().last_bssid == BAD and app.joined == "WormHole")
+check("the join line names the access point", any("via access point 00:00:01 (-50 dBm)" in x for x in _lines("Joined WormHole")))
+step(picolab.DEAD_NET_FRESH_S - 10)
+check("pushes fail there, and it says why, once per address", len(_lines("push: 127.0.0.1:8211 no answer")) == 1 and app.net_leaves == 0)
+step(20)
+check("no Burrow since power-on: it leaves after DEAD_NET_FRESH_S, not DEAD_NET_S", app.net_leaves == 1
+      and any("leaving its access point 00:00:01" in x for x in _lines("has no working Burrow after %ds" % picolab.DEAD_NET_FRESH_S)))
+step(40)
+check("rejoins on the other access point, and a Burrow takes its push", sta().last_bssid == GOOD and app.edge_ok)
+check("that access point is kept on flash", picolab._read_ap() == ("WormHole", GOOD) and _lines("carries our pushes"))
+app.close()
+app = picolab.WebApp()
+check("the next restart goes back to it, though another is louder", sta().last_bssid == GOOD)
+step(8)
+check("and its first push is taken", app.edge_ok)
+app.close()
+network.WORLD["aps"] = [("WormHole", BAD, -40), ("WormHole", GOOD, -70)]
+app = picolab.WebApp()
+check("unless the remembered one is much weaker than the loudest", sta().last_bssid == BAD)
+app.close()
+del network.WORLD["aps"]
+picolab._http_post_json = _real_post0
 bad = [n for n, ok in checks if not ok]
 print("\n%d checks, %d failed %s" % (len(checks), len(bad), bad))
 sys.exit(1 if bad else 0)

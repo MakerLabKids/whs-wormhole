@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.11"
+VERSION = "0.2.12"
 
 _i2c = None
 
@@ -1079,12 +1079,15 @@ def idle_ms(ms):
     time.sleep_ms(min(20, left))
 
 
-def _try_join(sta, ssid, password, attempts=2, wait_s=12):
+def _try_join(sta, ssid, password, attempts=2, wait_s=12, bssid=None):
   """Try to join one network a couple of times. Returns True on success.
   Two tries because a single attempt at weak signal is a coin flip."""
   for _ in range(attempts):
     try:
-      sta.connect(ssid, password)
+      if bssid:
+        sta.connect(ssid, password, bssid=bssid)
+      else:
+        sta.connect(ssid, password)
       for _ in range(wait_s * 2):
         if sta.isconnected():
           return True
@@ -1621,6 +1624,9 @@ PUSH_TIMEOUT_S = 3         # per attempt; the loop stalls at most this long
 AP_AFTER_LOST_S = 60       # open our own hotspot this long after losing the network
 RESCAN_EVERY_S = 120       # while on the hotspot: look for the ladder networks this often
 DEAD_NET_S = 300           # joined, but no Burrow has accepted a push this long: leave and rejoin elsewhere
+DEAD_NET_FRESH_S = 90      # ...this long when none ever has since power-on (a restart that landed on a bad AP)
+AP_FILE = "ap.txt"         # the access point that last carried our pushes: a restart goes back to it
+AP_KEEP_DB = 15            # ...unless it is this much weaker than the strongest one with the name
 BAD_AP_S = 1800            # an access point we left that way is avoided this long
 JOIN_STAGGER_S = 10        # the first join after power-on waits a random 0..this many seconds
 AP_HOLD_MAX_S = 600        # ...unless a phone is on the hotspot: then wait up to this long
@@ -2078,6 +2084,22 @@ def _http_post_json(host, port, path, body, timeout=PUSH_TIMEOUT_S):
     return status, None
 
 
+def _ap_tag(bssid):
+  """An access point, short: the last three bytes of its address ("?" when unknown)."""
+  return ":".join("%02x" % c for c in bssid[-3:]) if bssid else "?"
+
+
+def _read_ap():
+  """(ssid, bssid) from AP_FILE, or None."""
+  try:
+    with open(AP_FILE) as f:
+      name, hx = f.read().split("\n")[:2]
+    hx = hx.strip()
+    return (name, bytes([int(hx[i:i + 2], 16) for i in range(0, 12, 2)])) if len(hx) == 12 else None
+  except Exception:
+    return None
+
+
 def _edge_candidates(ip, override=None):
   """Where to push: the Burrow on our own subnet (.10), then the Portal's
   own Burrow (burrow0 at 192.168.80.10, reachable from every Tunnel's
@@ -2145,6 +2167,9 @@ class WebApp:
     self._lost_at = None          # uptime when the link went away
     self._joined_at = 0           # uptime when the current network was joined
     self._bad_aps = {}            # bssid -> uptime we gave up on it (a network whose Burrows were all dead)
+    self._ap = None               # (bssid, rssi) of the access point we joined, when we chose it
+    self._good_ap = _read_ap()    # (ssid, bssid): the one that last carried our pushes, kept on flash
+    self._fresh_fail = set()      # Burrows that failed since this join while none had answered (logged once)
     self.net_leaves = 0           # how often we walked away from a network with no working Burrow
     self._joined_at = None        # uptime when the link came (back)
     self._ap_hold_since = None    # uptime when we first deferred a rescan for a hotspot user
@@ -2220,8 +2245,10 @@ class WebApp:
         # Scan so we only dial networks that actually exist (blind-
         # dialing dead SSIDs would waste ~30 s each before the fallback).
         present = None
+        scan = None
         try:
-          seen = set(s[0].decode() for s in sta.scan() if s[0])
+          scan = sta.scan()
+          seen = set(s[0].decode() for s in scan if s[0])
           present = [n for n in ladder if n in seen]
         except Exception:
           present = ladder      # scan failed: just try them all in order
@@ -2232,7 +2259,7 @@ class WebApp:
           import random
           idle_ms(random.randrange(JOIN_STAGGER_S * 1000))
         for name in present:
-          if _try_join(sta, name, password):
+          if _try_join(sta, name, password, bssid=self._pick_ap(name, scan)):
             self._on_joined(name)
             break
           log("could not join", name, "- next in the ladder...")
@@ -2355,7 +2382,9 @@ class WebApp:
     self.edges = _edge_candidates(self.ip, (self.bin or {}).get("edges") or (self.creds or {}).get("edges"))
     self._edge_i = 0
     self._push_due = uptime_s() + 5        # first push soon after joining
-    log("Joined", name, "as", self.ip, "- browse http://" + self.ip)
+    self._fresh_fail = set()
+    via = (" via access point %s (%d dBm)" % (_ap_tag(self._ap[0]), self._ap[1])) if self._ap else ""
+    log("Joined " + name + " as " + self.ip + via + " - browse http://" + self.ip)
 
   def _net_tick(self):
     """Keep the station on the ladder, without ever blocking for long while
@@ -2437,32 +2466,37 @@ class WebApp:
     if not (self.push and self.creds) or self.edge_ok or not self.pushes:
       return False
     quiet_since = max(self._joined_at, self.last_push or 0)   # the last time anyone accepted us, or the join
-    if up - quiet_since < DEAD_NET_S:
+    limit = DEAD_NET_FRESH_S if self.last_push is None else DEAD_NET_S
+    if up - quiet_since < limit:
       return False
-    bssid = None
-    try:
-      sc = [x for x in self.sta.scan() if x[0] and x[0].decode() == self.joined]
-      if sc:
-        bssid = max(sc, key=lambda x: x[3])[1]              # the strongest is the one we are on, as a rule
-    except Exception:
-      pass
+    bssid = self._ap[0] if self._ap else None             # the one we chose to join
+    if not bssid:
+      try:
+        sc = [x for x in self.sta.scan() if x[0] and x[0].decode() == self.joined]
+        if sc:
+          bssid = max(sc, key=lambda x: x[3])[1]            # the strongest is the one we are on, as a rule
+      except Exception:
+        pass
     if bssid:
       self._bad_aps[bytes(bssid)] = up
     self.net_leaves += 1
-    log("network", self.joined, "has no working Burrow after %ds: leaving it to find another" % DEAD_NET_S)
+    log("network", self.joined, "has no working Burrow after %ds: leaving its access point %s to find another" % (limit, _ap_tag(bssid)))
     try:
       self.sta.disconnect()
     except Exception:
       pass
     return True
 
-  def _pick_ap(self, name):
-    """The access point to join for `name`: the strongest one not given
-    up on in the last BAD_AP_S (all given up on: the strongest, and
-    forget the grudges)."""
+  def _pick_ap(self, name, scan=None):
+    """The access point to join for `name`: the one that last carried our pushes
+    (kept on flash: a restart goes back to it, not to the loudest, which for some
+    bins carried nothing for minutes, 2026-12-09) unless it is AP_KEEP_DB weaker
+    than the strongest; else the strongest not given up on in the last BAD_AP_S
+    (all given up on: the strongest, and forget the grudges)."""
+    self._ap = None
     try:
       up = uptime_s()
-      aps = [x for x in self.sta.scan() if x[0] and x[0].decode() == name]
+      aps = [x for x in (self.sta.scan() if scan is None else scan) if x[0] and x[0].decode() == name]
     except Exception:
       return None
     if not aps:
@@ -2474,7 +2508,29 @@ class WebApp:
     if not good:
       self._bad_aps.clear()
       good = aps
-    return bytes(max(good, key=lambda x: x[3])[1])
+    best = max(good, key=lambda x: x[3])
+    g = self._good_ap
+    if g and g[0] == name:
+      for x in good:
+        if bytes(x[1]) == g[1] and x[3] >= best[3] - AP_KEEP_DB:
+          best = x
+          break
+    self._ap = (bytes(best[1]), best[3])
+    return self._ap[0]
+
+  def _remember_ap(self):
+    """A push was accepted: the access point we are on works. Kept on flash when it is new."""
+    if not (self._ap and self.joined):
+      return
+    if self._good_ap == (self.joined, self._ap[0]):
+      return
+    self._good_ap = (self.joined, self._ap[0])
+    try:
+      with open(AP_FILE, "w") as f:
+        f.write(self.joined + "\n" + "".join("%02x" % c for c in self._ap[0]))
+      log("Wi-Fi: access point", _ap_tag(self._ap[0]), "carries our pushes; a restart goes back to it")
+    except Exception as e:
+      log("Wi-Fi: could not keep the access point:", e)
 
   def _start_connect(self):
     name = self._net_candidates[self._net_try_i]
@@ -2483,7 +2539,7 @@ class WebApp:
         self.sta.disconnect()
       except Exception:
         pass
-      bssid = self._pick_ap(name) if self._bad_aps else None
+      bssid = self._pick_ap(name)
       if bssid:
         self.sta.connect(name, (self.creds or {}).get("password", ""), bssid=bssid)
       else:
@@ -2505,13 +2561,15 @@ class WebApp:
     try:
       self.sta.active(True)
       time.sleep_ms(300)
+      sc = None
       try:
-        seen = set(x[0].decode() for x in self.sta.scan() if x[0])
+        sc = self.sta.scan()
+        seen = set(x[0].decode() for x in sc if x[0])
         present = [n for n in self.ladder if n in seen]
       except Exception:
         present = []
       for name in present:
-        if _try_join(self.sta, name, (self.creds or {}).get("password", ""), attempts=1, wait_s=12):
+        if _try_join(self.sta, name, (self.creds or {}).get("password", ""), attempts=1, wait_s=12, bssid=self._pick_ap(name, sc)):
           self._on_joined(name)
           return True
       if present:
@@ -2611,6 +2669,7 @@ class WebApp:
         self.edge_addr = (host, int(port or 8080))   # where this reply came from (showsync fetches files there)
         self.edge_cloud = reply.get("cloud")
         self.last_push = up
+        self._remember_ap()
         journal_sent(getattr(self, "_log_seq", 0))     # the Burrow has those lines now
         if reply.get("ts"):
           self.edge_ts = (int(reply["ts"]), up)
@@ -2645,6 +2704,9 @@ class WebApp:
     except Exception as e:
       if self.edge_ok:
         log("push:", target, "unreachable (" + str(e) + "), trying the next Burrow next minute")
+      elif target not in self._fresh_fail:          # no Burrow yet since this join: say once per address why
+        self._fresh_fail.add(target)
+        log("push:", target, "no answer (" + str(e) + ")")
     self.edge_ok = False
     self._edge_i += 1
     self._keep(ts, clk, d)
