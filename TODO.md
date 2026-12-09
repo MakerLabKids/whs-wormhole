@@ -18,7 +18,7 @@ record of what got done.
 - [ ] Release A, from the commit "Teacher's PIN off the wall..." (2026-12-09) or later while package.json
       lists no .mpy: bin 67, then every bin. Carries the power-on screens, the boards no longer sending the
       teacher's PIN, and an updater that knows compiled files (a board on today's updater would refuse B).
-- [ ] When every bin reports release A: `python3 tools/build-mpy.py --package`, commit, push (Claude can),
+- [ ] When every bin reports release A: `python3 tools/build-mpy.py --package` (lists the .mpy and lib/SOURCE.py), commit, push (Claude can),
       then release B from that commit. Bin 67 first: it should come up and say "up to date"; then every bin.
 - From now on: after ANY change to lib/*.py run `python3 tools/build-mpy.py` and commit build/mpy with it
   (`--check` says if it is stale; the Surface refuses a release whose .mpy is stale, so nothing bad ships).

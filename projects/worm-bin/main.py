@@ -1,3 +1,6 @@
+# The library this program uses runs COMPILED (the <name>.mpy files next to this one); the same code
+# as readable Python is in /lib. How the two are kept in step, and how to check: /lib/SOURCE.py.
+#
 # WORM BIN COMMAND CENTER: every sensor in the toolbox, and the
 # actuators, running off ONE Pico at the same time.
 #
