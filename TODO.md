@@ -20,6 +20,9 @@ record of what got done.
       teacher's PIN, and an updater that knows compiled files (a board on today's updater would refuse B).
 - [ ] When every bin reports release A: `python3 tools/build-mpy.py --package` (lists the .mpy and lib/SOURCE.py), commit, push (Claude can),
       then release B from that commit. Bin 67 first: it should come up and say "up to date"; then every bin.
+- [ ] Bin 38 (bench board, picolab 0.2.2 from 01c5491): no update reaches it over Wi-Fi (its updater
+      runs out of memory carrying main.py, and every release brings a new main.py). Plug it in over USB once;
+      Claude brings it to the newest, its hand-tuned settings moved across on the computer.
 - From now on: after ANY change to lib/*.py run `python3 tools/build-mpy.py` and commit build/mpy with it
   (`--check` says if it is stale; the Surface refuses a release whose .mpy is stale, so nothing bad ships).
 
