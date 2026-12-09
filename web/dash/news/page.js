@@ -117,6 +117,10 @@
       (p != null ? '<br>Barometer ' + Math.round(p) + ' hPa' + (p < 1005 ? ': stormy' : p > 1022 ? ': fair' : ': steady') : '') +
       (w.length ? '<br><i>' + E(w[(ctx.dayOfYear + 3) % w.length]) + '</i>' : '') + '</div>';
   }
+  // the building's own weather, from every bin's day (engine.js building): real, so it goes first
+  function deskHTML(lines) {
+    return lines && lines.length ? '<section class="np-box np-desk"><h4>Weather Desk</h4>' + lines.map(function (x) { return '<p>' + E(x) + '</p>'; }).join('') + '</section>' : '';
+  }
   function fillersHTML(f, list, key) {
     var box = function (title, items, cls) { return items && items.length ? '<section class="np-box ' + (cls || '') + '"><h4>' + title + '</h4>' + items.map(function (x) { return '<p>' + E(x) + '</p>'; }).join('') + '</section>' : ''; };
     var signs = (News.copy.fillers.signs || []), hs = '';
@@ -216,7 +220,7 @@
       '<header class="np-mast">' + weatherBox(mine, ctx) + '<div class="np-title"><div class="np-motto">' + E(paper.motto) + '</div><h1>' + E(paper.name) + '</h1><div class="np-tag">' + E(paper.tag) + '</div></div>' +
       '<div class="np-ear np-right"><b>' + (fri ? 'FRIDAY EDITION' : 'DAILY EDITION') + '</b>' + E(label(key)) + '<br>Price: ' + E(pick(['one banana peel', 'two coffee grounds', 'a handful of cardboard', 'one apple core', 'a crushed eggshell', 'free (but please feed the worms)'], key + ctx.today)) + '</div></header>' +
       '<div class="np-dateline"><span>' + E(dateLine(ctx)) + '</span><span>' + mine.length + ' bin' + (mine.length === 1 ? '' : 's') + ' reporting</span></div>' + breaking +
-      '<div class="np-body"><div class="np-main">' + body + funnies(P.fillers || {}, ctx, key) + (fri ? weekHTML(mine, ctx) : '') + '</div><aside class="np-side">' + fillersHTML(P.fillers || {}, mine, key) + '</aside></div>' +
+      '<div class="np-body"><div class="np-main">' + body + funnies(P.fillers || {}, ctx, key) + (fri ? weekHTML(mine, ctx) : '') + '</div><aside class="np-side">' + deskHTML(P.desk) + fillersHTML(P.fillers || {}, mine, key) + '</aside></div>' +
       '<footer class="np-foot">' + E(paper.name) + ' is written by the bins themselves, from their sensors, fresh every day. Click any story for the whole thing.</footer></div>';
   }
 

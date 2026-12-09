@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
-for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-fillers.js', 'copy-fillers2.js', 'art.js']) require(path.join(DIR, f));
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-events.js', 'copy-fillers.js', 'copy-fillers2.js', 'art.js']) require(path.join(DIR, f));
 const News = globalThis.News, art = News.art;
 let fails = 0;
 const ok = (name, cond, info = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (info !== '' ? '  (' + String(info).slice(0, 400) + ')' : '')); if (!cond) fails++; };

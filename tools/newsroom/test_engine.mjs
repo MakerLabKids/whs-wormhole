@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../web/dash/news');
-for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
+for (const f of ['engine.js', 'copy-soil.js', 'copy-moist.js', 'copy-air.js', 'copy-surface.js', 'copy-combos.js', 'copy-combos2.js', 'copy-papers.js', 'copy-quirks.js', 'copy-events.js', 'copy-fillers.js', 'copy-fillers2.js']) require(path.join(DIR, f));
 const News = globalThis.News;
 const TH = JSON.parse(fs.readFileSync(path.join(DIR, 'thresholds.json'), 'utf8'));
 let fails = 0;
@@ -71,7 +71,7 @@ walk2(News.copy.sensors, 'sensors'); walk2(News.copy.combos.map((c) => [c.head, 
 ok('every line fills with no {token}, [bracket] or dangling punctuation left, with all or only the basic facts known', bad.length === 0, bad.slice(0, 4).join(' || '));
 const unknownTokens = new Set(); const known = new Set(Object.keys(fullVars).concat(['a', 'b']));      // a, b: gossip's two teams (news/page.js)
 const walk3 = (x) => { if (typeof x === 'string') x.replace(/\{(\w+)\}/g, (a, k) => { if (!known.has(k)) unknownTokens.add(k); }); else if (x && typeof x === 'object') Object.values(x).forEach(walk3); };
-walk3(News.copy);
+walk3({ ...News.copy, events: null, desk: null });          // events and the desk fill their own tokens (checked below)
 ok('no line uses a token the engine never fills', unknownTokens.size === 0, [...unknownTokens].join(' '));
 
 // ---- made-up bins in every state
@@ -136,9 +136,54 @@ const w = News.world({ ctx, all: bins, supers: sup });
 ok('World Worm: 5 to 10 bins picked, the good and those needing a hand', w.picked.length >= 5 && w.picked.length <= 10 && w.hand.length > 0, w.picked.length + ' picked, ' + w.hand.length + ' need a hand');
 
 // ---- the real bins, right now
-if (process.argv.includes('--live')) {
-  const get = async (p) => (await fetch('https://whs.makerlabkids.com' + p, { headers: { 'user-agent': 'wormhole-newsroom' } })).json();
+// ---- what changed today (events) and the building's weather desk, on made-up bins
+{
+  const T0 = Math.floor(Date.parse('2026-12-09T15:00:00-05:00') / 1000);
+  const ectx = News.context({ now: T0, today: '2026-12-09', yday: '2026-12-08', thresholds: TH });
+  const st = (min, avg, max, n = 100, extra = {}) => ({ min, avg, max, n, tmin: T0 - 20000, tmax: T0 - 9000, g: 0, ...extra });
+  const mk = (uid, today, yday) => ({ uid, bin: 70, team: 'Bin 70', ts: T0 - 60, d: {}, parts: [], days: { '2026-12-09': today, '2026-12-07': yday } });
+  const cases = [
+    ['feast', mk('e1', { surface: st(70, 75, 80) }, { surface: st(105, 108, 110) })],
+    ['peek', mk('e2', { surface: st(120, 126, 482) }, { surface: st(120, 126, 130) })],
+    ['sink', mk('e3', { surface: st(130, 134, 136) }, { surface: st(125, 127, 129) })],
+    ['warmhand', mk('e4', { soil_t: st(21, 22, 29.2) }, { soil_t: st(21, 22, 22.5) })],
+    ['soak', mk('e5', { moist: st(75, 82, 84) }, { moist: st(68, 72, 75) })],
+    ['dryout', mk('e6', { moist: st(55, 60, 62) }, { moist: st(62, 66, 70) })],
+    ['compost', mk('e7', { soil_t: st(20.8, 21.2, 21.5), air_t: st(20.4, 20.8, 21) }, {})],
+    ['pressure', mk('e8', { air_p: st(1023, 1026, 1027) }, { air_p: st(1018, 1020, 1022) })],
+  ];
+  News.statesFor(cases.map((c) => c[1]), ectx);
+  const bad = cases.filter(([id, b]) => !News.eventsFor(b, ectx).some((e) => e.id === id));
+  ok('every event is found in a bin that shows it (yesterday with no readings: the last day that had some)', !bad.length, bad.map((c) => c[0]).join(' '));
+  const calm = mk('e9', { surface: st(125, 126, 128), soil_t: st(21, 21.2, 21.6), moist: st(70, 71, 72) }, { surface: st(125, 126, 128), soil_t: st(21, 21.2, 21.6), moist: st(70, 71, 72) });
+  News.statesFor([calm], ectx);
+  ok('a calm bin has no events', News.eventsFor(calm, ectx).length === 0, JSON.stringify(News.eventsFor(calm, ectx)));
+  const feast = News.binStory(cases[0][1], ectx);
+  ok('a fed bin leads with it', feast.topic === 'event:feast' && /\d/.test(feast.headline + feast.lede), feast.headline + ' / ' + feast.lede);
+  const texts = [];
+  cases.forEach(([id, b]) => { const s = News.binStory(b, ectx); texts.push(s.headline, s.lede, ...s.more); });
+  ok('event stories fill cleanly', texts.every((t) => !/[{}\[\]]|undefined|NaN/.test(t)), texts.filter((t) => /[{}\[\]]|undefined|NaN/.test(t)).slice(0, 3).join(' | '));
+  // every line of every event, with every token: no leftovers
+  const V = { team: 'Bin 70', bin: 70, rise: '30 mm', cm: '3 cm', when: '7:40 AM', far: '482 mm', usual: '126 mm', drop: '7 mm', peak: '29.2°C', was: '77%', now: '82%', up: '5 points', down: '6 points', soil: '21.2°C', air: '20.8°C', by: '0.4°C', dir: 'up', p: '1026 hPa', kind: 'fair', bins: 30, of: 40 };
+  const leftovers = [];
+  Object.values(News.copy.events).concat([News.copy.desk]).forEach((L) => Object.values(L).forEach((list) => list.forEach((t) => { const f = News.fill(t, V); if (/[{}\[\]]/.test(f)) leftovers.push(t); })));
+  ok('every event and desk line has only known tokens', !leftovers.length, leftovers.slice(0, 3).join(' | '));
+  const many = Array.from({ length: 6 }, (_, i) => mk('d' + i, { soil_t: st(20.4, 20.8, 21.2, 200, { tmin: T0 - 6 * 3600 }), air_p: st(1023, 1026, 1027) }, { soil_t: st(21, 21.6, 22, 200), air_p: st(1018, 1020, 1022) }));
+  News.statesFor(many, ectx);
+  const desk = News.building(many, ectx);
+  ok('the weather desk: cooler, pressure up, the coldest moment', desk.length === 3 && /0\.8/.test(desk[0]) && /6 hPa/.test(desk[1]) && /9:00/.test(desk[2]), desk.join(' | '));
+}
+
+const DATA = process.argv.includes('--data') ? process.argv[process.argv.indexOf('--data') + 1] : null;
+if (process.argv.includes('--live') || DATA) {
+  // --data DIR: the bins as pulled once into DIR (news.json, now.json), so nobody asks the website again
+  const fsm = await import('node:fs');
+  const get = DATA ? async (p) => JSON.parse(fsm.readFileSync(path.join(DATA, p.startsWith('/api/news') ? 'news.json' : 'now.json'), 'utf8'))
+    : async (p) => (await fetch('https://whs.makerlabkids.com' + p, { headers: { 'user-agent': 'wormhole-newsroom' } })).json();
   const nowJ = await get('/api/now?x=' + Date.now()); let newsJ = await get('/api/news').catch(() => null); if (!newsJ || !newsJ.bins) newsJ = null;   // (not deployed yet: no day summaries)
+  // --day YYYY-MM-DD: the paper as it was at the end of that day (from the saved data: every day of its week is in it)
+  const DAY = process.argv.includes('--day') ? process.argv[process.argv.indexOf('--day') + 1] : null;
+  if (DAY && newsJ) { const i = newsJ.days.indexOf(DAY); newsJ.today = DAY; newsJ.days = newsJ.days.slice(i); nowJ.ts = Math.floor(Date.parse(DAY + 'T16:30:00-05:00') / 1000); Object.values(nowJ.bins).forEach((e) => { e.ts = nowJ.ts - 60; }); }
   const lctx = News.context({ now: nowJ.ts, today: newsJ && newsJ.today, yday: newsJ && newsJ.days && newsJ.days[1], thresholds: TH });
   const live = Object.entries(nowJ.bins).map(([uid, e]) => {
     const n = e.bin ?? e.d?.bin?.bin, c = (nowJ.classes || {})[n];
@@ -150,9 +195,12 @@ if (process.argv.includes('--live')) {
   const lw = News.world({ ctx: lctx, all: live, supers: lsup });
   console.log('\n---- the live World Worm (' + live.length + ' bins) ----');
   console.log('COVER: ' + lw.cover.headline + '\n  ' + lw.cover.lede);
+  if (lw.desk && lw.desk.length) console.log('WEATHER DESK: ' + lw.desk.join(' / '));
   lw.picked.slice(0, 6).forEach((s) => console.log('* ' + s.headline + '\n  ' + s.lede + (s.more.length ? ' ' + s.more.join(' ') : '') + (s.quiet ? ' ' + s.quiet : '') + (s.super ? '\n  [' + s.super.text + ']' : '')));
   const tally = {}; live.forEach((b) => News.METRICS.forEach((M) => { const k = M.k + ':' + b.s[M.k].state; tally[k] = (tally[k] || 0) + 1; }));
   console.log('states:', JSON.stringify(tally));
+  const evTally = {}; live.forEach((b) => News.eventsFor(b, lctx).forEach((e) => { (evTally[e.id] = evTally[e.id] || []).push(b.team); }));
+  console.log('events:', Object.entries(evTally).map(([k, v]) => k + ' ' + v.length + ' (' + v.slice(0, 4).join(', ') + ')').join('; ') || 'none');
   ok('live: every bin gets a story that fills cleanly', lw.all.length === live.length && lw.all.every((s) => !/[{}\[\]]/.test(s.headline + s.lede + s.more.join('') + s.quiet)));
 }
 console.log(fails ? fails + ' FAILED' : 'newsroom engine OK');

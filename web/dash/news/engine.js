@@ -174,6 +174,98 @@
     return best;
   }
 
+  /* ---- events: what CHANGED, from the day summaries only (min / avg / max / when) ----
+     Found in the bins' real week (2026-12-09): a surface that rose 3 cm overnight (fed before first
+     bell), the laser seeing the ceiling (a lid lifted), a soil probe at 29 °C for a minute (a warm
+     hand), compost running warmer than its own air, moisture soaking in day by day. Each: {id, w,
+     vars}; the copy is News.copy.events[id] = {head, story, brief} (news/copy-events.js). */
+  function prevDay(b, m, ctx) {
+    var days = Object.keys(b.days || {}).filter(function (d) { return d < ctx.today && b.days[d][m] && b.days[d][m].n; }).sort();
+    return days.length ? b.days[days[days.length - 1]][m] : null;
+  }
+  function r1(x) { return Math.round(x * 10) / 10; }
+  var EVENTS = [
+    { id: 'feast', w: 62, mood: 'happy', m: 'surface', test: function (T, P) {      // the surface came up: food or bedding went in
+      if (!P || T.n < 3 || !isNum(T.min) || !isNum(P.avg)) return null;
+      var rise = P.avg - T.min; if (rise < 15 || P.avg - T.avg < 8) return null;
+      return { rise: Math.round(rise) + ' mm', cm: r1(rise / 10) + ' cm', t: T.tmin };
+    } },
+    { id: 'peek', w: 48, mood: 'curious', m: 'surface', test: function (T) {          // the laser saw far past the bedding: the lid was up
+      if (!isNum(T.max) || !isNum(T.avg) || T.max - T.avg < 80) return null;
+      return { far: Math.round(T.max) + ' mm', usual: Math.round(T.avg) + ' mm', t: T.tmax };
+    } },
+    { id: 'sink', w: 34, mood: 'hungry', m: 'surface', test: function (T, P) {        // the bedding settled or was eaten down
+      if (!P || !isNum(T.avg) || !isNum(P.avg)) return null;
+      var d = T.avg - P.avg; if (d < 3 || d >= 15) return null;
+      return { drop: Math.round(d) + ' mm' };
+    } },
+    { id: 'warmhand', w: 46, mood: 'warm', m: 'soil_t', test: function (T) {          // a probe far warmer than its day, briefly: held in a hand
+      if (!isNum(T.max) || !isNum(T.avg) || T.max - T.avg < 2) return null;
+      return { peak: fmt('soil_t', T.max), usual: fmt('soil_t', T.avg), t: T.tmax };
+    } },
+    { id: 'soak', w: 36, mood: 'damp', m: 'moist', test: function (T, P) {            // wetter than the day before, clearly
+      if (!P || !isNum(T.avg) || !isNum(P.avg) || T.avg - P.avg < 6) return null;
+      return { was: fmt('moist', P.avg), now: fmt('moist', T.avg), up: Math.round(T.avg - P.avg) + ' points' };
+    } },
+    { id: 'dryout', w: 44, mood: 'thirsty', m: 'moist', test: function (T, P) {
+      if (!P || !isNum(T.avg) || !isNum(P.avg) || P.avg - T.avg < 6) return null;
+      return { was: fmt('moist', P.avg), now: fmt('moist', T.avg), down: Math.round(P.avg - T.avg) + ' points' };
+    } },
+    { id: 'compost', w: 30, mood: 'warm', m: 'soil_t', test: function (T, P, b, ctx) { // the soil warmer than the air right above it
+      var A = b.days && b.days[ctx.today] && b.days[ctx.today].air_t;
+      if (!A || !isNum(A.avg) || !isNum(T.avg) || T.avg - A.avg < 0.3 || T.avg - A.avg > 4) return null;
+      return { soil: fmt('soil_t', T.avg), air: fmt('air_t', A.avg), by: (T.avg - A.avg).toFixed(1) + '°C' };
+    } },
+    { id: 'pressure', w: 28, mood: 'sunny', m: 'air_p', test: function (T, P) {       // the barometer moved: weather on the way
+      if (!P || !isNum(T.avg) || !isNum(P.avg) || Math.abs(T.avg - P.avg) < 3) return null;
+      var up = T.avg > P.avg;
+      return { dir: up ? 'up' : 'down', by: Math.round(Math.abs(T.avg - P.avg)) + ' hPa', p: fmt('air_p', T.avg), kind: up ? 'fair' : 'stormy' };
+    } }
+  ];
+  function eventsFor(b, ctx) {
+    var out = [];
+    if (b.silent) return out;
+    EVENTS.forEach(function (E) {
+      var T = b.days && b.days[ctx.today] && b.days[ctx.today][E.m];
+      if (!T || !T.n || !(News.copy.events || {})[E.id]) return;
+      var st = b.s && b.s[E.m] && b.s[E.m].state;
+      if (st === 'glitch' || st === 'stopped' || st === 'off') return;
+      var v = E.test(T, prevDay(b, E.m, ctx), b, ctx);
+      if (!v) return;
+      v.team = b.team; v.bin = b.bin != null ? b.bin : '?';
+      if (isNum(v.t)) v.when = clock(v.t, ctx);
+      out.push({ id: E.id, w: E.w, mood: E.mood, m: E.m, vars: v });
+    });
+    return out.sort(function (x, y) { return y.w - x.w; });
+  }
+
+  /* ---- the building's own weather desk, from every bin at once ---- */
+  function building(all, ctx) {
+    var live = all.filter(function (b) { return !b.silent; }), lines = [], C = (News.copy.desk || {});
+    var change = function (m) {
+      var ds = [];
+      live.forEach(function (b) { var T = b.days && b.days[ctx.today] && b.days[ctx.today][m], P = prevDay(b, m, ctx); if (T && P && isNum(T.avg) && isNum(P.avg) && T.n >= 6) ds.push(T.avg - P.avg); });
+      return ds.length >= 3 ? { n: ds.length, avg: avg(ds), same: ds.filter(function (d) { return Math.sign(d) === Math.sign(avg(ds)); }).length } : null;
+    };
+    var pick1 = function (list, salt) { return list && list.length ? list[(ctx.dayOfYear + hash(salt)) % list.length] : null; };
+    var t = change('soil_t');
+    if (t && Math.abs(t.avg) >= 0.3 && t.same >= t.n * 0.7) {
+      var tl = pick1(t.avg < 0 ? C.cooler : C.warmer, 'desk-t');
+      if (tl) lines.push(fill(tl, { by: Math.abs(t.avg).toFixed(1) + '°C', bins: t.same, of: t.n }));
+    }
+    var mo = change('moist');
+    if (mo && Math.abs(mo.avg) >= 2 && mo.same >= mo.n * 0.6) {
+      var ml = pick1(mo.avg > 0 ? C.wetter : C.drier, 'desk-m');
+      if (ml) lines.push(fill(ml, { by: Math.round(Math.abs(mo.avg)) + ' points', bins: mo.same, of: mo.n }));
+    }
+    var p = change('air_p');
+    if (p && Math.abs(p.avg) >= 3) { var pl = pick1(p.avg > 0 ? C.pressureUp : C.pressureDown, 'desk-p'); if (pl) lines.push(fill(pl, { by: Math.round(Math.abs(p.avg)) + ' hPa' })); }
+    // when the building is coldest: the middle of the bins' coldest moments today
+    var lows = live.map(function (b) { var T = b.days && b.days[ctx.today] && b.days[ctx.today].soil_t; return T && T.n >= 24 && isNum(T.tmin) ? T.tmin : null; }).filter(isNum).sort();
+    if (lows.length >= 3) { var cl = pick1(C.coldest, 'desk-c'); if (cl) lines.push(fill(cl, { when: clock(lows[Math.floor(lows.length / 2)], ctx), bins: lows.length })); }
+    return lines;
+  }
+
   /* one bin's story: {uid, headline, lede, more: [...], quiet, topic, score, mood, art} */
   function binStory(b, ctx) {
     var C = News.copy, shown = METRICS.filter(function (M) { return !M.hidden; });
@@ -200,6 +292,18 @@
     } else {
       headline = fill(pick(C.bin.nothingHead, b, 'nh', ctx) || 'All Quiet at {team}', { team: b.team }); lede = ''; topic = 'none'; score = 0; mood = 'sleepy';
     }
+    // what changed today: the biggest change takes the headline when it beats the sensors' news,
+    // otherwise it gets a line; a second change gets a line too
+    var evs = eventsFor(b, ctx), CE = C.events || {}, evLines = [];
+    // (or when it is the reason for the top sensor's news: a fed bin is a full one, and the feeding is the story)
+    var sameNews = evs.length && top && !useCombo && top.m === evs[0].m && BANDS.indexOf(top.state) >= 0;
+    if (evs.length && (evs[0].w > score || sameNews)) {
+      var e0 = evs.shift(), L0 = CE[e0.id];
+      if (headline && lede) evLines.push(lede);          // the sensors' own news follows, a line down
+      headline = fill(pick(L0.head, b, 'eh' + e0.id, ctx), e0.vars); lede = fill(pick(L0.story, b, 'es' + e0.id, ctx), e0.vars);
+      topic = 'event:' + e0.id; score = e0.w; mood = e0.mood;
+    }
+    evs.slice(0, 2).forEach(function (e) { var L = CE[e.id]; var line = pick(L.brief, b, 'eb' + e.id, ctx) || pick(L.story, b, 'eb2' + e.id, ctx); if (line) evLines.push(fill(line, e.vars)); });
     // a sentence for each other sensor worth a word; the comfortable ones summed up in one
     var quiet = [], partSaid = {};
     // a part that gives several readings (the air sensor: temperature, humidity, pressure) is one
@@ -217,7 +321,7 @@
       if (line) more.push(fill(line, varsFor(b, s, ctx)));
     });
     var quietLine = quiet.length ? fill(pick(C.bin.allQuiet, b, 'aq', ctx) || 'Meanwhile {list}: all fine.', { team: b.team, list: listWords(quiet) }) : '';
-    return { uid: b.uid, b: b, headline: headline, lede: lede, more: more, quiet: quietLine, topic: topic, score: score, mood: mood };
+    return { uid: b.uid, b: b, headline: headline, lede: lede, more: evLines.concat(more), quiet: quietLine, topic: topic, score: score, mood: mood };
   }
   var MOOD = { xhi: 'hot', hi: 'warm', ok: 'happy', lo: 'cool', xlo: 'cold', stopped: 'missing', glitch: 'confused',
     'moist:xhi': 'soggy', 'moist:hi': 'damp', 'moist:lo': 'thirsty', 'moist:xlo': 'parched', 'air_h:xlo': 'parched', 'air_h:xhi': 'soggy',
@@ -343,7 +447,7 @@
     stories.sort(function (a, b) { return (b.score - a.score) || ((hash(a.uid + ctx.today) % 97) - (hash(b.uid + ctx.today) % 97)); });
     return { key: key, paper: opts.world ? (News.copy.world.paper || { name: 'The World Worm', theme: 'world', tag: '' }) : paperFor(key, opts.keys || [key]),
       date: ctx.today, weekday: ctx.weekday, friday: ctx.weekday === 5, cover: stories[0] || null, stories: stories.slice(1), all: stories,
-      breaking: breaking(stories, ctx), fillers: fillers(key, bins, ctx), supers: sup };
+      breaking: breaking(stories, ctx), fillers: fillers(key, bins, ctx), supers: sup, desk: building(all, ctx) };
   }
 
   /* World Worm: 5 to 10 bins from every class, the best and those that need a hand */
@@ -373,6 +477,6 @@
   News.METRICS = METRICS; News.BY = BY; News.GLITCH = GLITCH;
   News.hash = hash; News.fill = fill; News.pick = pick; News.fmt = fmt; News.valueNow = valueNow; News.band = band;
   News.sensorState = sensorState; News.statesFor = statesFor; News.binStory = binStory; News.superlatives = superlatives;
-  News.paperFor = paperFor; News.paper = paper; News.world = world; News.context = context; News.comboFor = comboFor;
+  News.paperFor = paperFor; News.paper = paper; News.eventsFor = eventsFor; News.building = building; News.EVENTS = EVENTS; News.world = world; News.context = context; News.comboFor = comboFor;
   if (typeof module !== 'undefined' && module.exports) module.exports = News;
 })(typeof window !== 'undefined' ? window : globalThis);
