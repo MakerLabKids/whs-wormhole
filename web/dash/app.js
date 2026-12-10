@@ -2512,6 +2512,7 @@
             '<label for="clsperiod">period</label><select id="clsperiod">' + ps.map(function (p) { return '<option' + (String(p) === String(sel.period) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select>' +
             '<button class="btn ghost sm" id="clsrename" type="button">rename this teacher</button>' : '') +
           '<button class="btn ghost sm" id="clsadd" type="button">add a class</button>' +
+          '<button class="btn g sm" id="clsshows" type="button">send each team its two shows</button>' +
           '<label class="btn ghost sm" for="clsfile" title="A CSV file with the columns teacher, period, group, teacher_bin, team, pico. Rows already here are updated, new ones added.">import a list (CSV)</label><input type="file" id="clsfile" accept=".csv,text/csv" hidden>' +
           '<span class="hint">' + (J.rows.length ? withPico + ' of ' + J.rows.length + ' groups have a Pico' : '') + '</span>';
         if ($('#clsteacher', body)) $('#clsteacher', body).onchange = function () { sel.teacher = this.value; sel.period = ''; say(''); draw(true); };
@@ -2521,6 +2522,7 @@
             if (to && to.trim() && to.trim() !== sel.teacher) { var name = to.trim(); post({ action: 'rename_teacher', from: sel.teacher, to: name }, function () { sel.teacher = name; draw(true); }); }
           });
         };
+        $('#clsshows', body).onclick = function () { teamShows(J, say); };
         $('#clsadd', body).onclick = function () {
           askText('Which teacher?', sel.teacher || '', { title: 'A new class', ok: 'Next' }).then(function (t) {
             if (!t || !t.trim()) return;
@@ -2598,6 +2600,62 @@
       if (busy) return;
       api('/api/admin/classes').then(function (j) { var first = !J; J = j; draw(first); }).catch(function (e) { say(e.message, true); });
     });
+  }
+
+  /* Every team's two shows (its name animated, and its picture show: docs/shows/teams/ in the lab guide,
+     made by tools/gen-team-shows.py) go to its bin, for every group on the Classes page with a team and a
+     Pico that has been heard. Each bin gets them as team-name and team-picture (sending again replaces
+     them; a team's own shows stay) and its playlist starts with them: team name, team picture, then what
+     it played before (no playlist: the worm shows, then its own files). The bin puts its readings between
+     shows, so it runs: readings, team name, readings, team picture, readings, the worm shows... */
+  var TEAM_SHOWS = 'https://makerlabkids.github.io/whs-wormhole/shows/teams/';
+  function showKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+  function teamShowFor(index, team) {          // the index entries {name, art} of a team ("#Builtlikeaworm" is "#Builtlikeaworm-DT")
+    var k = showKey(team), by = {};
+    index.forEach(function (e) { var ek = showKey(e.team); (by[ek] = by[ek] || {})[e.kind] = e; });
+    if (by[k]) return by[k];
+    var near = Object.keys(by).filter(function (ek) { return ek.length >= 6 && k.length >= 6 && (k.indexOf(ek) === 0 || ek.indexOf(k) === 0); });
+    return near.length === 1 ? by[near[0]] : null;
+  }
+  function teamShows(J, say) {
+    var groups = J.rows.filter(function (r) { return r.bin != null && r.team && r.team.trim(); });
+    if (!groups.length) { tell('No group has both a team name and a Pico number yet.', { title: 'Nothing to send' }); return; }
+    fetch(TEAM_SHOWS + 'index.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('the team shows list: HTTP ' + r.status); return r.json(); }).then(function (index) {
+      var plan = groups.map(function (r) { return { r: r, p: J.picos[r.bin], s: teamShowFor(index, r.team) }; });
+      var ready = plan.filter(function (x) { return x.p && x.s && x.s.name && x.s.art; });
+      var not = plan.filter(function (x) { return ready.indexOf(x) < 0; });
+      var text = ready.length + ' bin' + (ready.length === 1 ? '' : 's') + ' get their team\'s name show and picture show, first in their playlist:\n' +
+        ready.map(function (x) { return '  Pico ' + x.r.bin + ': ' + x.r.team; }).join('\n') +
+        (not.length ? '\n\nLeft out:\n' + not.map(function (x) { return '  ' + (x.r.team) + ' (Pico ' + x.r.bin + '): ' + (!x.p ? 'that Pico has not been heard' : 'no team show by that name'); }).join('\n') : '') +
+        '\n\nEach bin then plays: readings, team name, readings, team picture, readings, the worm shows, and round again. A team\'s own shows stay.';
+      if (!ready.length) { tell(text, { title: 'Nothing to send' }); return; }
+      ask(text, { title: 'Send the team shows?', ok: 'Send them' }).then(function (yes) {
+        if (!yes) return;
+        var done = [], i = 0;
+        function next() {
+          if (i >= ready.length) {
+            say(done.join(' · ') + '. Each bin fetches them with its next check-ins (a few minutes).', done.some(function (d) { return /failed/.test(d); }));
+            return;
+          }
+          var x = ready[i++], uid = x.p.uid;
+          say('Sending to Pico ' + x.r.bin + ' (' + x.r.team + '), ' + i + ' of ' + ready.length + '...');
+          var get = function (f) { return fetch(TEAM_SHOWS + f, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(f + ': HTTP ' + r.status); return r.arrayBuffer(); }).then(function (b) { return b64(new Uint8Array(b)); }); };
+          Promise.all([get(x.s.name.file), get(x.s.art.file), api('/api/shows?uid=' + encodeURIComponent(uid))]).then(function (got) {
+            return api('/api/shows', { method: 'POST', body: { uid: uid, name: 'team-name', pbm: got[0] } })
+              .then(function () { return api('/api/shows', { method: 'POST', body: { uid: uid, name: 'team-picture', pbm: got[1] } }); })
+              .then(function (cur) {
+                var mine = ['team-name', 'team-picture'];
+                var before = Array.isArray(got[2].list) ? got[2].list
+                  : (got[2].builtins || []).concat((cur.files || []).map(function (f) { return f.name; }));
+                var list = mine.concat(before.filter(function (n) { return showKey(n) !== 'teamname' && showKey(n) !== 'teampicture'; }));
+                return api('/api/shows', { method: 'POST', body: { uid: uid, list: list } });
+              });
+          }).then(function () { done.push('Pico ' + x.r.bin + ' ✓'); }, function (e) { done.push('Pico ' + x.r.bin + ' failed: ' + e.message); }).then(next);
+        }
+        next();
+      });
+    }).catch(function (e) { say('Could not get the team shows: ' + e.message, true); });
   }
 
   /* change your own password: the current one, then the new one twice (no pasting into the second) */

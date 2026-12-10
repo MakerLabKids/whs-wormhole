@@ -3,6 +3,17 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Each team's two shows on its bin, and the power-on order (2026-12-09 evening)
+The order a bin runs: Woodstock High zoom, the Maker Lab Kids logo 1.5 s, readings, team name,
+readings, team picture, readings, the worm shows (and round again from the team name).
+- [ ] `npx wrangler deploy`, then Admin → Classes → "send each team its two shows": every group with a
+      team name and a Pico that has been heard gets team-name and team-picture (from the lab guide's
+      docs/shows/teams/), first in its playlist; the box lists who gets them and who is left out, and why.
+      Sending again just replaces them. Teams with no show (or a name that doesn't match one) are left out.
+- [ ] A release for the Maker Lab Kids flash (projects/worm-bin/main.py BOOT_MLK_MS 0 → 1500, now the
+      logo itself, one frame held 1.5 s, not the old text card); then Update the Bins' code. Until then
+      bins go straight from the school's logo to the readings. The team shows don't need the release.
+
 ## Shows to copy, team shows, animate tools (2026-12-09)
 Lab guide (docs/shows.html, live on Pages as soon as it is pushed): every worm screen and logo, every
 team's name show and picture show (docs/shows/teams/*.py, made with code), and the teams' own uploaded

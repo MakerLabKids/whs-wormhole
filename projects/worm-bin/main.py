@@ -119,8 +119,9 @@ PAGE_SEC_SENSOR = 5   # any other page
 # live, for 10 s (soil temperature, moisture, distance and the fan, each with
 # -- if its part has not answered: a team testing as it builds sees its wiring
 # at once), with the fan 2 s on, 2 s off as its test. Then any message flagged
-# for power-on, and the cycle starts with a show. The cards (school, "AND...",
-# MAKER LAB KIDS and its gear) are off (0 ms); give them a time to bring them back. Then forever: the team
+# for power-on, and the cycle starts with a show. Right after the school's logo, the Maker Lab Kids
+# logo flashes up for 1.5 s (BOOT_MLK_MS). The cards (school, "AND...") are off (0 ms); give them a
+# time to bring them back. Then forever: the team
 # name 5 s, this line scrolls through, the name 5 s, one of the shows (the
 # ten worm shows in lib/wormshow.py and the team's own pictures and videos
 # in shows/*.pbm; shows.txt picks which and in what order, see lib/pbmshow.py
@@ -131,7 +132,7 @@ PAGE_SEC_SENSOR = 5   # any other page
 BOOT_DATA_MS = 10000  # the first readings, after the school's logo
 BOOT_CARD_MS = 0      # the school card (0: none)
 BOOT_AND_MS = 0       # "AND..." (0: none)
-BOOT_MLK_MS = 0       # the MAKER LAB KIDS card and its gear (0: none)
+BOOT_MLK_MS = 1500    # the Maker Lab Kids logo, a quick flash after the school's (0: none)
 MARQUEE = "Woodstock High School and Maker Lab Kids - Vermiculture PBL by:"
 WORM_SHOWS = True
 # Messages from the dashboard (three slots, PIN): one shows after each
@@ -191,7 +192,7 @@ SETTINGS = settings.Settings(globals(), [
     ("BOOT_DATA_MS", "int", "Screen", "power-on: the first readings (after the school logo), ms", 0, 60000),
     ("BOOT_CARD_MS", "int", "Screen", "power-on: school card, ms", 0, 20000),
     ("BOOT_AND_MS", "int", "Screen", "power-on: AND..., ms", 0, 20000),
-    ("BOOT_MLK_MS", "int", "Screen", "power-on: MAKER LAB KIDS, ms", 0, 20000),
+    ("BOOT_MLK_MS", "int", "Screen", "power-on: the Maker Lab Kids logo, ms", 0, 20000),
     ("NOT_CONNECTED_S", "int", "Screen", "NOT CONNECTED cards, seconds in all", 0, 120),
     ("HELP_URL", "text", "Screen", "the help address on the NOT CONNECTED card", 0, 32),
     ("READ_EVERY_MS", "int", "Board", "read the sensors every this many ms", 100, 10000),
@@ -756,10 +757,12 @@ def boot_data():
 boot_steps = [("card", "", ["WOODSTOCK", "HIGH SCHOOL", "", "Wormhole v" + picolab.VERSION], BOOT_CARD_MS)]
 display.show([picolab.station_name()] + boot_rows({}))
 if WORM_SHOWS:
-  boot_steps += [("show", wormshow.SchoolBoot), ("card", "", ["AND..."], BOOT_AND_MS),
-                 ("card", "", ["MAKER LAB KIDS"], BOOT_MLK_MS)]
+  boot_steps += [("show", wormshow.SchoolBoot), ("card", "", ["AND..."], BOOT_AND_MS)]
   if BOOT_MLK_MS:
-    boot_steps.append(("show", wormshow.MakerLabStill))
+    class MakerLabFlash(wormshow.MakerLabStill):   # the logo, one frame, up BOOT_MLK_MS (the screen times it by the clock)
+      frames = 1
+      hold_ms = BOOT_MLK_MS
+    boot_steps.append(("show", MakerLabFlash))
 if fan and FAN_BOOT_S and not FAN_BOOT_DEMO and BOOT_DATA_MS:
   boot_steps.append(("call", lambda: fan.pulse(2000, 2000, BOOT_DATA_MS)))   # 2 s on, 2 s off while the first readings are up
 boot_steps.append(("data", BOOT_DATA_MS))

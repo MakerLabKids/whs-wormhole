@@ -37,7 +37,12 @@ T0 = faketime.ticks_ms()
 d = picolab.Display()
 d.oled = Oled(128, 64, FakeI2C())
 d.show(["Dirt Nerds", "SOIL: --", "MOIST: --", "DIST: --"])
-d.boot([("show", wormshow.SchoolBoot), ("data", 10000)])
+class MakerLabFlash(wormshow.MakerLabStill):   # as main.py makes it (BOOT_MLK_MS = 1500)
+  frames = 1
+  hold_ms = 1500
+
+
+d.boot([("show", wormshow.SchoolBoot), ("show", MakerLabFlash), ("data", 10000)])
 faketime.advance(4)                   # then the board joins Wi-Fi: 4 s with no ticks (it can be more)
 for i in range(2000):                 # 20 s in 10 ms ticks; the first readings come in
   faketime.advance(0.01)
