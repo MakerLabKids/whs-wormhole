@@ -127,3 +127,36 @@ describe("shows from the website to a bin", () => {
     expect(r.status).toBe(200);
   });
 });
+
+describe("/api/public/shows: every team's show, for the lab guide", () => {
+  it("lists the files without who sent them, serves one by sha256, CORS only to our origins", async () => {
+    let r = await get("/api/public/shows", { origin: "https://makerlabkids.github.io" });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("access-control-allow-origin")).toBe("https://makerlabkids.github.io");
+    const j = await r.json();
+    const sun = j.files.find((f) => f.uid === UID && f.name === "sun");
+    expect(sun).toMatchObject({ uid: UID, name: "sun", frames: 1, w: 16, h: 8 });
+    expect(Object.keys(sun).sort()).toEqual(["frames", "h", "name", "set_at", "sha256", "size", "uid", "w"]);
+    expect(j.files.some((f) => f.uid === OTHER && f.name === "hi")).toBe(true);
+    expect(JSON.stringify(j)).not.toMatch(/Dirt Vader \(|admin/);         // set_by never leaves
+
+    r = await get(`/api/public/shows/${sun.sha256}`, { origin: "https://makerlabkids.github.io" });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("access-control-allow-origin")).toBe("https://makerlabkids.github.io");
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    expect(bytes).toEqual(pbm(16, 8));
+    expect(await sha256Hex(bytes)).toBe(sun.sha256);
+
+    r = await get(`/api/public/shows/${sun.sha256}`, { origin: "https://evil.example" });
+    expect(r.headers.get("access-control-allow-origin")).toBeNull();
+    expect((await get("/api/public/shows/nope")).status).toBe(400);
+    expect((await get(`/api/public/shows/${"0".repeat(64)}`)).status).toBe(404);
+    const o = await SELF_OPTIONS("/api/public/shows", "https://makerlabkids.github.io");
+    expect(o.status).toBe(204);
+  });
+});
+
+async function SELF_OPTIONS(path, origin) {
+  const { SELF } = await import("cloudflare:test");
+  return SELF.fetch(`https://example.com${path}`, { method: "OPTIONS", headers: { origin } });
+}

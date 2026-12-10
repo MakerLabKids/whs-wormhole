@@ -46,6 +46,22 @@
   .aibar button { font-size: 13px; padding: 4px 10px; background: #7C5CBF; }
   body.noai .ai-only { display: none; }
   body.noai-locked .aibar { display: none; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 16px 0; }
+  .gallery button.tile { background: #FFF; color: var(--ink); border: 2px solid var(--line); border-radius: 10px; padding: 6px;
+                         text-align: left; font-size: 13px; font-weight: 700; }
+  .gallery button.tile:hover { border-color: var(--blue); }
+  .gallery button.tile.on { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
+  .tile canvas { width: 100%; aspect-ratio: 2 / 1; background: #05070B; border-radius: 4px; display: block;
+                 image-rendering: pixelated; margin-bottom: 4px; }
+  .tile small { display: block; font-weight: 400; color: var(--gray); min-height: 1.3em; }
+  .gallery .cell { display: flex; flex-direction: column; gap: 2px; }
+  .gallery .cell a { font-size: 12px; padding-left: 4px; }
+  .galhead { font-weight: 700; color: var(--navy); margin-top: 12px; }
+  .anim h3 { margin: 4px 0 2px 0; font-size: 17px; }
+  .anim .hint { font-size: 13px; color: var(--gray); margin: 0 0 6px 0; }
+  .anim textarea { font: 15px ui-monospace, monospace; width: 16em; height: 3.4em; padding: 6px; border: 1px solid var(--line); border-radius: 6px; vertical-align: top; }
+  .anim .sep { border-top: 1px solid var(--line); margin: 14px 0 8px 0; }
+  .anim .done { font-size: 14px; font-weight: 600; color: var(--green); min-height: 1.3em; }
   .break { background: #FFF7E0; border-left: 5px solid #E8A33D; border-radius: 8px; padding: 10px 14px; font-size: 15px; margin: 12px 0; }
 </style>
 </head>
@@ -65,7 +81,9 @@
   <p class="lead">Your bin's screen plays little shows between its name and its readings: the
      <a href="splash.html">ten worm screens</a>, and anything your team makes. A <b>picture</b> is one
      drawing; a <b>video</b> is a stack of drawings played fast, like a flip book. You draw it, this
-     page turns it into a <b>show file</b>, and you put that file on the bin.</p>
+     page turns it into a <b>show file</b>, and you put that file on the bin. Or <a href="#start-h">start from one
+     that's already made</a>: every worm screen and every team's show, ready to copy and change, and
+     <a href="#anim-h">tools that animate for you</a> (zoom, explode, scroll, keyframes).</p>
 
   <div class="break"><b>Over the break?</b> Everything up to step 3 works at home, in any browser, with nothing to
      install: draw your show, turn it into a show file, and <a href="#sim-h">watch it play on a simulated bin screen</a>
@@ -123,12 +141,27 @@ changes in each frame.</pre>
        logo works too: the converter shrinks it and turns it black and white; check the preview.)</p>
   </div></div>
 
+  <h2 id="start-h">Or start from a show that's already made</h2>
+  <p>Every worm screen, and every show a team has sent to its bin. Point at one to watch it; click it and a
+     <b>copy</b> loads into step 2 below, with a new name. Change its speed there, click <b>Edit it in Piskel</b> to draw
+     on it, bring it back, and download it as your own new show. The original stays as it is.</p>
+  <div class="galhead">The worm screens and the logos</div>
+  <div class="gallery" id="gal-builtin"></div>
+  <div class="galhead">Every team's name and picture <span class="stat">(made with code: click "see the code" and borrow any trick)</span></div>
+  <div class="gallery" id="gal-made"></div>
+  <div id="gal-teams-box">
+    <div class="galhead">Sent to the bins by the teams</div>
+    <div class="gallery" id="gal-teams"></div>
+    <div class="stat" id="gal-teams-msg">Looking for the teams' shows...</div>
+  </div>
+
   <h2>2. Turn it into a show file</h2>
   <div class="tool" id="tool">
     <div class="row">
       <label>Your drawing <input type="file" id="file" accept="image/png,image/gif,image/jpeg,image/webp,image/bmp,.pbm"></label>
       <button type="button" class="g" id="fromPiskel">Get my drawing from Piskel</button>
       <button type="button" id="sample">Or try a sample worm</button>
+      <button type="button" id="toPiskel" disabled>Edit it in Piskel</button>
     </div>
     <div id="msg" class="err"></div>
     <canvas class="oled" id="oled" width="512" height="256"></canvas>
@@ -153,6 +186,50 @@ changes in each frame.</pre>
       <a class="dl off" id="dl" download="my-show.pbm">Download my-show.pbm</a>
     </div>
     <div class="stat">The name is what you write in <code class="f">shows.txt</code>. Letters, numbers and dashes only.</div>
+  </div>
+
+  <h2 id="anim-h">Animate it: let the page make the frames</h2>
+  <p>Tools that turn a picture into a video for you. They work on the drawing in step 2 (what the preview shows), and
+     everything they make lands back there: watch it, change the speed, open it in Piskel, download it. Made a mess?
+     <b>Undo</b> goes back one step at a time.</p>
+  <div class="tool anim" id="anim">
+    <h3>Words</h3>
+    <p class="hint">Type words (Enter for a second line) and get them in the bin's own letters, as big as they fit.</p>
+    <div class="row">
+      <textarea id="an-text" spellcheck="false">WORMS
+RULE</textarea>
+      <label>Size <select id="an-size"><option value="auto">As big as fits</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <button type="button" id="an-words">Make the words</button>
+    </div>
+    <div class="sep"></div>
+    <h3>Effects</h3>
+    <p class="hint">Takes the <b>last frame</b> of your drawing (a picture is one frame) and makes it move.</p>
+    <div class="row">
+      <label>Effect <select id="an-effect"></select></label>
+      <label>Frames <input type="range" id="an-n" min="2" max="60" value="20"> <span id="an-nv">20</span></label>
+      <label>Motion <select id="an-ease"></select></label>
+    </div>
+    <div class="row">
+      <label><input type="radio" name="an-put" value="add" checked> Add after my frames</label>
+      <label><input type="radio" name="an-put" value="replace"> Replace my frames</label>
+      <button type="button" class="g" id="an-go">Make it</button>
+    </div>
+    <div class="sep"></div>
+    <h3>Keyframes: the page draws the in-betweens</h3>
+    <p class="hint">Draw just the important poses, each as its own frame (in Piskel: a worm curled up, then stretched
+       out, then curled the other way), bring them over, and the page makes the frames between them: every lit
+       dot slides from where it is in one pose to a spot in the next.</p>
+    <div class="row">
+      <label>Frames between each pose <input type="range" id="an-between" min="1" max="30" value="8"> <span id="an-betweenv">8</span></label>
+      <label>Each pose stays <input type="range" id="an-hold" min="1" max="20" value="3"> <span id="an-holdv">3</span> frames</label>
+    </div>
+    <div class="row">
+      <label>Motion <select id="an-kease"></select></label>
+      <label><input type="checkbox" id="an-loop" checked> Back to the first pose at the end</label>
+      <button type="button" class="g" id="an-keys">Make the in-betweens</button>
+    </div>
+    <div class="sep"></div>
+    <div class="row"><button type="button" id="an-undo" disabled>Undo</button> <span class="done" id="an-done"></span></div>
   </div>
 
   <h2 id="sim-h">See it on your bin's screen</h2>
@@ -282,6 +359,7 @@ Put "# fps 10" after "P4" on the first frame only. Draw a filled circle,
 
 <script src="screenkit.js"></script>
 <script src="screensim.js"></script>
+<script src="animkit.js"></script>
 <script>
 // The converter: everything happens in this page; nothing is uploaded anywhere.
 const W = 128, H = 64, MAX_FRAMES = 100;
@@ -329,8 +407,25 @@ async function decodeFile(file) {
 }
 
 function decodePbm(b) {
-  // read a .pbm back in (to preview one you already have)
-  let i = 0; const frames = []; let fps = null, hold = null;
+  // read a .pbm back in (to preview one you already have, or a copy of a show that's already made)
+  const p = parsePbm(b);
+  const frames = p.frames.map((bits) => {
+    const img = new ImageData(p.w, p.h), rb = Math.ceil(p.w / 8);
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      const on = (bits[y * rb + (x >> 3)] >> (7 - (x & 7))) & 1, q = (y * p.w + x) * 4;
+      img.data[q] = img.data[q + 1] = img.data[q + 2] = on ? 255 : 0; img.data[q + 3] = 255;
+    }
+    return { img, ms: 0 };
+  });
+  if (p.fps) $("fps").value = p.fps;
+  if (p.hold !== null) $("hold").value = Math.round(p.hold / 100);
+  $("mode").value = "bright";
+  return { frames, total: frames.length, keepTiming: true };
+}
+
+function parsePbm(b) {
+  // {w, h, frames: [packed 1-bit rows], fps, hold} of a P4 show file (the rules of lib/pbmshow.py)
+  let i = 0; const frames = []; let fps = null, hold = null, w0 = 0, h0 = 0;
   const tok = () => {
     let t = "";
     while (i < b.length) {
@@ -354,19 +449,15 @@ function decodePbm(b) {
     const m = tok(); if (!m) break;
     if (m !== "P4") throw new Error("not a show file (P4 PBM)");
     const w = +tok(), h = +tok(), rb = Math.ceil(w / 8);
-    const img = new ImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const on = (b[i + y * rb + (x >> 3)] >> (7 - (x & 7))) & 1, p = (y * w + x) * 4;
-      img.data[p] = img.data[p + 1] = img.data[p + 2] = on ? 255 : 0; img.data[p + 3] = 255;
-    }
+    if (!(w > 0 && h > 0 && w <= W && h <= H)) throw new Error(`a frame is ${w}x${h}; the screen is ${W}x${H}`);
+    if (frames.length && (w !== w0 || h !== h0)) throw new Error("the frames are different sizes");
+    w0 = w; h0 = h;
+    if (i + rb * h > b.length) throw new Error("the last frame is cut short");
+    frames.push(b.slice(i, i + rb * h));
     i += rb * h;
-    frames.push({ img, ms: 0 });
   }
   if (!frames.length) throw new Error("empty file");
-  if (fps) $("fps").value = fps;
-  if (hold !== null) $("hold").value = Math.round(hold / 100);
-  $("mode").value = "bright";
-  return { frames, total: frames.length, keepTiming: true };
+  return { w: w0, h: h0, frames, fps, hold };
 }
 
 function hasSeeThrough(frames) {
@@ -565,6 +656,211 @@ $("sim-restart").addEventListener("click", () => simBuild(false));
 const refreshBase = refresh;
 refresh = function () { refreshBase(); simBuild(true); };     // a new drawing goes straight into the simulator
 simBuild(false); simLoop();
+
+// ---- start from a show that's already made: the worm screens and logos (docs/shows/, made by
+// tools/gen-show-files.py from the board's own drawing code), and every team's show (the website's
+// /api/public/shows). Point at one: it plays. Click: a copy loads into the converter under a new name.
+const qs = new URLSearchParams(location.search);
+const SURFACE = qs.get("surface") || "https://whs.makerlabkids.com";
+const gal = { tiles: [], playing: null };
+function paintBits(c, p, bits) {
+  const g = c.getContext("2d"), rb = Math.ceil(p.w / 8), x0 = (W - p.w) >> 1, y0 = (H - p.h) >> 1;
+  g.fillStyle = "#05070B"; g.fillRect(0, 0, W, H); g.fillStyle = "#BFE6FF";
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++)
+    if (bits[y * rb + (x >> 3)] & (0x80 >> (x & 7))) g.fillRect(x0 + x, y0 + y, 1, 1);
+}
+function stillOf(p) {                        // the frame with the most lit dots stands for the show
+  let best = 0, most = -1;
+  p.frames.forEach((f, i) => { let n = 0; for (const v of f) for (let k = v; k; k &= k - 1) n++; if (n > most) { most = n; best = i; } });
+  return best;
+}
+async function tileBytes(t) {
+  if (!t.bytes) {
+    const r = await fetch(t.url);
+    if (!r.ok) throw new Error("could not fetch " + t.title + " (" + r.status + ")");
+    t.bytes = new Uint8Array(await r.arrayBuffer());
+    t.pbm = parsePbm(t.bytes);
+  }
+  return t.bytes;
+}
+function addTile(box, t) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "tile";
+  b.innerHTML = '<canvas width="128" height="64"></canvas><span></span><small></small>';
+  b.querySelector("span").textContent = t.title;
+  b.querySelector("small").textContent = t.sub || "";
+  t.el = b; t.cv = b.querySelector("canvas");
+  if (t.code) {                                  // a show made with code: the code is one click away
+    const cell = document.createElement("div"), a = document.createElement("a");
+    cell.className = "cell"; a.href = t.code; a.target = "_blank"; a.rel = "noopener"; a.textContent = "see the code";
+    cell.append(b, a); box.appendChild(cell);
+  } else box.appendChild(b);
+  gal.tiles.push(t);
+  const still = () => { if (t.pbm) paintBits(t.cv, t.pbm, t.pbm.frames[stillOf(t.pbm)]); };
+  const io = new IntersectionObserver((es) => {
+    if (es.some((e) => e.isIntersecting)) { io.disconnect(); tileBytes(t).then(still).catch(() => {}); }
+  });
+  io.observe(b);
+  b.addEventListener("mouseenter", async () => {
+    try { await tileBytes(t); } catch (e) { return; }
+    clearTimeout(gal.playing); let k = 0;
+    const step = () => {
+      paintBits(t.cv, t.pbm, t.pbm.frames[k]);
+      const last = k === t.pbm.frames.length - 1;
+      k = last ? 0 : k + 1;
+      gal.playing = setTimeout(step, last ? Math.max(300, t.pbm.hold || 600) : 1000 / (t.pbm.fps || 10));
+    };
+    step();
+  });
+  b.addEventListener("mouseleave", () => { clearTimeout(gal.playing); still(); });
+  b.addEventListener("click", () => loadCopy(t));
+}
+function copyName(n) {
+  const base = String(n).toLowerCase().replace(/\.pbm$/, "").replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "show";
+  return base.slice(0, 19).replace(/-+$/, "") + "-copy";
+}
+async function loadCopy(t) {
+  $("msg").textContent = "";
+  try {
+    const r = decodePbm(await tileBytes(t));
+    src = r.frames; $("name").value = copyName(t.file || t.title);
+    gal.tiles.forEach((x) => x.el && x.el.classList.toggle("on", x === t));
+    refresh();
+    $("stat").innerHTML = `A copy of <b>${t.title.replace(/[<&]/g, "")}</b>: ` + $("stat").innerHTML;
+    $("tool").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { $("msg").textContent = "Could not load that show: " + (e.message || e); }
+}
+(async function gallery() {
+  try {
+    const list = await (await fetch("shows/index.json")).json();
+    for (const s of list) addTile($("gal-builtin"), { title: s.name, file: s.file, url: "shows/" + s.file,
+      sub: (s.logo ? "logo, " : "") + s.frames + " frames" + (s.of > s.frames ? ` (of ${s.of})` : "") });
+  } catch (e) { $("gal-builtin").textContent = "The worm screens could not be loaded."; }
+  try {
+    const made = await (await fetch("shows/teams/index.json")).json();
+    for (const s of made) addTile($("gal-made"), { title: s.team, file: s.file, url: "shows/teams/" + s.file,
+      sub: (s.kind === "name" ? "name: " : "picture: ") + s.title.replace(/^[^:]*:\s*/, ""),
+      code: "https://github.com/MakerLabKids/whs-wormhole/blob/main/docs/shows/teams/" + s.code });
+  } catch (e) { $("gal-made").textContent = "The teams' made shows could not be loaded."; }
+  let files = [];
+  try {
+    const [sh, now] = await Promise.all([
+      fetch(SURFACE + "/api/public/shows").then((r) => r.ok ? r.json() : Promise.reject(r.status)),
+      fetch(SURFACE + "/api/public/now").then((r) => r.ok ? r.json() : {}).catch(() => ({}))]);
+    const bins = (now && now.bins) || {};
+    files = (sh.files || []).map((f) => ({ ...f, bin: bins[f.uid] ? bins[f.uid].bin : null, team: bins[f.uid] ? bins[f.uid].team : null }));
+    files.sort((a, b) => (a.bin ?? 999) - (b.bin ?? 999) || a.name.localeCompare(b.name));
+    for (const f of files) addTile($("gal-teams"), { title: f.name, file: f.name, url: SURFACE + "/api/public/shows/" + f.sha256, sha: f.sha256,
+      sub: [f.bin != null ? "Bin " + f.bin : "", f.team || ""].filter(Boolean).join(" · ") || (f.frames > 1 ? f.frames + " frames" : "a picture") });
+    $("gal-teams-msg").textContent = files.length ? "" : "No team has sent a show to its bin yet.";
+  } catch (e) { $("gal-teams-box").hidden = true; }           // the website can't be reached: leave the section out
+  // a link from a bin's page: ?show=<sha256>&name=<name> opens a copy of that show; ?builtin=<file>
+  const want = qs.get("show"), bi = qs.get("builtin");
+  let t = want ? gal.tiles.find((x) => x.sha === want) : bi ? gal.tiles.find((x) => x.file === bi || x.file === bi + ".pbm") : null;
+  if (!t && want && /^[0-9a-f]{64}$/.test(want)) t = { title: qs.get("name") || "show", file: qs.get("name") || "show", url: SURFACE + "/api/public/shows/" + want };
+  if (t) loadCopy(t);
+})();
+
+// ---- Edit it in Piskel: the converted dots (what the bin shows) go into our Piskel as a new sprite,
+// lit dots drawn black on the see-through background, centred on 128x64. "Get my drawing from Piskel"
+// brings the edit back (What lights up: Automatic reads it as drawn).
+async function sendToPiskel() {
+  if (!out.length) return;
+  let w = findPiskel();
+  if (!w) w = piskelWin = window.open("piskel/index.html", "piskel");
+  if (!w) { $("msg").textContent = "The browser stopped Piskel opening: allow pop-ups for this page and click again."; return; }
+  $("msg").textContent = "";
+  const t0 = Date.now();
+  const ready = () => { try { return w.pskl && w.pskl.app && w.pskl.app.piskelController && w.pskl.model && w.pskl.utils && w.document.readyState === "complete"; } catch (e) { return false; } };
+  while (!ready()) {
+    if (w.closed || Date.now() - t0 > 30000) { $("msg").textContent = "Piskel did not open. Click Open Piskel above, then Edit it in Piskel again."; return; }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  if (Date.now() - t0 > 100) await new Promise((r) => setTimeout(r, 500));     // just opened: let it finish starting
+  const P = w.pskl, rb = Math.ceil(ow / 8), x0 = (W - ow) >> 1, y0 = (H - oh) >> 1;
+  const frames = out.map((bits) => {
+    const c = w.document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"), img = g.createImageData(W, H);
+    for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++)
+      if (bits[y * rb + (x >> 3)] & (0x80 >> (x & 7))) img.data[((y0 + y) * W + x0 + x) * 4 + 3] = 255;   // black, opaque
+    g.putImageData(img, 0, 0);
+    return P.utils.FrameUtils.createFromImage(c);
+  });
+  const piskel = P.model.Piskel.fromLayers([P.model.Layer.fromFrames("Layer 1", frames)], +$("fps").value,
+    new P.model.piskel.Descriptor(cleanName(), ""));
+  P.app.piskelController.setPiskel(piskel);
+  w.focus();
+  $("stat").innerHTML = "<b>It's in Piskel now</b> (the other tab). Draw on it, then come back here and click <b>Get my drawing from Piskel</b>.";
+}
+$("toPiskel").addEventListener("click", sendToPiskel);
+const refreshPk = refresh;
+refresh = function () { refreshPk(); $("toPiskel").disabled = !out.length; };
+
+// ---- Animate it (docs/animkit.js): tools that make frames from the drawing in step 2. Each works on
+// whole-screen frames (the drawing centred on 128x64, as the bin shows it) and puts its result back
+// as the drawing (What lights up: Automatic reads it as drawn), so preview, Piskel and download all work.
+const anUndo = [];
+function screenFrames() {
+  const rb = Math.ceil(ow / 8), x0 = (W - ow) >> 1, y0 = (H - oh) >> 1;
+  return out.map((bits) => {
+    const f = new Uint8Array(1024);
+    for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++)
+      if (bits[y * rb + (x >> 3)] & (0x80 >> (x & 7))) f[(y0 + y) * 16 + ((x0 + x) >> 3)] |= 0x80 >> ((x0 + x) & 7);
+    return f;
+  });
+}
+function useFrames(frames, what) {
+  anUndo.push({ src, fps: $("fps").value, hold: $("hold").value, mode: $("mode").value, name: $("name").value });
+  if (anUndo.length > 30) anUndo.shift();
+  let cut = "";
+  if (frames.length > MAX_FRAMES) { cut = ` (only the first ${MAX_FRAMES} frames kept: a show can have ${MAX_FRAMES})`; frames = frames.slice(0, MAX_FRAMES); }
+  src = frames.map((f) => {
+    const img = new ImageData(W, H);
+    for (let k = 0; k < W * H; k++) if (f[k >> 3] & (0x80 >> (k & 7))) img.data[k * 4 + 3] = 255;
+    return { img, ms: 0 };
+  });
+  $("mode").value = "auto"; $("msg").textContent = "";
+  if (frames.length > 1 && +$("hold").value > 20) $("hold").value = 10;
+  refresh();
+  $("an-undo").disabled = false;
+  $("an-done").textContent = what + cut + ": " + frames.length + (frames.length === 1 ? " frame." : " frames.");
+}
+function fillSelect(id, items, pick) {
+  $(id).innerHTML = items.map((v) => `<option${v === pick ? " selected" : ""}>${v}</option>`).join("");
+}
+fillSelect("an-effect", AnimKit.EFFECTS, "explode and come back");
+fillSelect("an-ease", AnimKit.EASES, "smooth");
+fillSelect("an-kease", AnimKit.EASES, "smooth");
+for (const [id, v] of [["an-n", "an-nv"], ["an-between", "an-betweenv"], ["an-hold", "an-holdv"]])
+  $(id).addEventListener("input", () => { $(v).textContent = $(id).value; });
+$("an-words").addEventListener("click", () => {
+  const t = $("an-text").value.trim();
+  if (!t) { $("an-done").textContent = "Type some words first."; return; }
+  useFrames([AnimKit.words(t, $("an-size").value)], "Words");
+  if (!$("name").value || $("name").value === "my-show") $("name").value = t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "words";
+});
+$("an-go").addEventListener("click", () => {
+  const name = $("an-effect").value, typing = name === "typewriter";
+  if (!out.length && !typing) { $("an-done").textContent = "There's no drawing yet: make some words, pick a show above, or get your drawing from Piskel."; return; }
+  const have = out.length ? screenFrames() : [];
+  const made = AnimKit.effect(name, have[have.length - 1] || AnimKit.blank(), +$("an-n").value,
+    { ease: $("an-ease").value, seed: have.length + 1, text: $("an-text").value.trim(), scale: $("an-size").value });
+  const add = document.querySelector('input[name="an-put"]:checked').value === "add";
+  useFrames(add ? have.concat(made) : made, name[0].toUpperCase() + name.slice(1));
+});
+$("an-keys").addEventListener("click", () => {
+  if (out.length < 2) { $("an-done").textContent = "Keyframes need at least two poses: draw each pose as its own frame in Piskel and bring it over."; return; }
+  const keys = screenFrames();
+  if (keys.length > 12) { $("an-done").textContent = `That's ${keys.length} frames: keyframes are a few poses (2 to 12). Use a drawing with just the poses.`; return; }
+  useFrames(AnimKit.keyframes(keys, +$("an-between").value, +$("an-hold").value, $("an-kease").value, $("an-loop").checked), "In-betweens");
+});
+$("an-undo").addEventListener("click", () => {
+  const u = anUndo.pop(); if (!u) return;
+  src = u.src; $("fps").value = u.fps; $("hold").value = u.hold; $("mode").value = u.mode; $("name").value = u.name;
+  refresh();
+  $("an-undo").disabled = !anUndo.length;
+  $("an-done").textContent = "Undone.";
+});
 
 // ---- the AI tips: optional. One click hides them (remembered); a link with ?ai=off hides them with no way back
 (function () {

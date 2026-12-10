@@ -176,3 +176,38 @@ export async function edgeShowFile(env, sha) {
   if (!r) return err(404, "no such show");
   return new Response(fromB64(r.data), { headers: { "Content-Type": "image/x-portable-bitmap", "Cache-Control": "no-store" } });
 }
+
+// ---- public, for the lab guide's "start from a show that's already made" (docs/shows.html on
+// GitHub Pages): every team's show, to preview and edit a copy of. The teams' art is public already
+// (the newspaper, 2026-12-08). Names of who uploaded never leave; bins are named by uid (the page
+// gets team names from /api/public/now). The list is cached 5 minutes (one D1 read, no data
+// column); a file by its sha256 is immutable, cached a day.
+//   GET /api/public/shows          {ok, files: [{uid, name, sha256, size, frames, w, h, set_at}]}
+//   GET /api/public/shows/<sha>    the .pbm
+const PUBLIC_SHOWS_TTL_S = 300;
+
+export async function publicShows(request, env, ctx, cors) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: cors(request, { "access-control-allow-methods": "GET", "access-control-max-age": "86400" }) });
+  }
+  if (request.method !== "GET") return err(405, "method not allowed");
+  const url = new URL(request.url), sha = url.pathname.slice("/api/public/shows/".length);
+  const cache = caches.default;
+  const key = new Request(url.origin + url.pathname, { method: "GET" });
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, { status: hit.status, headers: cors(request, Object.fromEntries(hit.headers)) });
+  let resp;
+  if (url.pathname === "/api/public/shows") {
+    const { results } = await env.DB.prepare(
+      "SELECT uid, name, sha256, size, frames, w, h, set_at FROM show_files ORDER BY set_at DESC LIMIT 500").all();
+    resp = json({ ok: true, files: results }, 200, { "cache-control": `public, max-age=${PUBLIC_SHOWS_TTL_S}` });
+  } else {
+    if (!/^[0-9a-f]{64}$/.test(sha)) return new Response(JSON.stringify({ ok: false, error: "bad sha256" }), { status: 400, headers: cors(request, { "content-type": "application/json" }) });
+    const r = await env.DB.prepare("SELECT data FROM show_files WHERE sha256 = ?1 LIMIT 1").bind(sha).first();
+    if (!r) return new Response(JSON.stringify({ ok: false, error: "no such show" }), { status: 404, headers: cors(request, { "content-type": "application/json" }) });
+    resp = new Response(fromB64(r.data), { headers: { "content-type": "image/x-portable-bitmap", "cache-control": "public, max-age=86400, immutable" } });
+  }
+  const put = cache.put(key, resp.clone());
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); else await put;
+  return new Response(resp.body, { status: resp.status, headers: cors(request, Object.fromEntries(resp.headers)) });
+}

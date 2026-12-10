@@ -9,14 +9,14 @@ import { handleAdmin } from "./admin.js";
 import { watchEdges } from "./alerts.js";
 import { changePassword, getSession, listTeams, login, logout, meBody } from "./auth.js";
 import { handleEdge } from "./edge.js";
-import { apiShows } from "./shows.js";
+import { apiShows, publicShows } from "./shows.js";
 import { apiMessages } from "./messages.js";
 import { flushMeter, metered, routeName } from "./meter.js";
 import { listFilters } from "./filters.js";
 import { apiNews, newsArt } from "./news.js";
 import { hit } from "./hits.js";
 import { HttpError, err, ipHash, json, now } from "./util.js";
-import { apiBins, apiHistory, apiNow, apiPublicNow } from "./viewer.js";
+import { apiBins, apiHistory, apiNow, apiPublicNow, publicCors } from "./viewer.js";
 
 export default {
   // cron (wrangler.jsonc triggers): a Burrow that went silent, or came back -> alert
@@ -65,6 +65,8 @@ async function handleApi(request, env, ctx, path) {
   if (path === "/api/hit" && m === "POST") return hit(request, env, ctx);
   // Public, anonymous, trimmed and cached: the wall skins on GitHub Pages.
   if (path === "/api/public/now") return apiPublicNow(request, env, ctx);
+  // Public: every team's show, for the lab guide to preview and edit a copy of (cached).
+  if (path === "/api/public/shows" || path.startsWith("/api/public/shows/")) return publicShows(request, env, ctx, publicCors);
 
   const session = await getSession(request, env, ctx);
   if (path === "/api/me") return session ? json(meBody(session)) : json({ ok: false }, 401);

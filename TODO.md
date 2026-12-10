@@ -3,6 +3,18 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## Shows to copy, team shows, animate tools (2026-12-09)
+Lab guide (docs/shows.html, live on Pages as soon as it is pushed): every worm screen and logo, every
+team's name show and picture show (docs/shows/teams/*.py, made with code), and the teams' own uploaded
+shows, to watch, copy, edit in Piskel and save as new; "Animate it" (words, zoom/explode/scroll/... and
+keyframes with in-betweens). Website side owed:
+- [ ] `npx wrangler deploy`: /api/public/shows (the teams' uploaded shows for the guide's gallery; until
+      then that one section is just left out) and "Edit a copy" on a bin's Shows card.
+- [ ] One period-6 team's name (bin 62) is what looks like a student's first name: no team show for it, kept
+      out of this public repo. "#Builtlikeaworm-DT" is shown as "#Builtlikeaworm". Say if either should change.
+- After a new team or a renamed one: a docs/shows/teams/<slug>.py (copy one), then
+  `micropython tools/gen-team-shows.py` (renders every team, writes index.json).
+
 ## Pico code compiled ahead (2026-12-09)
 Done: Surface deployed (checked live 2026-12-09: no PIN in /api/now, papers and Devices fix served);
 release A (694fc6b) runs on 39 of 40 bins.

@@ -21,7 +21,7 @@ window.Shows = (function () {
       '.sh-box{background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px}' +
       '.sh-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #1e293b;font-size:14px}' +
       '.sh-row:last-child{border-bottom:0}.sh-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}' +
-      '.sh-row small{color:#94a3b8}.sh-row button{font-size:12px;padding:2px 8px;color:#0f172a;background:#e2e8f0;border:0;border-radius:6px;cursor:pointer}.sh-row button:disabled{opacity:.35;cursor:default}' +
+      '.sh-row small{color:#94a3b8}.sh-row a{font-size:12px;color:#7dd3fc}.sh-row button{font-size:12px;padding:2px 8px;color:#0f172a;background:#e2e8f0;border:0;border-radius:6px;cursor:pointer}.sh-row button:disabled{opacity:.35;cursor:default}' +
       '.sh-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}' +
       '.sh-add input[type=text]{width:11em}';
     document.head.appendChild(s);
@@ -40,7 +40,7 @@ window.Shows = (function () {
     var uid = opt.uid, api = opt.api, data = null, order = null;   // order: the playlist being edited (names)
     root.innerHTML = '<div class="sh-head">SHOWS ON THE SCREEN</div>' +
       '<div class="sh-hint">Pictures and videos for this bin\'s screen. Make one on <a href="' + MAKER + '" target="_blank" rel="noopener">Make your own show</a> ' +
-      '(draw in Piskel, then Download the .pbm), add it here, and pick what plays. It reaches the bin within a few minutes.</div>' +
+      '(draw in Piskel, then Download the .pbm, or start from a copy of any show there), add it here, and pick what plays. It reaches the bin within a few minutes.</div>' +
       '<div class="sh-state"></div><div class="sh-cols"><div class="sh-box sh-files"></div><div class="sh-box sh-list"></div></div>';
     var stateEl = root.querySelector('.sh-state'), filesEl = root.querySelector('.sh-files'), listEl = root.querySelector('.sh-list');
 
@@ -59,6 +59,7 @@ window.Shows = (function () {
       data.files.forEach(function (f) {
         h += '<div class="sh-row"><span class="n"><b>' + esc(f.name) + '</b> <small>' + (f.frames > 1 ? f.frames + ' frames' : 'picture') +
           ', ' + f.w + '×' + f.h + ', ' + kb(f.size) + (f.set_by ? ', ' + esc(f.set_by) : '') + '</small></span>' +
+          '<a href="' + MAKER + '?show=' + esc(f.sha256) + '&amp;name=' + encodeURIComponent(f.name) + '#tool" target="_blank" rel="noopener">Edit a copy</a>' +
           '<button type="button" data-del="' + esc(f.name) + '">Delete</button></div>';
       });
       h += '<div class="sh-add"><input type="file" accept=".pbm"><input type="text" placeholder="name" maxlength="24" spellcheck="false"><button type="button" class="btn sm" data-add>Add</button></div>';
