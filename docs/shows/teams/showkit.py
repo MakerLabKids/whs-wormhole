@@ -171,7 +171,12 @@ def lines_for(name, width=W - 4, sx=1):
 
 # ---- shapes ---------------------------------------------------------------
 def dot(o, x, y, r, c=1):
-  o.ellipse(int(x), int(y), int(r), int(r), c, True)
+  """A filled circle. (A circle of radius 0 hangs MicroPython's ellipse, so 0 draws one dot.)"""
+  r = int(r)
+  if r < 1:
+    o.pixel(int(x), int(y), c)
+  else:
+    o.ellipse(int(x), int(y), r, r, c, True)
 
 
 def worm(o, pts, r, c=1, eyes=True):
