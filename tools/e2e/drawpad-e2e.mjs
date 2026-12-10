@@ -45,6 +45,15 @@ ok('the Piskel buttons are hidden on a phone', !(await page.isVisible('#fromPisk
 const narrow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth, small: [...document.querySelectorAll('#drawpad .dp-bar button')].filter((b) => b.offsetParent && (b.offsetWidth < 44 || b.offsetHeight < 44)).length }));
 ok('nothing wider than the phone, every button at least 44 px (a finger)', narrow.sw <= narrow.vw && narrow.small === 0, JSON.stringify(narrow));
 
+// it starts with the Woodstock High logo; the orange "clear" link in the text presses the pad's Clear button
+await page.waitForFunction(() => out.length === 1);
+ok('the pad opens with the Woodstock High logo (one picture)', await page.evaluate(() => out.length === 1 && lit(screenFrames()[0]) > 200 && pad.frames().length === 1), await page.evaluate(() => lit(screenFrames()[0])));
+await page.tap('a.padclear');
+ok('the clear link in the text clears the screen', await page.evaluate(() => lit(padF()) === 0));
+await act('undo');
+ok('and Undo brings the logo back', await page.evaluate(() => lit(padF()) > 200));
+await act('clear');
+
 // pen
 await tool('pen'); await size('1');
 await page.evaluate(() => stroke([[10, 10], [20, 10]]));
@@ -98,8 +107,14 @@ await act('play');
 await page.tap('#drawpad .dp-strip button >> nth=0'); await act('flip');
 ok('Flip mirrors the frame', await page.evaluate(() => { const b = AnimKit.box(screenFrames()[0]); return Math.abs(b.cx - (127 - 74)) <= 1; }));
 
-// zoom and two fingers
+// zoom: the window keeps its size (nothing on the page moves), the picture inside grows and scrolls
+const where = () => page.evaluate(() => { const v = document.querySelector('#drawpad .dp-view').getBoundingClientRect(), s = document.querySelector('#drawpad .dp-strip').getBoundingClientRect(); return [Math.round(v.width), Math.round(v.height), Math.round(s.top - v.top)].join(); });
+const w0 = await where();
+ok('Zoom out and Zoom in look alike, and neither is greyed out', await page.evaluate(() => { const a = document.querySelector('#drawpad [data-act=zoomout]'), b = document.querySelector('#drawpad [data-act=zoomin]'); return !a.disabled && !b.disabled && /Zoom out/.test(a.textContent) && /Zoom in/.test(b.textContent) && a.querySelector('svg') && b.querySelector('svg'); }));
+await act('zoomout');
+ok('Zoom out at the whole screen says so (and nothing moves)', /whole screen/.test(await page.textContent('#drawpad .dp-note')) && await where() === w0);
 await act('zoomin'); await act('zoomin');
+ok('zooming does not change the size of the window or move what is below it', await where() === w0, w0 + ' / ' + await where());
 const z = await page.evaluate(() => { const v = document.querySelector('#drawpad .dp-view'), c = v.querySelector('canvas'); return [c.offsetWidth / v.clientWidth, v.scrollWidth > v.clientWidth]; });
 ok('Zoom makes the screen bigger, and it scrolls', z[0] > 2.5 && z[1], z.join(' '));
 const before = await page.evaluate(() => Array.from(screenFrames()[0]).join());
@@ -120,12 +135,45 @@ const pz = await page.evaluate(() => { const c = document.querySelector('#drawpa
   return [w0, c.offsetWidth]; });
 ok('a pinch out zooms in', pz[1] > pz[0], pz.join(' '));
 
+await act('zoomout'); await act('zoomout'); await page.evaluate(() => { while (pad.zoom() > 1) document.querySelector('#drawpad [data-act=zoomout]').click(); });
+ok('zoomed back out: the window is the same size it started', await where() === w0, await where());
+
+// Expand: the pad fills the browser window, the drawing window is bigger, zoom works there too; Smaller goes back
+const vh0 = await page.evaluate(() => document.querySelector('#drawpad .dp-view').offsetHeight);
+await act('big');
+const bigv = await page.evaluate(() => { const d = document.querySelector('#drawpad .dp'), v = d.querySelector('.dp-view'), c = v.querySelector('canvas'); return { big: d.classList.contains('big'), h: v.offsetHeight, cw: c.offsetWidth, vw: v.clientWidth, label: d.querySelector('[data-act=big]').textContent.trim() }; });
+ok('Expand makes the drawing window bigger (and the button says Smaller)', bigv.big && bigv.h > vh0 * 1.5 && bigv.label === 'Smaller', JSON.stringify(bigv) + ' was ' + vh0);
+await act('zoomin');
+ok('on an upright phone the picture fills the big window top to bottom (slide sideways to see it all)', bigv.cw > bigv.vw * 1.5, JSON.stringify(bigv));
+ok('zoom works in the big window', await page.evaluate(() => { const v = document.querySelector('#drawpad .dp-view'); return v.querySelector('canvas').offsetWidth > v.clientWidth * 2.2; }));
+await act('zoomout');
+await page.evaluate(() => document.querySelector('#drawpad [data-act=big]').click());
+ok('Smaller goes back to the normal window', await page.evaluate(() => !document.querySelector('#drawpad .dp').classList.contains('big')) && await where() === w0, await where());
+
 // the other way: a copy from the gallery, an effect: the pad shows them
 await page.evaluate(() => document.getElementById('start-h').scrollIntoView());
 await page.waitForFunction(() => document.querySelectorAll('#gal-builtin .tile').length > 3);
 await page.tap('#gal-builtin .tile >> nth=0'); await page.waitForTimeout(600);
 ok('a gallery copy opens in the pad, every frame', await page.locator('#drawpad .dp-strip button').count() === 90 && await page.inputValue('#name') === 'big-worm-copy');
 ok('and the page scrolls to the pad', await page.evaluate(() => { const r = document.getElementById('draw-h').getBoundingClientRect(); return r.top > -50 && r.top < 200; }));
+// the slider under the window: drag it and the frames go by in the window, the strip slides along, the frame is picked
+const scrub = await page.evaluate(() => {
+  const pos = document.querySelector('#drawpad .dp-pos'), s = document.querySelector('#drawpad .dp-strip'), c = document.querySelector('#drawpad .dp-view canvas');
+  const seen = [];
+  for (const v of [10, 30, 60]) { pos.value = v; pos.dispatchEvent(new Event('input', { bubbles: true }));
+    const on = s.querySelector('.on'), sr = s.getBoundingClientRect(), br = on.getBoundingClientRect();
+    const d = c.getContext('2d').getImageData(0, 0, 128, 64).data, f = pad.frames()[v - 1]; let same = true;
+    for (let i = 0; i < 128 * 64 && same; i++) if (((f[i >> 3] & (0x80 >> (i & 7))) !== 0) !== (d[i * 4 + 2] > 200)) same = false;
+    seen.push({ idx: pad.index(), on: [...s.children].indexOf(on), inView: br.left >= sr.left && br.right <= sr.right, same, label: document.querySelector('#drawpad .dp-posl').textContent, sl: s.scrollLeft });
+  }
+  return seen; });
+ok('the slider picks the frame, shows it big, and slides the strip so its thumbnail is in view and marked',
+  scrub.every((x, i) => x.idx === [9, 29, 59][i] && x.on === x.idx && x.inView && x.same && x.label === 'Frame ' + (x.idx + 1) + ' of 90') && scrub[2].sl > scrub[0].sl, JSON.stringify(scrub));
+await act('play'); await page.waitForTimeout(300);
+const pl = await page.evaluate(() => document.querySelector('#drawpad .dp-pos').value);
+await page.waitForTimeout(300);
+ok('while it plays, the slider moves along', await page.evaluate(() => document.querySelector('#drawpad .dp-pos').value) !== pl);
+await act('play');
 await page.tap('#drawpad .dp-strip button >> nth=0'); await tool('pen'); await page.evaluate(() => stroke([[0, 0], [5, 0]]));
 ok('drawing on the copy changes that frame only', await outLen() === 90 && await page.evaluate(() => isOn(screenFrames()[0], 3, 0)));
 await act('undo');
@@ -140,11 +188,14 @@ await ctx.close();
 // ---- with a mouse
 const p2 = await browser.newPage({ viewport: { width: 1200, height: 900 } }); const errs2 = [];
 p2.on('pageerror', (e) => errs2.push(String(e)));
-await p2.goto(U); await p2.waitForTimeout(400);
+await p2.goto(U); await p2.waitForFunction(() => out.length === 1); await p2.evaluate(() => document.querySelector('#drawpad [data-act=clear]').click());
 ok('on a computer Piskel is there too, open', await p2.evaluate(() => document.getElementById('pk-more').open) && await p2.isVisible('#fromPiskel'));
 const box = await p2.locator(".dp-view canvas").boundingBox();
 await p2.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5); await p2.mouse.down();
 await p2.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5, { steps: 10 }); await p2.mouse.up();
+ok('on a computer: hovering the clear link makes the Clear button flash orange',
+  await (async () => { await p2.hover('a.padclear'); const on = await p2.evaluate(() => document.querySelector('#drawpad [data-act=clear]').classList.contains('flash'));
+    await p2.mouse.move(5, 5); const off = await p2.evaluate(() => !document.querySelector('#drawpad [data-act=clear]').classList.contains('flash')); return on && off; })());
 ok('a mouse draws too', await p2.evaluate(() => out.length === 1 && (() => { let n = 0; for (const v of out[0]) for (let k = v; k; k &= k - 1) n++; return n; })() > 60));
 await p2.screenshot({ path: path.join(HERE, 'shots/drawpad-desktop.png') });
 ok('no errors on the page (computer)', errs2.length === 0, errs2.join(' | '));

@@ -57,6 +57,9 @@
   .gallery .cell { display: flex; flex-direction: column; gap: 2px; }
   .gallery .cell a { font-size: 12px; padding-left: 4px; }
   .galhead { font-weight: 700; color: var(--navy); margin-top: 12px; }
+  /* a link that points at a button of the drawing pad: hover makes the button flash, a click presses it */
+  a.padclear { color: var(--orange); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+  a.padclear:hover { background: #FDF3E7; }
   .anim h3 { margin: 4px 0 2px 0; font-size: 17px; }
   .anim .hint { font-size: 13px; color: var(--gray); margin: 0 0 6px 0; }
   .anim textarea { font: 15px ui-monospace, monospace; width: 16em; height: 3.4em; padding: 6px; border: 1px solid var(--line); border-radius: 6px; vertical-align: top; }
@@ -99,11 +102,13 @@
      look best; one-dot details can vanish. Plan for that and your show will look great.</div>
 
   <h2 id="draw-h">1. Draw it</h2>
-  <p>Right here, with a finger or a mouse. Pick a tool, draw on the black screen: what you draw lights up.
+  <p>Right here, with a finger or a mouse. We started you off with the Woodstock High logo: draw on top of it,
+     or <a href="#drawpad" class="padclear" data-act="clear">clear</a> the screen and start from black.
+     Pick a tool, draw: what you draw lights up.
      For a video, tap <b>Copy frame</b> and change it a little, again and again: the frame before shows faintly
      so you can line things up, and <b>Play</b> shows it moving. Zoom in for small details (two fingers
-     slide around, or pinch). Everything you draw goes straight into the preview, the simulator and the Animate
-     tools below.</p>
+     slide around, or pinch), or Expand the window. Everything you draw goes straight into the preview,
+     the simulator and the Animate tools below.</p>
   <div class="tool" id="drawpad"></div>
   <p class="stat">Done? <a href="#tool">Give it a name and download it</a> in step 2 (the speed is there too).</p>
   <details id="pk-more"><summary><b>On a computer?</b> Piskel, a bigger drawing tool</summary>
@@ -768,6 +773,7 @@ async function loadCopy(t) {
     for (const s of list) addTile($("gal-builtin"), { title: s.name, file: s.file, url: "shows/" + s.file,
       sub: (s.logo ? "logo, " : "") + s.frames + " frames" + (s.of > s.frames ? ` (of ${s.of})` : "") });
   } catch (e) { $("gal-builtin").textContent = "The worm screens could not be loaded."; }
+  if (!qs.get("show") && !qs.get("builtin")) startWithLogo();
   try {
     const made = await (await fetch("shows/teams/index.json")).json();
     for (const s of made) addTile($("gal-made"), { title: s.team, file: s.file, url: "shows/teams/" + s.file,
@@ -919,6 +925,25 @@ const pad = DrawPad($("drawpad"), {
 const refreshPad = refresh;
 refresh = function () { refreshPad(); if (!padSync) pad.load(out.length ? screenFrames() : []); };
 if (out.length) pad.load(screenFrames());
+// links in the text that point at a pad button (data-act): hover makes that button flash orange, a click presses it
+document.querySelectorAll("a.padclear").forEach((a) => {
+  const btn = () => document.querySelector('#drawpad [data-act="' + a.dataset.act + '"]');
+  a.addEventListener("mouseenter", () => btn().classList.add("flash"));
+  a.addEventListener("mouseleave", () => btn().classList.remove("flash"));
+  a.addEventListener("click", (e) => { e.preventDefault(); btn().classList.remove("flash"); btn().click(); });
+});
+// nothing to start from (no ?show= or ?builtin= link): the pad opens with the Woodstock High logo, one picture.
+// Clear (or New frame) gives a black screen; Undo brings the logo back.
+async function startWithLogo() {
+  const t = gal.tiles.find((x) => x.file === "woodstock-high.pbm");
+  if (!t || out.length) return;
+  try {
+    const r = decodePbm(await tileBytes(t));
+    if (out.length) return;                       // they started drawing while it loaded
+    src = [r.frames[stillOf(t.pbm)]]; $("mode").value = "auto";
+    refresh();
+  } catch (e) { }
+}
 
 // ---- the AI tips: optional. One click hides them (remembered); a link with ?ai=off hides them with no way back
 (function () {
