@@ -26,7 +26,7 @@ page.on('pageerror', (e) => errs.push(String(e)));
 await page.goto(U);
 await page.waitForFunction(() => document.getElementById('cd-text').value.length > 100);
 ok('the code box opens with a team show (Worm Wizards)', await page.inputValue('#cd-pick') === 'worm-wizards.py' && /class Name/.test(await page.inputValue('#cd-text')));
-ok('every team is in the list, and a new show of your own', await page.locator('#cd-pick option').count() === 47);
+ok('every team is in the list, and a new show of your own', await page.locator('#cd-pick option').count() === new Set(JSON.parse(fs.readFileSync(path.join(DOCS, 'shows/teams/index.json'))).map((e) => e.code)).size + 1);
 const run = async () => { await page.tap('#cd-run'); await page.waitForFunction(() => !document.getElementById('cd-run').disabled, null, { timeout: 30000 }); };
 await run();
 const same = await page.evaluate(async () => {

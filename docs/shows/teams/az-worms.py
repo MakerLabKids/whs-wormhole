@@ -29,7 +29,7 @@ class Name:
         for dy in range(size):
           lit.add((bx + dx, by + dy))
     edge = []                                            # lit pixels that touch a dark pixel
-    for px, py in lit:
+    for px, py in sorted(lit):                           # sorted: a set's order can differ from run to run
       if (px - 1, py) not in lit or (px + 1, py) not in lit or (px, py - 1) not in lit or (px, py + 1) not in lit:
         edge.append((px, py))
     # sort the edge dots by their angle around the middle of the letter, starting at the top, going clockwise
