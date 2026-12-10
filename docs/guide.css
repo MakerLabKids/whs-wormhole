@@ -21,6 +21,14 @@ img { max-width: 100%; }
                padding: 5px 10px; border-radius: 6px; }
 .topnav a.nl:hover { background: rgba(255,255,255,0.12); color: #FFF; }
 .topnav a.nl.on { background: var(--blue); color: #FFF; }
+@media (max-width: 700px) {           /* a phone: the bar scrolls away with the page, its links in one row to swipe */
+  .topnav { position: static; }
+  .topnav .inner { flex-wrap: nowrap; padding: 6px 10px; gap: 4px 10px; }
+  .topnav .links { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .topnav .links::-webkit-scrollbar { display: none; }
+  .topnav a.nl { white-space: nowrap; }
+  .topnav .brand { white-space: nowrap; }
+}
 
 .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 60px 20px; }
 h1 { color: var(--navy); font-size: 30px; margin: 26px 0 8px 0; text-wrap: balance; }

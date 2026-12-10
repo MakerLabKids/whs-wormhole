@@ -142,7 +142,8 @@ changes in each frame.</pre>
   </div></div>
 
   <h2 id="start-h">Or start from a show that's already made</h2>
-  <p>Every worm screen, and every show a team has sent to its bin. Point at one to watch it; click it and a
+  <p>Every worm screen, and every show a team has sent to its bin. Point at one to watch it (on a phone they play by
+     themselves); click or tap it and a
      <b>copy</b> loads into step 2 below, with a new name. Change its speed there, click <b>Edit it in Piskel</b> to draw
      on it, bring it back, and download it as your own new show. The original stays as it is.</p>
   <div class="galhead">The worm screens and the logos</div>
@@ -662,12 +663,15 @@ simBuild(false); simLoop();
 // /api/public/shows). Point at one: it plays. Click: a copy loads into the converter under a new name.
 const qs = new URLSearchParams(location.search);
 const SURFACE = qs.get("surface") || "https://whs.makerlabkids.com";
-const gal = { tiles: [], playing: null };
-function paintBits(c, p, bits) {
-  const g = c.getContext("2d"), rb = Math.ceil(p.w / 8), x0 = (W - p.w) >> 1, y0 = (H - p.h) >> 1;
-  g.fillStyle = "#05070B"; g.fillRect(0, 0, W, H); g.fillStyle = "#BFE6FF";
+const gal = { tiles: [], stop: null };
+const TOUCH = matchMedia("(hover: none)").matches;
+function paintBits(c, p, bits) {                 // one putImageData a frame: cheap enough for many tiles at once
+  const g = c.getContext("2d"), img = g.createImageData(W, H), d = new Uint32Array(img.data.buffer);
+  const rb = Math.ceil(p.w / 8), x0 = (W - p.w) >> 1, y0 = (H - p.h) >> 1, ON = 0xFFFFE6BF, OFF = 0xFF0B0705;   // ABGR
+  d.fill(OFF);
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++)
-    if (bits[y * rb + (x >> 3)] & (0x80 >> (x & 7))) g.fillRect(x0 + x, y0 + y, 1, 1);
+    if (bits[y * rb + (x >> 3)] & (0x80 >> (x & 7))) d[(y0 + y) * W + x0 + x] = ON;
+  g.putImageData(img, 0, 0);
 }
 function stillOf(p) {                        // the frame with the most lit dots stands for the show
   let best = 0, most = -1;
@@ -697,22 +701,37 @@ function addTile(box, t) {
   } else box.appendChild(b);
   gal.tiles.push(t);
   const still = () => { if (t.pbm) paintBits(t.cv, t.pbm, t.pbm.frames[stillOf(t.pbm)]); };
-  const io = new IntersectionObserver((es) => {
-    if (es.some((e) => e.isIntersecting)) { io.disconnect(); tileBytes(t).then(still).catch(() => {}); }
-  });
-  io.observe(b);
-  b.addEventListener("mouseenter", async () => {
-    try { await tileBytes(t); } catch (e) { return; }
-    clearTimeout(gal.playing); let k = 0;
+  const play = () => {                           // loops until stop(); returns the stopper
+    let k = 0, timer = 0, on = true;
     const step = () => {
+      if (!on) return;
       paintBits(t.cv, t.pbm, t.pbm.frames[k]);
       const last = k === t.pbm.frames.length - 1;
       k = last ? 0 : k + 1;
-      gal.playing = setTimeout(step, last ? Math.max(300, t.pbm.hold || 600) : 1000 / (t.pbm.fps || 10));
+      timer = setTimeout(step, last ? Math.max(300, t.pbm.hold || 600) : 1000 / (t.pbm.fps || 10));
     };
     step();
-  });
-  b.addEventListener("mouseleave", () => { clearTimeout(gal.playing); still(); });
+    return () => { on = false; clearTimeout(timer); still(); };
+  };
+  if (TOUCH) {                                   // a phone has no pointing: every tile on screen plays by itself
+    let stop = null, vis = false;
+    new IntersectionObserver((es) => {
+      vis = es[es.length - 1].isIntersecting;
+      if (vis && !stop) tileBytes(t).then(() => { if (vis && !stop) stop = play(); }).catch(() => {});
+      else if (!vis && stop) { stop(); stop = null; }
+    }, { rootMargin: "40px" }).observe(b);
+  } else {
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) { io.disconnect(); tileBytes(t).then(still).catch(() => {}); }
+    });
+    io.observe(b);
+    b.addEventListener("mouseenter", async () => {
+      try { await tileBytes(t); } catch (e) { return; }
+      if (gal.stop) gal.stop();
+      gal.stop = play();
+    });
+    b.addEventListener("mouseleave", () => { if (gal.stop) { gal.stop(); gal.stop = null; } });
+  }
   b.addEventListener("click", () => loadCopy(t));
 }
 function copyName(n) {
