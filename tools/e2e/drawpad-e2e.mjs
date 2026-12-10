@@ -10,7 +10,7 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const DOCS = path.resolve(HERE, '../../docs');
 let fails = 0;
 const ok = (name, cond, info = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (info !== '' ? '  (' + String(info).slice(0, 300) + ')' : '')); if (!cond) fails++; };
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.py': 'text/plain' };
 const server = http.createServer((req, res) => {
   const p = path.join(DOCS, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!p.startsWith(DOCS) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }

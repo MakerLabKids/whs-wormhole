@@ -11,7 +11,7 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const DOCS = path.resolve(HERE, '../../docs');
 let fails = 0;
 const ok = (name, cond, info = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (info !== '' ? '  (' + String(info).slice(0, 300) + ')' : '')); if (!cond) fails++; };
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.py': 'text/plain' };
 const docs = http.createServer((req, res) => {
   const p = path.join(DOCS, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!p.startsWith(DOCS) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
@@ -40,7 +40,7 @@ await page.goto(U + '/shows.html?surface=' + encodeURIComponent(API));
 await page.waitForFunction(() => document.querySelectorAll('#gal-teams .tile').length > 0, null, { timeout: 8000 }).catch(() => {});
 ok('every worm screen and logo has a tile', await page.locator('#gal-builtin .tile').count() === index.length, await page.locator('#gal-builtin .tile').count());
 ok('every team-made show has a tile, and a link to its code', await page.locator('#gal-made .tile').count() === made.length &&
-  await page.locator('#gal-made a', { hasText: 'see the code' }).count() === made.length, await page.locator('#gal-made .tile').count() + ' of ' + made.length);
+  await page.locator('#gal-made a', { hasText: 'see and change the code' }).count() === made.length, await page.locator('#gal-made .tile').count() + ' of ' + made.length);
 ok('the teams\' shows from the website, named by bin and team', /Bin 7 · Dirt Vader/.test(await page.textContent('#gal-teams')), await page.textContent('#gal-teams'));
 await page.locator('#gal-builtin .tile').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(800);
 const litOf = (sel) => page.evaluate((sel) => { const c = document.querySelector(sel), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 200) n++; return n; }, sel);

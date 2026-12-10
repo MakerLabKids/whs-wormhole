@@ -57,6 +57,18 @@
   .gallery .cell { display: flex; flex-direction: column; gap: 2px; }
   .gallery .cell a { font-size: 12px; padding-left: 4px; }
   .galhead { font-weight: 700; color: var(--navy); margin-top: 12px; }
+  .code .cd-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .code .cd-row button { min-height: 44px; }
+  .code select { font-size: 16px; padding: 6px; border-radius: 8px; max-width: 100%; }
+  #cd-text { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; tab-size: 4;
+             padding: 10px; border: 2px solid var(--line); border-radius: 8px; background: #0F172A; color: #E2E8F0;
+             white-space: pre; overflow: auto; resize: vertical; min-height: 18em; }
+  #cd-text:focus { outline: none; border-color: var(--blue); }
+  @media (max-width: 700px) { #cd-text { font-size: 16px; min-height: 14em; } }   /* under 16 px a phone zooms the page on a tap */
+  .code .cd-res { align-items: flex-start; }
+  #cd-view { width: 256px; max-width: 100%; aspect-ratio: 2 / 1; background: #05070B; border-radius: 6px; image-rendering: pixelated; }
+  #cd-out { background: #FEF2F2; color: #7F1D1D; border-radius: 8px; padding: 10px; font-size: 13px; white-space: pre-wrap; margin: 6px 0; }
+  #cd-out.fine { background: #F1F5F9; color: var(--ink); }
   /* a link that points at a button of the drawing pad: hover makes the button flash, a click presses it */
   a.padclear { color: var(--orange); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
   a.padclear:hover { background: #FDF3E7; }
@@ -171,6 +183,33 @@ changes in each frame.</pre>
     <div class="galhead">Sent to the bins by the teams</div>
     <div class="gallery" id="gal-teams"></div>
     <div class="stat" id="gal-teams-msg">Looking for the teams' shows...</div>
+  </div>
+
+  <h2 id="code-h">Change a show's code</h2>
+  <p>Every team's name and picture above is a small program in MicroPython, the same Python your bin runs. Pick one
+     (or tap <b>see and change the code</b> under it), change a number or a word, and press <b>Run</b>: the page runs
+     it right here and plays what it draws. Broke it? The error says which line; <b>Start over</b> brings back the
+     original. When you like it, <b>Use it</b> puts it in the drawing above, and step 2 makes the file for your bin.
+     Your changes are kept in this browser until you start over.</p>
+  <div class="tool code" id="code">
+    <div class="cd-row"><label>Code <select id="cd-pick"><option value="_blank.py">A new show of your own</option></select></label></div>
+    <div class="cd-row cd-res">
+      <canvas id="cd-view" width="128" height="64"></canvas>
+      <div><div class="cd-row" style="margin-top:0">
+        <button type="button" class="g" id="cd-run">&#9654; Run</button>
+        <button type="button" id="cd-use" disabled>Use it in the drawing</button></div>
+        <select id="cd-show" hidden></select><div class="stat" id="cd-stat">Press Run to see it.</div></div>
+    </div>
+    <pre id="cd-out" hidden></pre>
+    <textarea id="cd-text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" rows="16" aria-label="The show's code"></textarea>
+    <div class="cd-row">
+      <button type="button" id="cd-save">&#128190; Save the code</button>
+      <button type="button" id="cd-reset">Start over</button>
+    </div>
+    <p class="stat">The drawing commands: <code>o.pixel(x, y, 1)</code>, <code>o.line(x1, y1, x2, y2, 1)</code>,
+       <code>o.rect(x, y, w, h, 1)</code>, <code>o.fill_rect(x, y, w, h, 1)</code>, <code>o.ellipse(x, y, w, h, 1, True)</code>,
+       <code>o.text("words", x, y, 1)</code> (0 instead of 1 draws dark). The helpers (worms, stars, hearts, big letters,
+       easing) are in <a href="shows/teams/showkit.py" target="_blank" rel="noopener">showkit.py</a>.</p>
   </div>
 
   <h2>2. Turn it into a show file</h2>
@@ -714,7 +753,8 @@ function addTile(box, t) {
   t.el = b; t.cv = b.querySelector("canvas");
   if (t.code) {                                  // a show made with code: the code is one click away
     const cell = document.createElement("div"), a = document.createElement("a");
-    cell.className = "cell"; a.href = t.code; a.target = "_blank"; a.rel = "noopener"; a.textContent = "see the code";
+    cell.className = "cell"; a.href = "#code-h"; a.textContent = "see and change the code";
+    a.addEventListener("click", (e) => { e.preventDefault(); openCode(t.codeFile); });
     cell.append(b, a); box.appendChild(cell);
   } else box.appendChild(b);
   gal.tiles.push(t);
@@ -778,7 +818,13 @@ async function loadCopy(t) {
     const made = await (await fetch("shows/teams/index.json")).json();
     for (const s of made) addTile($("gal-made"), { title: s.team, file: s.file, url: "shows/teams/" + s.file,
       sub: (s.kind === "name" ? "name: " : "picture: ") + s.title.replace(/^[^:]*:\s*/, ""),
-      code: "https://github.com/MakerLabKids/whs-wormhole/blob/main/docs/shows/teams/" + s.code });
+      code: true, codeFile: s.code });
+    const seen = new Set();
+    for (const s of made) if (!seen.has(s.code)) {
+      seen.add(s.code);
+      const op = document.createElement("option"); op.value = s.code; op.textContent = s.team; $("cd-pick").appendChild(op);
+    }
+    if (!code.file) openCode(localStorage.getItem("cd:last") || "worm-wizards.py", true);
   } catch (e) { $("gal-made").textContent = "The teams' made shows could not be loaded."; }
   let files = [];
   try {
@@ -944,6 +990,122 @@ async function startWithLogo() {
     refresh();
   } catch (e) { }
 }
+
+// ---- Change a show's code: a team show's MicroPython (docs/shows/teams/<file>.py) in a box to edit; Run
+// sends it to a worker (docs/mpy/showrun.js) that runs it in MicroPython's WebAssembly port with the same
+// showkit.py and the same rules as the gallery's renderer, and plays what comes back. Use it: into the drawing.
+// Edits are kept per file in localStorage ("cd:<file>") until Start over.
+const code = { file: "", original: "", worker: null, busy: false, shows: [], stop: null };
+function codeKey(f) { return "cd:" + f; }
+async function openCode(file, quiet) {
+  $("cd-out").hidden = true;
+  try {
+    const r = await fetch("shows/teams/" + file);
+    if (!r.ok) throw new Error(r.status);
+    code.original = await r.text();
+  } catch (e) { $("cd-stat").textContent = "Could not load " + file + "."; return; }
+  code.file = file; $("cd-pick").value = file;
+  let saved = null; try { saved = localStorage.getItem(codeKey(file)); localStorage.setItem("cd:last", file); } catch (e) { }
+  $("cd-text").value = saved != null ? saved : code.original;
+  $("cd-stat").textContent = saved != null ? "Your changed version (Start over brings back the original). Press Run." : "Press Run to see it.";
+  if (!quiet) $("code-h").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("cd-pick").addEventListener("change", () => openCode($("cd-pick").value, true));
+$("cd-text").addEventListener("input", () => {
+  try { localStorage.setItem(codeKey(code.file), $("cd-text").value); } catch (e) { }
+});
+$("cd-text").addEventListener("keydown", (e) => {          // Tab types four spaces (Python lines up with spaces)
+  if (e.key !== "Tab" || e.shiftKey) return;
+  e.preventDefault(); document.execCommand("insertText", false, "    ");
+});
+$("cd-reset").addEventListener("click", () => {
+  if (TOUCH) $("cd-text").value = code.original;          // (no keyboard popping up on a phone)
+  else { $("cd-text").focus(); $("cd-text").select(); document.execCommand("insertText", false, code.original); }   // Ctrl+Z undoes it
+  try { localStorage.removeItem(codeKey(code.file)); } catch (e) { }
+  $("cd-out").hidden = true; $("cd-stat").textContent = "Back to the original. Press Run.";
+});
+$("cd-save").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("cd-text").value], { type: "text/x-python" }));
+  a.download = code.file === "_blank.py" ? "my-show.py" : code.file.replace(/\.py$/, "-mine.py");
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+function codeWorker() {
+  if (!code.worker) code.worker = new Worker("mpy/showrun.js", { type: "module" });
+  return code.worker;
+}
+function showCodeError(msg) {
+  // MicroPython's traceback: keep the lines about the kid's file, say which line
+  const lines = String(msg).split("\n").filter((l) => !/render\.py|<stdin>/.test(l));
+  const m = [...String(msg).matchAll(/"\/*myshow\.py", line (\d+)/g)].pop();
+  const out = $("cd-out"); out.className = ""; out.hidden = false;
+  out.textContent = (m ? "Line " + m[1] + " has a problem:\n" : "") + lines.join("\n").replace(/"\/*myshow\.py"/g, "your code");
+  if (m) {                                                 // select that line in the box
+    const ta = $("cd-text"), all = ta.value.split("\n"), n = +m[1] - 1;
+    if (n < all.length) { const st = all.slice(0, n).join("\n").length + (n ? 1 : 0); ta.setSelectionRange(st, st + all[n].length); }
+  }
+}
+function playCode(k) {
+  if (code.stop) code.stop();
+  const s = code.shows[k]; if (!s) return;
+  const g = $("cd-view").getContext("2d"), img = g.createImageData(W, H), d = new Uint32Array(img.data.buffer);
+  let t = 0, timer = 0;
+  const step = () => {
+    const f = s.frames[t];
+    for (let i = 0; i < W * H; i++) d[i] = f[i >> 3] & (0x80 >> (i & 7)) ? 0xFFFFE6BF : 0xFF0B0705;
+    g.putImageData(img, 0, 0);
+    const last = t === s.frames.length - 1; t = last ? 0 : t + 1;
+    timer = setTimeout(step, last ? Math.max(300, s.hold) : 1000 / s.fps);
+  };
+  step();
+  code.stop = () => clearTimeout(timer);
+  $("cd-stat").textContent = `${s.title}: ${s.frames.length} frame${s.frames.length > 1 ? "s" : ""}, ${s.fps} a second.`;
+}
+$("cd-show").addEventListener("change", () => playCode(+$("cd-show").value));
+$("cd-run").addEventListener("click", () => {
+  if (code.busy) return;
+  code.busy = true; $("cd-run").disabled = true; $("cd-out").hidden = true;
+  const first = !code.worker;
+  $("cd-stat").textContent = first ? "Starting MicroPython (the first time takes a moment)..." : "Running...";
+  const w = codeWorker();
+  const done = () => { clearTimeout(limit); code.busy = false; $("cd-run").disabled = false; };
+  const limit = setTimeout(() => {                         // a loop that never ends: stop it, start fresh next time
+    w.terminate(); code.worker = null; done();
+    showCodeError("It ran for more than 10 seconds without finishing. Is there a loop that never ends (a while True)?");
+    $("cd-stat").textContent = "Stopped.";
+  }, first ? 20000 : 10000);
+  w.onmessage = (e) => {
+    done();
+    const r = e.data;
+    if (r.printed && r.printed.length) { const o = $("cd-out"); o.hidden = false; o.className = "fine"; o.textContent = "It printed:\n" + r.printed.join("\n"); }
+    if (!r.ok) { showCodeError(r.error); $("cd-stat").textContent = "It didn't run."; $("cd-use").disabled = true; return; }
+    let at = 0;
+    code.shows = r.info.map((s) => {
+      const frames = [];
+      for (let k = 0; k < s.frames; k++, at++) frames.push(r.bin.slice(at * 1024, at * 1024 + 1024));
+      return { title: s.title, fps: s.fps, hold: s.hold, frames };
+    });
+    const sel = $("cd-show"); sel.innerHTML = "";
+    code.shows.forEach((s, k) => { const o = document.createElement("option"); o.value = k; o.textContent = s.title; sel.appendChild(o); });
+    sel.hidden = code.shows.length < 2;
+    $("cd-use").disabled = false;
+    playCode(0);
+  };
+  w.postMessage({ code: $("cd-text").value });
+});
+$("cd-use").addEventListener("click", () => {
+  const s = code.shows[+$("cd-show").value || 0]; if (!s) return;
+  src = s.frames.map((f) => {
+    const img = new ImageData(W, H);
+    for (let k = 0; k < W * H; k++) if (f[k >> 3] & (0x80 >> (k & 7))) img.data[k * 4 + 3] = 255;
+    return { img, ms: 0 };
+  });
+  $("mode").value = "auto"; $("msg").textContent = "";
+  $("fps").value = s.fps; $("hold").value = Math.max(1, Math.round(s.hold / 100));
+  $("name").value = copyName(s.title.replace(/:.*/, "") + (code.file === "_blank.py" ? "" : "-mine")).replace(/-copy$/, "");
+  refresh();
+  $("draw-h").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 // ---- the AI tips: optional. One click hides them (remembered); a link with ?ai=off hides them with no way back
 (function () {
