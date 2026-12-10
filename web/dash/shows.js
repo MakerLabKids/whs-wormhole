@@ -40,7 +40,7 @@ window.Shows = (function () {
     var uid = opt.uid, api = opt.api, data = null, order = null;   // order: the playlist being edited (names)
     root.innerHTML = '<div class="sh-head">SHOWS ON THE SCREEN</div>' +
       '<div class="sh-hint">Pictures and videos for this bin\'s screen. Make one on <a href="' + MAKER + '" target="_blank" rel="noopener">Make your own show</a> ' +
-      '(draw in Piskel, then Download the .pbm, or start from a copy of any show there), add it here, and pick what plays. It reaches the bin within a few minutes.</div>' +
+      '(draw it right on that page, <a href="' + MAKER + '#code-h" target="_blank" rel="noopener">change a show\'s code</a>, or start from a copy of any show there, then make the .pbm file), add it here, and pick what plays. It reaches the bin within a few minutes.</div>' +
       '<div class="sh-state"></div><div class="sh-cols"><div class="sh-box sh-files"></div><div class="sh-box sh-list"></div></div>';
     var stateEl = root.querySelector('.sh-state'), filesEl = root.querySelector('.sh-files'), listEl = root.querySelector('.sh-list');
 
