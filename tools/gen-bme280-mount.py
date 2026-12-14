@@ -286,8 +286,7 @@ def slide_b():
     s += key(510)
     s += tips(700, [('One screw, two jobs', ["The fan's corner screw holds the fan and the sensor.",
                                              'Swing the board clear, then snug the nut so it stays.']),
-                    ('Check the screw is long enough', ['It now goes through lid + fan + board + nut.',
-                                                        'Try one before you do every bin.'])])
+                    ('Check the screw is long enough', ['It now goes through lid + fan + board + nut.'])])
     return s + foot()
 
 

@@ -88,7 +88,6 @@
   <text x="1090" y="772" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">Swing the board clear, then snug the nut so it stays.</text>
   <text x="1090" y="800" font-size="17" font-weight="700" fill="#7a5038">Check the screw is long enough</text>
   <text x="1090" y="822" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">It now goes through lid + fan + board + nut.</text>
-  <text x="1090" y="840" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">Try one before you do every bin.</text>
   <text x="40" y="888" font-size="12.5" fill="#6b7280" font-family="Arial, Helvetica, sans-serif">Maker Lab Kids  ·  Adafruit BME280 (STEMMA QT)  ·  side view is cut through the lid; not to scale for the wires</text>
   <text x="1560" y="888" font-size="12.5" fill="#6b7280" text-anchor="end" font-family="Arial, Helvetica, sans-serif">MakerLabKids.com</text>
 </svg>
