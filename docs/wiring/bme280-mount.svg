@@ -1,222 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" font-family="Fredoka, 'Nunito Sans', Arial, Helvetica, sans-serif" role="img" aria-label="Mounting the Adafruit BME280 under the worm bin lid: an M2.5 screw borrowed from the fan, through the screen stand and the lid, nut, board with its sensor side and header pins facing down, nut; four jumpers on VIN, GND, SCK and SDI loop down and back up through the lid's wire port to the Pico">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" font-family="Fredoka, 'Nunito Sans', Arial, Helvetica, sans-serif" role="img" aria-label="Mounting the Adafruit BME280 under the worm bin lid: an M2.5 screw borrowed from the fan goes down through the screen stand and the lid, then the board, back flat against the lid with its sensor side and header pins facing down, then one nut; four jumpers on VIN, GND, SCK and SDI loop down and back up through the lid's wire port to the Pico">
   <rect width="1600" height="900" fill="#ffffff"/>
-
-  <!-- ===== title ===== -->
   <text x="40" y="40" font-size="14" font-weight="800" fill="#c8102e" letter-spacing="2.5">ASSEMBLY · BME280 AIR SENSOR</text>
   <text x="40" y="84" font-size="40" font-weight="700" fill="#1b2f5e">Mount the air sensor <tspan fill="#5fae3a">under the lid</tspan></text>
   <text x="40" y="114" font-size="18" fill="#5b6475">It hangs on the screen stand's screw, sensor side down; the wires loop back up through the wire port.</text>
-
-  <!-- ===== LEFT: side view, the lid cut open ===== -->
-  <!-- inside the bin -->
   <rect x="40" y="270" width="970" height="590" rx="16" fill="#f6f1e7"/>
   <text x="62" y="840" font-size="15" font-weight="800" fill="#7a5038" letter-spacing="2">INSIDE THE BIN ↓</text>
   <path d="M640 826 q14 -14 28 0 t28 0 t28 0" fill="none" stroke="#e8879b" stroke-width="9" stroke-linecap="round"/>
   <circle cx="725" cy="823" r="2" fill="#5b3a29"/>
-
-  <!-- the lid, cut open: a slab with honeycomb holes through it -->
   <rect x="60" y="230" width="920" height="40" fill="#f2c400"/>
   <rect x="60" y="262" width="920" height="8" fill="#d9ab00"/>
-  <g fill="#fffbe6" stroke="#d9ab00" stroke-width="1.5">
-    <rect x="72" y="230" width="18" height="40"/><rect x="106" y="230" width="18" height="40"/><rect x="140" y="230" width="18" height="40"/><rect x="174" y="230" width="18" height="40"/><rect x="208" y="230" width="18" height="40"/><rect x="242" y="230" width="18" height="40"/><rect x="276" y="230" width="18" height="40"/><rect x="378" y="230" width="18" height="40"/><rect x="412" y="230" width="18" height="40"/><rect x="446" y="230" width="18" height="40"/><rect x="480" y="230" width="18" height="40"/><rect x="514" y="230" width="18" height="40"/><rect x="548" y="230" width="18" height="40"/><rect x="582" y="230" width="18" height="40"/><rect x="616" y="230" width="18" height="40"/><rect x="650" y="230" width="18" height="40"/><rect x="684" y="230" width="18" height="40"/><rect x="718" y="230" width="18" height="40"/><rect x="752" y="230" width="18" height="40"/><rect x="888" y="230" width="18" height="40"/><rect x="922" y="230" width="18" height="40"/><rect x="956" y="230" width="18" height="40"/>
-  </g>
-  <!-- the square wire port (same as the fan's) -->
+  <g fill="#fffbe6" stroke="#d9ab00" stroke-width="1.5"><rect x="72" y="230" width="18" height="40"/><rect x="106" y="230" width="18" height="40"/><rect x="140" y="230" width="18" height="40"/><rect x="174" y="230" width="18" height="40"/><rect x="208" y="230" width="18" height="40"/><rect x="242" y="230" width="18" height="40"/><rect x="378" y="230" width="18" height="40"/><rect x="412" y="230" width="18" height="40"/><rect x="446" y="230" width="18" height="40"/><rect x="480" y="230" width="18" height="40"/><rect x="514" y="230" width="18" height="40"/><rect x="548" y="230" width="18" height="40"/><rect x="582" y="230" width="18" height="40"/><rect x="616" y="230" width="18" height="40"/><rect x="650" y="230" width="18" height="40"/><rect x="684" y="230" width="18" height="40"/><rect x="718" y="230" width="18" height="40"/><rect x="752" y="230" width="18" height="40"/><rect x="888" y="230" width="18" height="40"/><rect x="922" y="230" width="18" height="40"/><rect x="956" y="230" width="18" height="40"/></g>
   <rect x="790" y="230" width="70" height="40" fill="#fffbe6"/>
-    <rect x="776" y="214" width="14" height="56" rx="2" fill="#1d2430"/><rect x="860" y="214" width="14" height="56" rx="2" fill="#1d2430"/>
-
+  <rect x="776" y="214" width="14" height="56" rx="2" fill="#1d2430"/><rect x="860" y="214" width="14" height="56" rx="2" fill="#1d2430"/>
   <path d="M60 230 H980" stroke="#b8860b" stroke-width="2"/>
   <text x="884" y="222" font-size="14" font-weight="800" fill="#b8860b" letter-spacing="1">3D-PRINTED LID</text>
   <text x="768" y="210" font-size="12.5" font-weight="800" fill="#1b2f5e" text-anchor="end" font-family="'Nunito Sans', Arial, sans-serif">wire port</text>
-
-  <!-- solder bumps on the back of the board (they face the lid) -->
-  <g fill="#c9ced6" stroke="#8b949c" stroke-width="1">
-    <path d="M357 301 a9 5 0 0 1 18 0z"/><path d="M390 301 a9 5 0 0 1 18 0z"/><path d="M423 301 a9 5 0 0 1 18 0z"/>
-    <path d="M456 301 a9 5 0 0 1 18 0z"/><path d="M489 301 a9 5 0 0 1 18 0z"/><path d="M522 301 a9 5 0 0 1 18 0z"/>
-    <path d="M555 301 a9 5 0 0 1 18 0z"/>
-  </g>
-  <text x="380" y="290" font-size="12" font-weight="700" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">back (solder side) faces the lid</text>
-
-  <!-- header: black plastic strip + pins, at the back edge, pointing DOWN -->
-  <rect x="350" y="322" width="230" height="33" rx="2" fill="#23272f"/>
-  <g fill="#d4a017" stroke="#a07800" stroke-width="1">
-    <rect x="395" y="355" width="8" height="78" rx="2"/>
-    <rect x="494" y="355" width="8" height="78" rx="2"/>
-    <rect x="560" y="355" width="8" height="78" rx="2"/>
-  </g>
-  <g font-size="12" font-weight="800" fill="#5b6475" text-anchor="middle" font-family="'Nunito Sans', Arial, sans-serif">
-    <text x="399" y="452">3Vo</text><text x="498" y="452">SDO</text><text x="564" y="452">CS</text>
-  </g>
-
-  <!-- the board itself -->
-  <rect x="300" y="301" width="330" height="21" rx="3" fill="#1d2430" stroke="#c99a1e" stroke-width="2"/>
-  <!-- parts on its face (now the underside) -->
-  <rect x="300" y="322" width="52" height="39" rx="3" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
-  <rect x="578" y="322" width="52" height="39" rx="3" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
-  <rect x="392" y="322" width="18" height="7" fill="#111"/><rect x="520" y="322" width="22" height="7" fill="#111"/>
-  <rect x="448" y="322" width="38" height="17" rx="2" fill="#c9ced6" stroke="#8b949c" stroke-width="1.5"/>
-  <circle cx="467" cy="336" r="2.2" fill="#5b6475"/>
-
-  <!-- the screen's stand sits on top: its single bolt is the one the sensor hangs on -->
-  <g>
-    <path d="M286 214 H470 V230 H286 Z" fill="#2b313c"/>
-    <path d="M396 214 L466 214 L450 172 L424 172 Z" fill="#2b313c"/>
-    <g transform="translate(440 168) rotate(-14) scale(.68)">
-      <rect x="-62" y="-46" width="124" height="92" rx="9" fill="#2b313c"/>
-      <rect x="-50" y="-34" width="100" height="62" rx="3" fill="#0b1220"/>
-      <text x="-42" y="-14" font-family="monospace" font-size="11" font-weight="700" fill="#e6f3ff">The Wrigglers</text>
-      <text x="-42" y="4" font-family="monospace" font-size="11" font-weight="700" fill="#e6f3ff">AIR 24.4C</text>
-      <text x="-42" y="20" font-family="monospace" font-size="11" font-weight="700" fill="#a6e07f">DIST 70mm</text>
+  <g transform="translate(0 -31)">
+    <rect x="350" y="322" width="230" height="33" rx="2" fill="#23272f"/>
+    <g fill="#d4a017" stroke="#a07800" stroke-width="1"><rect x="395" y="355" width="8" height="78" rx="2"/><rect x="494" y="355" width="8" height="78" rx="2"/><rect x="560" y="355" width="8" height="78" rx="2"/></g>
+    <g font-size="12" font-weight="800" fill="#5b6475" text-anchor="middle" font-family="'Nunito Sans', Arial, sans-serif"><text x="399" y="452">3Vo</text><text x="498" y="452">SDO</text><text x="564" y="452">CS</text></g>
+    <rect x="300" y="301" width="330" height="21" rx="3" fill="#1d2430" stroke="#c99a1e" stroke-width="2"/>
+    <rect x="300" y="322" width="52" height="39" rx="3" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
+    <rect x="578" y="322" width="52" height="39" rx="3" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
+    <rect x="392" y="322" width="18" height="7" fill="#111"/><rect x="520" y="322" width="22" height="7" fill="#111"/>
+    <rect x="448" y="322" width="38" height="17" rx="2" fill="#c9ced6" stroke="#8b949c" stroke-width="1.5"/>
+    <circle cx="467" cy="336" r="2.2" fill="#5b6475"/>
+    <g fill="#23272f" stroke="#111" stroke-width="1.5"><rect x="349.5" y="357" width="33" height="183" rx="2"/><rect x="415.5" y="357" width="33" height="183" rx="2"/><rect x="448.5" y="357" width="33" height="183" rx="2"/><rect x="514.5" y="357" width="33" height="183" rx="2"/></g>
+    <g fill="#3a404b"><rect x="361" y="368" width="10" height="12"/><rect x="427" y="368" width="10" height="12"/><rect x="460" y="368" width="10" height="12"/><rect x="526" y="368" width="10" height="12"/></g>
+    <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="'Nunito Sans', Arial, sans-serif">
+      <text transform="translate(370 460) rotate(-90)">VIN</text><text transform="translate(436 460) rotate(-90)">GND</text>
+      <text transform="translate(469 460) rotate(-90)">SCK</text><text transform="translate(535 460) rotate(-90)">SDI</text>
     </g>
-    <path d="M308 214 q0 -14 24 -14 q24 0 24 14z" fill="#aeb6bf" stroke="#6b7680" stroke-width="1.5"/>
-    <path d="M324 207 h16 M332 202 v10" stroke="#6b7680" stroke-width="2"/>
   </g>
-  <text x="496" y="166" font-size="14" font-weight="700" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">the screen, on its stand</text>
-  <!-- the bolt and two nuts -->
-  <g stroke="#6b7680" stroke-width="1.5">
-    <rect x="313" y="214" width="38" height="161" fill="#9aa4b2"/>
-    <path d="M313 375 l5 6 h28 l5 -6z" fill="#9aa4b2"/>
-    <rect x="296" y="270" width="72" height="31" rx="2" fill="#aeb6bf"/>
-    <path d="M314 270 v31 M350 270 v31" fill="none"/>
-    <rect x="296" y="322" width="72" height="31" rx="2" fill="#aeb6bf"/>
-    <path d="M314 322 v31 M350 322 v31" fill="none"/>
+  <path d="M286 214 H470 V230 H286 Z" fill="#2b313c"/>
+  <path d="M396 214 L466 214 L450 172 L424 172 Z" fill="#2b313c"/>
+  <g transform="translate(440 168) rotate(-14) scale(.68)">
+    <rect x="-62" y="-46" width="124" height="92" rx="9" fill="#2b313c"/><rect x="-50" y="-34" width="100" height="62" rx="3" fill="#0b1220"/>
+    <text x="-42" y="-14" font-family="monospace" font-size="11" font-weight="700" fill="#e6f3ff">The Wrigglers</text>
+    <text x="-42" y="4" font-family="monospace" font-size="11" font-weight="700" fill="#e6f3ff">AIR 24.4C</text>
+    <text x="-42" y="20" font-family="monospace" font-size="11" font-weight="700" fill="#a6e07f">DIST 70mm</text>
   </g>
-  <path d="M308 214 q0 -14 24 -14 q24 0 24 14z" fill="#aeb6bf" stroke="#6b7680" stroke-width="1.5"/>
-  <path d="M324 207 h16 M332 202 v10" stroke="#6b7680" stroke-width="2"/>
-  <g stroke="#7d8796" stroke-width="1.5"><path d="M313 358 l38 -4 M313 365 l38 -4 M313 372 l38 -4"/></g>
-
-  <!-- jumper housings on VIN, GND, SCK, SDI -->
-  <g fill="#23272f" stroke="#111" stroke-width="1.5">
-    <rect x="349.5" y="357" width="33" height="183" rx="2"/>
-    <rect x="415.5" y="357" width="33" height="183" rx="2"/>
-    <rect x="448.5" y="357" width="33" height="183" rx="2"/>
-    <rect x="514.5" y="357" width="33" height="183" rx="2"/>
-  </g>
-  <g fill="#3a404b"><rect x="361" y="368" width="10" height="12"/><rect x="427" y="368" width="10" height="12"/><rect x="460" y="368" width="10" height="12"/><rect x="526" y="368" width="10" height="12"/></g>
-  <g font-size="13" font-weight="800" fill="#fff" text-anchor="middle" font-family="'Nunito Sans', Arial, sans-serif">
-    <text transform="translate(370 460) rotate(-90)">VIN</text>
-    <text transform="translate(436 460) rotate(-90)">GND</text>
-    <text transform="translate(469 460) rotate(-90)">SCK</text>
-    <text transform="translate(535 460) rotate(-90)">SDI</text>
-  </g>
-
-  <!-- the wires: down, U-turn, up through a honeycomb hole, off to the Pico -->
-  <g fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M531 540 C531 610 805 610 805 540 L805 188 Q805 158 835 158 L1000 158" stroke="#1e64b4"/>
-    <path d="M465 540 L465 565 C465 635 819 635 819 565 L819 202 Q819 172 849 172 L1000 172" stroke="#f2c400"/>
-    <path d="M432 540 L432 590 C432 660 833 660 833 590 L833 216 Q833 186 863 186 L1000 186" stroke="#1b1b1b"/>
-    <path d="M366 540 L366 615 C366 685 847 685 847 615 L847 230 Q847 200 877 200 L1000 200" stroke="#c62828"/>
-  </g>
+  <text x="496" y="166" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">the screen, on its stand</text>
+  <rect x="313" y="214" width="38" height="130" fill="#9aa4b2" stroke="#6b7680" stroke-width="1.5"/><path d="M313 344 l5 6 h28 l5 -6z" fill="#9aa4b2" stroke="#6b7680" stroke-width="1.5"/><g stroke="#7d8796" stroke-width="1.5"><path d="M313 327 l38 -4 M313 334 l38 -4 M313 341 l38 -4"/></g><rect x="296" y="291" width="72" height="31" rx="2" fill="#aeb6bf" stroke="#6b7680" stroke-width="1.5"/><path d="M314 291 v31 M350 291 v31" stroke="#6b7680" stroke-width="1.5"/><path d="M308 214 q0 -14 24 -14 q24 0 24 14z" fill="#aeb6bf" stroke="#6b7680" stroke-width="1.5"/><path d="M324 207 h16 M332 202 v10" stroke="#6b7680" stroke-width="2"/>
+  <g fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M531 509 L531 509 C531 579 805 579 805 509 L805 188 Q805 158 835 158 L1000 158" stroke="#1e64b4"/><path d="M465 509 L465 534 C465 604 819 604 819 534 L819 202 Q819 172 849 172 L1000 172" stroke="#f2c400"/><path d="M432 509 L432 559 C432 629 833 629 833 559 L833 216 Q833 186 863 186 L1000 186" stroke="#1b1b1b"/><path d="M366 509 L366 584 C366 654 847 654 847 584 L847 230 Q847 200 877 200 L1000 200" stroke="#c62828"/></g>
   <text x="1000" y="146" font-size="15" font-weight="800" fill="#1b2f5e" text-anchor="end">to the Pico 2 W →</text>
-
-  <!-- ===== callouts ===== -->
-  <g font-size="17" font-weight="700" fill="#1b2f5e">
-    <!-- 1 bolt -->
-    <circle cx="54" cy="180" r="13" fill="#1b2f5e"/><text x="54" y="186" font-size="16" fill="#fff" text-anchor="middle">1</text>
-    <text x="74" y="186">one fan screw (M2.5)</text>
-    <text x="74" y="206" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">through stand + lid</text>
-    <path d="M244 183 L302 206" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="304" cy="207" r="4" fill="#1b2f5e"/>
-    <!-- nut 1 -->
-    <text x="74" y="300">nut 1</text>
-    <text x="74" y="320" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">holds the stand + lid tight</text>
-    <path d="M124 294 L292 286" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="294" cy="286" r="4" fill="#1b2f5e"/>
-    <!-- 2 board (on the right, where the board shows) -->
-    <circle cx="664" cy="294" r="13" fill="#1b2f5e"/><text x="664" y="300" font-size="16" fill="#fff" text-anchor="middle">2</text>
-    <text x="684" y="300">board on,</text>
-    <text x="652" y="322" font-size="15" fill="#c8102e">sensor side DOWN</text>
-    <text x="652" y="342" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">pins point down too</text>
-    <path d="M650 300 L634 310" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="633" cy="311" r="4" fill="#1b2f5e"/>
-    <!-- nut 2 -->
-    <text x="74" y="364">nut 2</text>
-    <text x="74" y="384" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">holds the board on</text>
-    <path d="M124 358 L292 340" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="294" cy="340" r="4" fill="#1b2f5e"/>
-    <!-- 3 jumpers -->
-    <circle cx="54" cy="560" r="13" fill="#1b2f5e"/><text x="54" y="566" font-size="16" fill="#fff" text-anchor="middle">3</text>
-    <text x="74" y="566">4 jumpers onto the pins</text>
-    <text x="74" y="586" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">VIN · GND · SCK · SDI</text>
-    <path d="M240 548 L345 500" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="347" cy="499" r="4" fill="#1b2f5e"/>
-    <!-- 4 wires -->
-    <circle cx="884" cy="456" r="13" fill="#1b2f5e"/><text x="884" y="462" font-size="16" fill="#fff" text-anchor="middle">4</text>
-    <text x="904" y="462">wires loop</text>
-    <text x="870" y="486">back up, out</text>
-    <text x="870" y="506" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">through the wire port</text>
-    <!-- the sensor -->
-    <text x="652" y="420" fill="#c8102e">the sensor</text>
-    <text x="652" y="440" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">faces down into</text>
-    <text x="652" y="457" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">the bin air</text>
-    <path d="M648 412 L490 336" fill="none" stroke="#c8102e" stroke-width="2"/><circle cx="488" cy="335" r="4" fill="#c8102e"/>
-  </g>
-
-  <!-- ===== RIGHT: looking up from inside the bin ===== -->
+  <circle cx="54" cy="180" r="13" fill="#1b2f5e"/><text x="54" y="186" font-size="16" fill="#fff" text-anchor="middle">1</text><text x="74" y="186" font-size="17" font-weight="700" fill="#1b2f5e">one fan screw (M2.5)</text><text x="74" y="206" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">through stand + lid</text><path d="M244 183 L302 206" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="302" cy="206" r="4" fill="#1b2f5e"/>
+  <circle cx="664" cy="294" r="13" fill="#1b2f5e"/><text x="664" y="300" font-size="16" fill="#fff" text-anchor="middle">2</text><text x="684" y="300" font-size="17" font-weight="700" fill="#1b2f5e">board on,</text>
+  <text x="652" y="322" font-size="15" font-weight="700" fill="#c8102e">sensor side DOWN</text><text x="652" y="342" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">back flat on the lid</text><path d="M650 300 L632 282" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="632" cy="282" r="4" fill="#1b2f5e"/>
+  <text x="74" y="364" font-size="17" font-weight="700" fill="#1b2f5e">the nut</text><text x="74" y="384" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">holds board + stand + lid</text><path d="M140 358 L294 309" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="294" cy="309" r="4" fill="#1b2f5e"/>
+  <circle cx="54" cy="560" r="13" fill="#1b2f5e"/><text x="54" y="566" font-size="16" fill="#fff" text-anchor="middle">3</text><text x="74" y="566" font-size="17" font-weight="700" fill="#1b2f5e">4 jumpers onto the pins</text><text x="74" y="586" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">VIN · GND · SCK · SDI</text><path d="M240 548 L347 468" fill="none" stroke="#1b2f5e" stroke-width="2"/><circle cx="347" cy="468" r="4" fill="#1b2f5e"/>
+  <circle cx="884" cy="456" r="13" fill="#1b2f5e"/><text x="884" y="462" font-size="16" fill="#fff" text-anchor="middle">4</text><text x="904" y="462" font-size="17" font-weight="700" fill="#1b2f5e">wires loop</text>
+  <text x="870" y="486" font-size="17" font-weight="700" fill="#1b2f5e">back up, out</text><text x="870" y="506" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">through the wire port</text>
+  <text x="652" y="420" font-size="17" font-weight="700" fill="#c8102e">the sensor</text><text x="652" y="440" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">faces down into</text><text x="652" y="460" font-size="14" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">the bin air</text><path d="M648 412 L488 304" fill="none" stroke="#c8102e" stroke-width="2"/><circle cx="488" cy="304" r="4" fill="#c8102e"/>
   <path d="M1040 140 V860" stroke="#e3e8f0" stroke-width="2"/>
   <text x="1070" y="160" font-size="21" font-weight="700" fill="#1b2f5e">Looking up from inside the bin</text>
-
   <rect x="1140" y="180" width="305" height="214" rx="14" fill="#1d2430" stroke="#c99a1e" stroke-width="3"/>
-  <!-- mounting holes -->
-  <g fill="#f6f1e7" stroke="#c99a1e" stroke-width="5">
-    <circle cx="1415" cy="210" r="12"/><circle cx="1170" cy="364" r="12"/><circle cx="1415" cy="364" r="12"/>
-  </g>
-  <!-- STEMMA QT plugs (left unused) -->
-  <rect x="1146" y="250" width="40" height="62" rx="4" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
-  <rect x="1399" y="262" width="40" height="62" rx="4" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
-  <!-- sensor + small parts -->
-  <rect x="1277" y="252" width="30" height="30" rx="3" fill="#c9ced6" stroke="#8b949c" stroke-width="1.5"/>
-  <circle cx="1292" cy="267" r="3" fill="#5b6475"/>
-  <g fill="#111"><rect x="1222" y="262" width="22" height="12"/><rect x="1336" y="258" width="14" height="22"/><rect x="1225" y="290" width="10" height="7"/></g>
-  <text x="1300" y="232" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">BME280</text>
-  <!-- bolt end + nut 2 in the corner hole -->
-  <polygon points="1204,210 1187,239.4 1153,239.4 1136,210 1153,180.6 1187,180.6" fill="#aeb6bf" stroke="#6b7680" stroke-width="2"/>
-  <circle cx="1170" cy="210" r="19" fill="#9aa4b2" stroke="#6b7680" stroke-width="2"/>
-  <circle cx="1170" cy="210" r="13" fill="none" stroke="#7d8796" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <!-- pin row -->
-  <g font-size="11" font-weight="800" fill="#fff" text-anchor="middle" font-family="'Nunito Sans', Arial, sans-serif">
-    <text x="1200.5" y="342">VIN</text><text x="1231" y="342">3Vo</text><text x="1261.5" y="342">GND</text><text x="1292" y="342">SCK</text>
-    <text x="1322.5" y="342">SDO</text><text x="1353" y="342">SDI</text><text x="1383.5" y="342">CS</text>
-  </g>
-  <g fill="#c99a1e"><circle cx="1231" cy="364" r="10"/><circle cx="1322.5" cy="364" r="10"/><circle cx="1383.5" cy="364" r="10"/></g>
-  <g fill="#d4a017" stroke="#a07800"><rect x="1227" y="360" width="8" height="8"/><rect x="1318.5" y="360" width="8" height="8"/><rect x="1379.5" y="360" width="8" height="8"/></g>
-  <g fill="#23272f" stroke="#111" stroke-width="1.5">
-    <rect x="1186.5" y="350" width="28" height="28" rx="2"/><rect x="1247.5" y="350" width="28" height="28" rx="2"/>
-    <rect x="1278" y="350" width="28" height="28" rx="2"/><rect x="1339" y="350" width="28" height="28" rx="2"/>
-  </g>
-  <circle cx="1200.5" cy="364" r="8" fill="#c62828"/><circle cx="1261.5" cy="364" r="8" fill="#1b1b1b" stroke="#666" stroke-width="1.5"/>
-  <circle cx="1292" cy="364" r="8" fill="#f2c400"/><circle cx="1353" cy="364" r="8" fill="#1e64b4"/>
-  <!-- labels round the board -->
-  <g font-size="14" font-weight="700" fill="#1b2f5e">
-    <text x="1132" y="190" text-anchor="end">bolt end</text>
-    <text x="1132" y="208" text-anchor="end">+ nut 2</text>
-    <text x="1132" y="420" text-anchor="start" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif" font-size="13.5">Use one corner hole on the side away from the pins.</text>
-  </g>
-
-  <!-- which wire goes where -->
+    <g fill="#f6f1e7" stroke="#9aa4b2" stroke-width="5"><circle cx="1415" cy="210" r="12"/><circle cx="1170" cy="364" r="12"/><circle cx="1415" cy="364" r="12"/></g>
+    <rect x="1146" y="250" width="40" height="62" rx="4" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
+    <rect x="1399" y="262" width="40" height="62" rx="4" fill="#f4f1ea" stroke="#c9c2b3" stroke-width="1.5"/>
+    <rect x="1277" y="252" width="30" height="30" rx="3" fill="#c9ced6" stroke="#8b949c" stroke-width="1.5"/><circle cx="1292" cy="267" r="3" fill="#5b6475"/>
+    <g fill="#111"><rect x="1222" y="262" width="22" height="12"/><rect x="1336" y="258" width="14" height="22"/><rect x="1225" y="290" width="10" height="7"/></g>
+    <text x="1300" y="232" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">BME280</text>
+    <polygon points="1204,210 1187,239.4 1153,239.4 1136,210 1153,180.6 1187,180.6" fill="#aeb6bf" stroke="#6b7680" stroke-width="2"/>
+    <circle cx="1170" cy="210" r="19" fill="#9aa4b2" stroke="#6b7680" stroke-width="2"/>
+    <circle cx="1170" cy="210" r="13" fill="none" stroke="#7d8796" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <g font-size="11" font-weight="800" fill="#fff" text-anchor="middle" font-family="'Nunito Sans', Arial, sans-serif">
+      <text x="1200.5" y="342">VIN</text><text x="1231" y="342">3Vo</text><text x="1261.5" y="342">GND</text><text x="1292" y="342">SCK</text>
+      <text x="1322.5" y="342">SDO</text><text x="1353" y="342">SDI</text><text x="1383.5" y="342">CS</text>
+    </g>
+    <g fill="#7d8796"><circle cx="1231" cy="364" r="10"/><circle cx="1322.5" cy="364" r="10"/><circle cx="1383.5" cy="364" r="10"/></g>
+    <g fill="#aeb6bf" stroke="#5b6475"><rect x="1227" y="360" width="8" height="8"/><rect x="1318.5" y="360" width="8" height="8"/><rect x="1379.5" y="360" width="8" height="8"/></g>
+    <g fill="#ffffff" stroke="#c9d1de" stroke-width="1.5"><rect x="1186.5" y="350" width="28" height="28" rx="2"/><rect x="1247.5" y="350" width="28" height="28" rx="2"/><rect x="1278" y="350" width="28" height="28" rx="2"/><rect x="1339" y="350" width="28" height="28" rx="2"/></g>
+    <circle cx="1200.5" cy="364" r="8" fill="#c62828"/><circle cx="1261.5" cy="364" r="8" fill="#1b1b1b" stroke="#666" stroke-width="1.5"/>
+    <circle cx="1292" cy="364" r="8" fill="#f2c400"/><circle cx="1353" cy="364" r="8" fill="#1e64b4"/>
+  <g font-size="14" font-weight="700" fill="#1b2f5e"><text x="1132" y="190" text-anchor="end">screw end</text><text x="1132" y="208" text-anchor="end">+ nut</text></g>
+  <text x="1132" y="420" font-size="13.5" font-weight="600" fill="#5b6475" font-family="'Nunito Sans', Arial, sans-serif">Use one corner hole on the side away from the pins.</text>
   <text x="1070" y="474" font-size="18" font-weight="700" fill="#1b2f5e">Which wire goes where</text>
-  <g font-size="16" font-family="'Nunito Sans', Arial, sans-serif">
-    <rect x="1070" y="494" width="34" height="12" rx="6" fill="#c62828"/>
-    <text x="1118" y="505" font-weight="800" fill="#1b2f5e">VIN</text><text x="1180" y="505" fill="#36404f">→ Pico 3V3 (power)</text>
-    <rect x="1070" y="526" width="34" height="12" rx="6" fill="#1b1b1b"/>
-    <text x="1118" y="537" font-weight="800" fill="#1b2f5e">GND</text><text x="1180" y="537" fill="#36404f">→ Pico GND</text>
-    <rect x="1070" y="558" width="34" height="12" rx="6" fill="#f2c400" stroke="#8b949c" stroke-width="1"/>
-    <text x="1118" y="569" font-weight="800" fill="#1b2f5e">SCK</text><text x="1180" y="569" fill="#36404f">→ GP1 · the slide calls it SCL</text>
-    <rect x="1070" y="590" width="34" height="12" rx="6" fill="#1e64b4"/>
-    <text x="1118" y="601" font-weight="800" fill="#1b2f5e">SDI</text><text x="1180" y="601" fill="#36404f">→ GP0 · the slide calls it SDA</text>
-    <text x="1070" y="624" font-size="14" font-weight="600" fill="#5b6475">3Vo, SDO and CS stay empty. <tspan font-weight="800" fill="#c8102e">3Vo is an output:</tspan></text>
-    <text x="1070" y="643" font-size="14" font-weight="600" fill="#5b6475">power always goes into VIN, even at 3.3 V.</text>
-  </g>
-
-  <!-- tips -->
+  <g font-size="16" font-family="'Nunito Sans', Arial, sans-serif"><rect x="1070" y="494" width="34" height="12" rx="6" fill="#c62828"/><text x="1118" y="505" font-weight="800" fill="#1b2f5e">VIN</text><text x="1180" y="505" fill="#36404f">→ Pico 3V3 (power)</text><rect x="1070" y="526" width="34" height="12" rx="6" fill="#1b1b1b"/><text x="1118" y="537" font-weight="800" fill="#1b2f5e">GND</text><text x="1180" y="537" fill="#36404f">→ Pico GND</text><rect x="1070" y="558" width="34" height="12" rx="6" fill="#f2c400" stroke="#8b949c" stroke-width="1"/><text x="1118" y="569" font-weight="800" fill="#1b2f5e">SCK</text><text x="1180" y="569" fill="#36404f">→ GP1 · the slide calls it SCL</text><rect x="1070" y="590" width="34" height="12" rx="6" fill="#1e64b4"/><text x="1118" y="601" font-weight="800" fill="#1b2f5e">SDI</text><text x="1180" y="601" fill="#36404f">→ GP0 · the slide calls it SDA</text><text x="1070" y="624" font-size="14" font-weight="600" fill="#5b6475">3Vo, SDO and CS stay empty. <tspan font-weight="800" fill="#c8102e">3Vo is an output:</tspan></text><text x="1070" y="643" font-size="14" font-weight="600" fill="#5b6475">power always goes into VIN, even at 3.3 V.</text></g>
   <rect x="1070" y="656" width="490" height="190" rx="14" fill="#fff8ec" stroke="#f1dcc0" stroke-width="2"/>
   <text x="1090" y="688" font-size="17" font-weight="700" fill="#7a5038">Why face down?</text>
-  <g font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">
-    <text x="1090" y="712">Drips and dust can't settle on the sensor,</text>
-    <text x="1090" y="732">and it still breathes the bin's air.</text>
-  </g>
-  <text x="1090" y="760" font-size="17" font-weight="700" fill="#7a5038">One fan screw, shared with the screen</text>
-  <g font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">
-    <text x="1090" y="782">Borrow a screw + nut from the fan, plus one more nut.</text>
-    <text x="1090" y="800">Snug both nuts so neither one can spin.</text>
-    <text x="1090" y="818">Leave the wires a little slack in the loop,</text>
-    <text x="1090" y="836">so lifting the lid never pulls a jumper off.</text>
-  </g>
-
-  <!-- footer -->
+  <text x="1090" y="710" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">Drips and dust can't settle on the sensor,</text>
+  <text x="1090" y="728" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">and it still breathes the bin's air.</text>
+  <text x="1090" y="756" font-size="17" font-weight="700" fill="#7a5038">One fan screw, shared with the screen</text>
+  <text x="1090" y="778" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">Borrow one screw + nut from the fan.</text>
+  <text x="1090" y="796" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">Snug the nut: the board clamps the stand to the lid.</text>
+  <text x="1090" y="814" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">Leave the wires some slack in the loop, so lifting</text>
+  <text x="1090" y="832" font-size="14.5" fill="#36404f" font-family="'Nunito Sans', Arial, sans-serif">the lid never pulls a jumper off.</text>
   <text x="40" y="888" font-size="12.5" fill="#6b7280" font-family="Arial, Helvetica, sans-serif">Maker Lab Kids  ·  Adafruit BME280 (STEMMA QT)  ·  side view is cut through the lid; not to scale for the wires</text>
   <text x="1560" y="888" font-size="12.5" fill="#6b7280" text-anchor="end" font-family="Arial, Helvetica, sans-serif">MakerLabKids.com</text>
 </svg>
