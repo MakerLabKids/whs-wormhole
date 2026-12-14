@@ -197,7 +197,8 @@
     <text x="1118" y="569" font-weight="800" fill="#1b2f5e">SCK</text><text x="1180" y="569" fill="#36404f">→ GP1 · the slide calls it SCL</text>
     <rect x="1070" y="590" width="34" height="12" rx="6" fill="#1e64b4"/>
     <text x="1118" y="601" font-weight="800" fill="#1b2f5e">SDI</text><text x="1180" y="601" fill="#36404f">→ GP0 · the slide calls it SDA</text>
-    <text x="1070" y="632" font-size="14" font-weight="600" fill="#5b6475">3Vo, SDO and CS stay empty.</text>
+    <text x="1070" y="624" font-size="14" font-weight="600" fill="#5b6475">3Vo, SDO and CS stay empty. <tspan font-weight="800" fill="#c8102e">3Vo is an output:</tspan></text>
+    <text x="1070" y="643" font-size="14" font-weight="600" fill="#5b6475">power always goes into VIN, even at 3.3 V.</text>
   </g>
 
   <!-- tips -->
