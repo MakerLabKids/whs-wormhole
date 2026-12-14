@@ -226,9 +226,11 @@
   <section class="sensor" id="b-buttons"><figure><img src="wiring/buttons.svg" alt="Calibrate buttons wiring" loading="lazy"></figure>
     <div><h3>Calibrate buttons <span class="part">optional</span></h3><p class="what">calibrate a bin by hand</p>
       <p>Two push buttons, each with one leg on a GND pin, no resistors. A steps through EMPTY, SHORT, ICE, DRY, WET, EXIT; B takes the reading. <a href="stations.html#buttons">More.</a></p></div></section>
-  <section class="sensor" id="b-bme"><figure><img src="wiring/bme280.svg" alt="BME280 wiring" loading="lazy"></figure>
+  <section class="sensor" id="b-bme"><figure><img src="wiring/bme280.svg" alt="BME280 wiring" loading="lazy">
+      <img src="wiring/bme280-mount.svg" alt="Mounting the BME280 under the lid: on the screen stand's screw, sensor side down, wires out the wire port" loading="lazy" style="margin-top:8px">
+      <figcaption>Mounting: it hangs face down on the screen stand's screw. Click to enlarge.</figcaption></figure>
     <div><h3>Air sensor <span class="part">BME280, later</span></h3><p class="what">temperature, humidity and pressure of the air in the bin</p>
-      <p>Not wired today. When it goes in it shares SDA, SCL and the rails. The fan decides when to run from this sensor's humidity. <a href="stations.html#bme280">More.</a></p></div></section>
+      <p>Not wired today. When it goes in it shares SDA, SCL and the rails. The fan decides when to run from this sensor's humidity. It hangs face down under the lid on the screen stand's screw (the second picture); power goes into VIN, never 3Vo. <a href="stations.html#bme280">More.</a></p></div></section>
 </div>
 
 <footer>&copy; 2026 Maker Lab Kids LLC · MakerLabKids.com · Learn. Make. Share.</footer>
