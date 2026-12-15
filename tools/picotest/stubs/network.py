@@ -35,6 +35,7 @@ class WLAN:
     def isconnected(self):
         if self.kind == AP_IF: return False
         if not self._ssid or self._ssid not in WORLD["present"]: return False
+        if self.last_bssid is not None and self.last_bssid in WORLD.get("refuse", ()): return False   # that access point turns us away
         if self._pending > 0:
             self._pending -= 1; return False
         return True

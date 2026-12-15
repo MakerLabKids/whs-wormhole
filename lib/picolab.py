@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.13"
+VERSION = "0.2.14"
 
 _i2c = None
 
@@ -2176,6 +2176,7 @@ class WebApp:
     self._net_try_i = 0
     self._net_candidates = []
     self._net_deadline = 0
+    self._net_other = False       # this rejoin already moved to another access point of the network
     self._net_next = 0            # uptime of the next rescan while lost
     self._lost_at = None          # uptime when the link went away
     self._joined_at = 0           # uptime when the current network was joined
@@ -2272,7 +2273,7 @@ class WebApp:
           import random
           idle_ms(random.randrange(JOIN_STAGGER_S * 1000))
         for name in present:
-          if _try_join(sta, name, password, bssid=self._pick_ap(name, scan)):
+          if self._join(sta, name, password, scan):
             self._on_joined(name)
             break
           log("could not join", name, "- next in the ladder...")
@@ -2457,6 +2458,7 @@ class WebApp:
         return
       self._net_candidates = present
       self._net_try_i = 0
+      self._net_other = False
       self._start_connect()
     elif self._net_state == "connecting":
       try:
@@ -2466,6 +2468,13 @@ class WebApp:
       except Exception:
         pass
       if up >= self._net_deadline:
+        name = self._net_candidates[self._net_try_i]
+        if self._ap and not self._net_other:
+          self._refused(name, self._ap[0])
+          self._net_other = True          # once more on this network, at another access point
+          self._start_connect()
+          return
+        self._net_other = False
         self._net_try_i += 1
         if self._net_try_i < len(self._net_candidates):
           self._start_connect()
@@ -2499,6 +2508,39 @@ class WebApp:
     except Exception:
       pass
     return True
+
+  def _refused(self, name, bssid):
+    """An access point of `name` would not take us (2026-12-15: WormHole's a9:41:f1 turned new joins
+    away while its own bins stayed on; bins 30, 48, 50, 63, 71 went back to it after every restart, as
+    ap.txt told them, and never tried the other one). Avoid it for BAD_AP_S, and if it is the one kept
+    on flash, forget it: the next join goes to the strongest that takes us."""
+    if not bssid:
+      return
+    b = bytes(bssid)
+    self._bad_aps[b] = uptime_s()
+    if self._good_ap and self._good_ap[1] == b:
+      self._good_ap = None
+      try:
+        os.remove(AP_FILE)
+      except OSError:
+        pass
+    log("Wi-Fi: access point %s of %s would not take us; trying another" % (_ap_tag(b), name))
+
+  def _join(self, sta, name, password, scan=None, attempts=2, wait_s=12):
+    """Join `name` at the access point _pick_ap chooses; if that one will not take us, the next
+    best once (a network of several access points is one network)."""
+    tried = []
+    for _ in range(2):
+      bssid = self._pick_ap(name, scan)
+      if bssid and bytes(bssid) in tried:
+        break
+      if _try_join(sta, name, password, attempts=attempts, wait_s=wait_s, bssid=bssid):
+        return True
+      if not bssid:
+        break
+      tried.append(bytes(bssid))
+      self._refused(name, bssid)
+    return False
 
   def _pick_ap(self, name, scan=None):
     """The access point to join for `name`: the one that last carried our pushes
@@ -2583,7 +2625,7 @@ class WebApp:
       except Exception:
         present = []
       for name in present:
-        if _try_join(self.sta, name, (self.creds or {}).get("password", ""), attempts=1, wait_s=12, bssid=self._pick_ap(name, sc)):
+        if self._join(self.sta, name, (self.creds or {}).get("password", ""), sc, attempts=1, wait_s=12):
           self._on_joined(name)
           return True
       if present:

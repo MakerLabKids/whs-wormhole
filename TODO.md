@@ -36,7 +36,15 @@ release A (694fc6b) runs on 39 of 40 bins.
 - [ ] `npx wrangler deploy` for 6307db3: "Update every bin" reaches bins that were once updated on their
       own (the newest instruction wins). Until then, a bin that ignores "every bin" needs its own click.
       Same deploy (a051db9): Devices table filters and sorts by every column; Update selected / Update shown.
-- [ ] Release 2f2adf9 (picolab 0.2.13): a join takes an address from the network it lands on (a bin kept its
+- [ ] Release picolab 0.2.14 (the commit "picolab 0.2.14: an access point that will not take us"): when
+      one WormHole access point refuses a bin, it tries the other one and forgets the refuser. 2026-12-15:
+      a9:41:f1 (the 192.168.81 one) turned away bins 30, 48, 50, 63, 71 after their restarts; each went
+      back to it (ap.txt) and never tried 84:d2:0b. Bin 50 fixed over USB (ap.txt removed, backup in
+      ~/bench-backups/bin50-2026-12-15). Every bin still on a9:41:f1 strands at its next restart until it
+      runs 0.2.14: release it BEFORE restarting bins for anything else. The stranded ones cannot fetch it
+      (no Wi-Fi): each needs USB (delete ap.txt) or a9:41:f1 taking joins again.
+- [x] Release 2f2adf9 (picolab 0.2.13) went out 2026-12-15 (the human, from the website).
+- [ ] (was) Release 2f2adf9 (picolab 0.2.13): a join takes an address from the network it lands on (a bin kept its
       old subnet after a restart onto the other access point: the slow bins). Bin 67 first. Then a restart
       of any bin should be heard within a minute.
 - [ ] Bin 62 runs aaaa330 (its updater does not know compiled files): 694fc6b on its own first, then the newest.

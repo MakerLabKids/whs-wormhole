@@ -271,6 +271,31 @@ check("restarted where only the 81 network reaches: it takes 192.168.81.7", app.
 step(8)
 check("and its first push is taken", app.edge_ok)
 app.close()
+
+# An access point that turns new joins away (2026-12-15: WormHole's a9:41:f1 refused bins 30, 48, 50, 63 and
+# 71 after a restart while its own bins stayed on; each went back to it, as ap.txt said, failed, and never tried
+# the other one: "could not join WormHole", hotspot, the same every 2 minutes). Bin 50, over USB, got in at
+# once on the other access point.
+network.WORLD["aps"] = [("WormHole", N80, -42, "192.168.80"), ("WormHole", N81, -57, "192.168.81")]
+network.WORLD["refuse"] = set([N81])
+with open("ap.txt", "w") as f:
+    f.write("WormHole\n" + "".join("%02x" % c for c in N81) + "\n")
+network.WLAN.kept.clear()
+app = picolab.WebApp()
+check("the remembered access point refuses: it joins the other one", app.joined == "WormHole" and sta().last_bssid == N80 and app.ip == "192.168.80.7")
+check("says so, and forgets the one that refused", any("would not take us" in x for x in _lines("Wi-Fi: access point")) and picolab._read_ap() is None)
+step(8)
+check("a Burrow takes its push, and the new one is kept", app.edge_ok and picolab._read_ap() == ("WormHole", N80))
+app.close()
+network.WORLD["refuse"] = set([N80, N81])           # neither takes it: the hotspot, then the 2-minute look
+network.WLAN.kept.clear()
+app = picolab.WebApp()
+check("no access point takes it: its own hotspot", app.joined is None)
+network.WORLD["refuse"] = set([N81])                # the remembered one (N80 now) still fine, N81 not
+step(picolab.RESCAN_EVERY_S + 30)
+check("the hotspot's look finds the one that takes it", app.joined == "WormHole" and sta().last_bssid == N80)
+app.close()
+network.WORLD["refuse"] = set()
 del network.WORLD["aps"]
 picolab._http_post_json = _real_post0
 bad = [n for n, ok in checks if not ok]
