@@ -10,6 +10,9 @@ readings, team picture, readings, the worm shows (and round again from the team 
       team name and a Pico that has been heard gets team-name and team-picture (from the lab guide's
       docs/shows/teams/), first in its playlist; the box lists who gets them and who is left out, and why.
       Sending again just replaces them. Teams with no show (or a name that doesn't match one) are left out.
+- [ ] CAUTION for the logo release below: ota.carry_config keeps EVERY config line of the board's old
+      main.py, so each bin keeps its "BOOT_MLK_MS = 0" and a new default of 1500 reaches no bin. Turn it on
+      by the bins' settings (settings.json, Screen) instead, or make the release say which defaults change.
 - [ ] A release for the Maker Lab Kids flash (projects/worm-bin/main.py BOOT_MLK_MS 0 → 1500, now the
       logo itself, one frame held 1.5 s, not the old text card); then Update the Bins' code. Until then
       bins go straight from the school's logo to the readings. The team shows don't need the release.
@@ -41,6 +44,8 @@ release A (694fc6b) runs on 39 of 40 bins.
       backed up to ~/bench-backups/bin55-2026-12-15 (holds wifi.json, not in git), the release's 33 files
       (package.json, not boot.py) put on with its settings carried by ota.carry_files on the computer,
       fingerprints checked, ota.json current 275a033. Came up, joined WormHole, burrow0 took its pushes.
+      Then over Wi-Fi it took e92afe6 (the release assigned to it), and the human's 2f2adf9 release:
+      fetched 16 files, settings carried, confirmed after its minute (on 2f2adf9 since 2026-12-15).
       Bin 62 can be done the same way if it is ever plugged in.
 - [ ] Release B, from fdeb6a6 ("Release B: the worm bin runs its library compiled..."): bin 67 first
       (it should come up and say "up to date"), then every bin. Burrows pass compiled files on from
