@@ -103,10 +103,12 @@ class FlashTest(unittest.TestCase):
         remotes = [c[5] for c in pushed]
         self.assertEqual(remotes[-5:], [":wifi.json", ":bin.json", ":name.txt", ":settings.base.json", ":ota.json"])
         # the fleet's build settings ride along: moisture straight on GP26, no mic / light / ADC board / lux,
-        # and the BME280s left "fitted" so one shows up the moment it is plugged in
+        # and the bins' one BME280 (0x77, "out") left "fitted" so it shows up the moment it is plugged in;
+        # the inside one (0x76) is not built, so it is not fitted (else every bin reports it failing)
         st = self.fleet["settings"]
         self.assertEqual((st["MOIST_PIN"], st["MIC_PIN"], st["LIGHT_PIN"]), (26, None, None))
-        self.assertFalse(any("BME280" in p for p in st["NOT_FITTED"]))
+        self.assertNotIn("BME280 out (0x77)", st["NOT_FITTED"])
+        self.assertIn("BME280 in (0x76)", st["NOT_FITTED"])
         self.assertIn(":lib/picolab.py", remotes)
         self.assertTrue(any("wipe.py" in " ".join(c) for c in rn.calls))
 
