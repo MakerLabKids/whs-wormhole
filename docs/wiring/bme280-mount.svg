@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" font-family="Fredoka, 'Nunito Sans', Arial, Helvetica, sans-serif" role="img" aria-label="Mounting the Adafruit BME280 under the worm bin lid: an M2.5 screw borrowed from the fan goes down through the screen stand and the lid, then the board, back flat against the lid with its sensor side and header pins facing down, then one nut; four jumpers on VIN, GND, SCK and SDI loop down and back up through the lid's wire port to the Pico">
   <rect width="1600" height="900" fill="#ffffff"/>
-  <text x="40" y="40" font-size="14" font-weight="800" fill="#c8102e" letter-spacing="2.5">ASSEMBLY · BME280 AIR SENSOR</text>
-  <text x="40" y="84" font-size="40" font-weight="700" fill="#1b2f5e">Mount the air sensor <tspan fill="#5fae3a">under the lid</tspan></text>
+  <text x="40" y="40" font-size="14" font-weight="800" fill="#c8102e" letter-spacing="2.5">ASSEMBLY</text>
+  <text x="40" y="84" font-size="40" font-weight="700" fill="#1b2f5e">BME280 Air Sensor <tspan fill="#5fae3a">· mount it under the lid</tspan></text>
   <text x="40" y="114" font-size="18" fill="#5b6475">It hangs on the screen stand's screw, sensor side down; the wires loop back up through the wire port.</text>
   <rect x="40" y="270" width="970" height="590" rx="16" fill="#f6f1e7"/>
   <text x="62" y="840" font-size="15" font-weight="800" fill="#7a5038" letter-spacing="2">INSIDE THE BIN ↓</text>

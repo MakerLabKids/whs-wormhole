@@ -355,7 +355,7 @@ projects["distance-vl53l1x"] = () => diagram(
   [1, 2, 36, 38], () => bodyI2C("VL53L1X", "0x29", C.orange), i2cLegend("VIN"));
 
 projects["bme280"] = () => diagram(
-  "bme280 wiring", "BME280 temp / humidity / pressure + OLED on the shared I2C bus",
+  "BME280 Air Sensor", "Wiring: temperature / humidity / pressure + OLED on the shared I2C bus",
   [1, 2, 36, 38], () => bodyI2C("BME280", "0x76 / 0x77", C.green), i2cLegend("VCC"));
 
 projects["light-lux"] = () => diagram(

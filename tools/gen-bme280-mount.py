@@ -18,8 +18,8 @@ NAVY, RED = '#1b2f5e', '#c8102e'
 def head(title_tail, sub, aria):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" font-family="Fredoka, 'Nunito Sans', Arial, Helvetica, sans-serif" role="img" aria-label="{aria}">
   <rect width="1600" height="900" fill="#ffffff"/>
-  <text x="40" y="40" font-size="14" font-weight="800" fill="{RED}" letter-spacing="2.5">ASSEMBLY · BME280 AIR SENSOR</text>
-  <text x="40" y="84" font-size="40" font-weight="700" fill="{NAVY}">Mount the air sensor <tspan fill="#5fae3a">{title_tail}</tspan></text>
+  <text x="40" y="40" font-size="14" font-weight="800" fill="{RED}" letter-spacing="2.5">ASSEMBLY</text>
+  <text x="40" y="84" font-size="40" font-weight="700" fill="{NAVY}">BME280 Air Sensor <tspan fill="#5fae3a">· {title_tail}</tspan></text>
   <text x="40" y="114" font-size="18" fill="#5b6475">{sub}</text>
   <rect x="40" y="270" width="970" height="590" rx="16" fill="#f6f1e7"/>
   <text x="62" y="840" font-size="15" font-weight="800" fill="#7a5038" letter-spacing="2">INSIDE THE BIN ↓</text>
@@ -186,7 +186,7 @@ def jumpers_and_wires_callouts(dx, dy):
 # ---------------------------------------------------------------- A: the screen stand's screw
 def slide_a():
     dy = -31                      # board straight under the lid: its top at y 270
-    s = head('under the lid',
+    s = head('mount it under the lid',
              "It hangs on the screen stand's screw, sensor side down; the wires loop back up through the wire port.",
              "Mounting the Adafruit BME280 under the worm bin lid: an M2.5 screw borrowed from the fan goes down through the screen stand and the lid, "
              "then the board, back flat against the lid with its sensor side and header pins facing down, then one nut; "
@@ -244,7 +244,7 @@ def fan_top(cx, cy):
 def slide_b():
     dx, dy = 138, 60              # screw at x 470; board top at the fan's underside, y 361
     sx = 332 + dx
-    s = head('on a fan corner',
+    s = head('mount it on a fan corner',
              "It hangs from one of the fan's corner screws, swung out past the fan, sensor side down.",
              "Mounting the Adafruit BME280 on a fan corner: one of the fan's M2.5 corner screws goes down through the lid and the fan, "
              "then the board, swung out past the fan so it covers none of the blades, then the fan's nut; "
