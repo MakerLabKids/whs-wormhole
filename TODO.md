@@ -43,8 +43,7 @@ release A (694fc6b) runs on 39 of 40 bins.
       ~/bench-backups/bin50-2026-12-15). Every bin still on a9:41:f1 strands at its next restart until it
       runs 0.2.14: release it BEFORE restarting bins for anything else. The stranded ones cannot fetch it
       (no Wi-Fi): each needs USB (delete ap.txt) or a9:41:f1 taking joins again.
-- [x] Release 2f2adf9 (picolab 0.2.13) went out 2026-12-15 (the human, from the website).
-- [ ] (was) Release 2f2adf9 (picolab 0.2.13): a join takes an address from the network it lands on (a bin kept its
+- [x] Release 2f2adf9 (picolab 0.2.13), out 2026-12-15 from the website: a join takes an address from the network it lands on (a bin kept its
       old subnet after a restart onto the other access point: the slow bins). Bin 67 first. Then a restart
       of any bin should be heard within a minute.
 - [ ] Bin 62 runs aaaa330 (its updater does not know compiled files): 694fc6b on its own first, then the newest.
