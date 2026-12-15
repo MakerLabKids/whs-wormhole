@@ -10,10 +10,14 @@ sibling; the demo reports humidity as n/a).
 
 | BME280 pin | Pico |
 | ---------- | ---- |
-| VIN / VCC | 3V3 (pin 36) |
+| VIN | 3V3 (pin 36) |
 | GND | GND (any GND pin, e.g. 38) |
-| SDA | GP0 (pin 1) |
-| SCL | GP1 (pin 2) |
+| SDI (SDA) | GP0 (pin 1) |
+| SCK (SCL) | GP1 (pin 2) |
+
+Those are the Adafruit board's labels: VIN, 3Vo, GND, SCK, SDO, SDI, CS (O and I are letters:
+serial data out / in). Leave 3Vo, SDO and CS empty. 3Vo is an output: power always goes into
+VIN, even at 3.3 V.
 
 I2C address `0x76` or `0x77` (the demo finds either automatically).
 

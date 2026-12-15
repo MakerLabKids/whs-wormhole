@@ -306,14 +306,15 @@ function diagram(title, sub, usedPins, bodyFn, legend) {
 }
 
 // I2C body: OLED + sensor share SDA/SCL and the rails
-function bodyI2C(title, addr, accent) {
+// pwr: the power pin as printed on the board (Adafruit BME280 / VL53 boards say VIN)
+function bodyI2C(title, addr, accent, pwr = "VCC") {
   const x = DEV_X, y = 258, w = DEV_W, h = 96;
   let s = deviceBox(x, y, w, h, title, addr, accent);
   const p = {
     VCC: { x, y: y + 40 }, GND: { x, y: y + 56 },
     SDA: { x, y: y + 72 }, SCL: { x, y: y + 88 },
   };
-  s += devPin(x, p.VCC.y, "VCC") + devPin(x, p.GND.y, "GND")
+  s += devPin(x, p.VCC.y, pwr) + devPin(x, p.GND.y, "GND")
     + devPin(x, p.SDA.y, "SDA") + devPin(x, p.SCL.y, "SCL");
   s += tap(RAIL_PWR, OLED_PINS.VCC, W.pwr) + tap(RAIL_GND, OLED_PINS.GND, W.gnd);
   s += tap(RAIL_PWR, p.VCC, W.pwr) + tap(RAIL_GND, p.GND, W.gnd);
@@ -330,7 +331,7 @@ function oledI2C() {
 
 const projects = {};
 const i2cLegend = (pwrName) => [
-  { color: W.pwr, text: `3V3 (pin 36) -> red rail -> each ${pwrName}` },
+  { color: W.pwr, text: pwrName === "VCC" ? "3V3 (pin 36) -> red rail -> each VCC" : `3V3 (pin 36) -> red rail -> OLED VCC + sensor ${pwrName}` },
   { color: W.gnd, text: "GND (pin 38) -> black rail -> each GND" },
   { color: W.sda, text: "SDA: GP0 (pin 1) -> OLED + sensor" },
   { color: W.scl, text: "SCL: GP1 (pin 2) -> OLED + sensor" },
@@ -348,15 +349,15 @@ projects["display"] = () => diagram(
 
 projects["distance-station"] = () => diagram(
   "distance-station wiring", "VL53L0X laser distance + OLED on the shared I2C bus",
-  [1, 2, 36, 38], () => bodyI2C("VL53L0X", "0x29", C.orange), i2cLegend("VIN"));
+  [1, 2, 36, 38], () => bodyI2C("VL53L0X", "0x29", C.orange, "VIN"), i2cLegend("VIN"));
 
 projects["distance-vl53l1x"] = () => diagram(
   "distance-vl53l1x wiring", "VL53L1X long-range distance + OLED on the shared I2C bus",
-  [1, 2, 36, 38], () => bodyI2C("VL53L1X", "0x29", C.orange), i2cLegend("VIN"));
+  [1, 2, 36, 38], () => bodyI2C("VL53L1X", "0x29", C.orange, "VIN"), i2cLegend("VIN"));
 
 projects["bme280"] = () => diagram(
   "BME280 Air Sensor", "Wiring: temperature / humidity / pressure + OLED on the shared I2C bus",
-  [1, 2, 36, 38], () => bodyI2C("BME280", "0x76 / 0x77", C.green), i2cLegend("VCC"));
+  [1, 2, 36, 38], () => bodyI2C("BME280", "0x76 / 0x77", C.green, "VIN"), i2cLegend("VIN"));
 
 projects["light-lux"] = () => diagram(
   "light-lux wiring", "BH1750 lux sensor + OLED on the shared I2C bus",
@@ -531,7 +532,7 @@ projects["bme280-multi"] = () => diagram(
       let d = deviceBox(x, y, w, h, title, addr, C.green);
       const p = { VCC: { x, y: y + 40 }, GND: { x, y: y + 56 },
                   SDA: { x, y: y + 72 }, SCL: { x, y: y + 88 } };
-      d += devPin(x, p.VCC.y, "VCC") + devPin(x, p.GND.y, "GND")
+      d += devPin(x, p.VCC.y, "VIN") + devPin(x, p.GND.y, "GND")
         + devPin(x, p.SDA.y, "SDA") + devPin(x, p.SCL.y, "SCL");
       d += text(x + w + 8, y + 50, note, { size: 10.5, color: C.orange, bold: true });
       return { d, p };
@@ -838,7 +839,7 @@ projects["worm-bin-build"] = () => {
   // --- the I2C parts: OLED, distance, and (later) the BME280
   const oled = i2cBox(92, "OLED screen", "", C.blue, "VCC");
   const tof = i2cBox(196, "VL53L0X distance", "", C.orange, "VIN");
-  const bme = i2cBox(300, "BME280 air sensor", "", C.green, "VCC", true);
+  const bme = i2cBox(300, "BME280 air sensor", "", C.green, "VIN", true);
   s += oled.d + tag(92, "SOME BINS", C.blue) + tof.d + tag(196, "EVERY BIN", C.orange);
   for (const b of [oled, tof]) s += tap(RAIL_PWR, b.p.VCC, W.pwr) + tap(RAIL_GND, b.p.GND, W.gnd);
   const sdaX = CH;  s += bus(1, [oled.p.SDA, tof.p.SDA], W.sda);
