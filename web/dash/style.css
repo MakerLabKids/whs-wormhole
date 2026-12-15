@@ -408,6 +408,14 @@ textarea { width: 100%; min-height: 120px; }
 .clstable input.cls-bin { font-size: 18px; font-weight: bold; max-width: 110px; }
 .clstable input.cls-tbin { max-width: 110px; }
 .clsok { color: #4E7F1F; font-weight: bold; }
+.clssearch { margin: 8px 0 12px; }
+.clssearch label { font-weight: bold; margin-right: 8px; }
+.clssearch input { width: min(520px, 100%); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 15px; }
+ul.clshits { list-style: none; padding: 0; margin: 4px 0; max-height: 320px; overflow-y: auto; }
+ul.clshits li { margin: 2px 0; }
+.clshit { width: 100%; text-align: left; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; font: inherit; color: inherit; }
+.clshit:hover, .clshit:focus-visible { border-color: #4E7F1F; background: #EEF5E4; }
+.clstable tr.clsfound td { background: #FFF4C2; }
 .clswait { color: #B2561A; }
 .clsfree span { display: inline-block; min-width: 34px; text-align: center; padding: 3px 8px; margin: 2px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); font-weight: bold; }
 .calonepick { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }

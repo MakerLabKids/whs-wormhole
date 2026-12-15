@@ -2478,20 +2478,108 @@
     return rows;
   }
   function classesTab(body, every) {
+    var GROUPS = 6;     /* a class has six groups: each class shows 1-6 (and any higher one it has), the missing ones as empty rows */
     var J = null, busy = false, sel = { teacher: '', period: '' };
     try { sel = JSON.parse(localStorage.getItem('dash.class') || '') || sel; } catch (x) { }
-    body.innerHTML = '<h3>Classes: which team has which Pico</h3><div class="toolbar" id="clsbar"></div><div id="clsmsg"></div><div id="clsrows"></div><div id="clsfree"></div>';
+    body.innerHTML = '<h3>Classes: which team has which Pico</h3><div class="toolbar" id="clsbar"></div>' +
+      '<div class="clssearch"><label for="clsq">find a team</label><input id="clsq" type="search" autocomplete="off" spellcheck="false" placeholder="a team name (close is fine), /a regex/, or a group number">' +
+      '<div id="clshits"></div></div><div id="clsmsg"></div><div id="clsrows"></div><div id="clsfree"></div>';
     function say(text, bad) { $('#clsmsg', body).innerHTML = text ? '<div class="notice' + (bad ? ' err' : ' info') + '">' + esc(text) + '</div>' : ''; }
     function post(payload, done) {
       if (busy) return; busy = true;
-      api('/api/admin/classes', { method: 'POST', body: payload }).then(function (j) { busy = false; J = j; say(''); draw(true); if (done) done(j); })
+      api('/api/admin/classes', { method: 'POST', body: payload }).then(function (j) { busy = false; J = j; say(''); draw(true); drawSearch(); if (done) done(j); })
         .catch(function (e) { busy = false; say(e.message, true); });
     }
     function teachers() { var t = {}; J.rows.forEach(function (r) { t[r.teacher] = 1; }); return Object.keys(t).sort(); }
     function periods(teacher) { var p = {}; J.rows.forEach(function (r) { if (r.teacher === teacher) p[r.period] = 1; }); return Object.keys(p).map(Number).sort(function (a, b) { return a - b; }); }
     function shown() { return J.rows.filter(function (r) { return r.teacher === sel.teacher && String(r.period) === String(sel.period); }); }
+    /* the saved groups of this class, with groups 1-6 it does not have yet as empty rows (saved once something is typed in them) */
+    function withEmpty(rows) {
+      var by = {}, n = GROUPS, out = [];
+      rows.forEach(function (r) { by[r.grp] = r; if (r.grp > n) n = r.grp; });
+      for (var g = 1; g <= n; g++) if (by[g]) out.push(by[g]); else if (g <= GROUPS) out.push({ grp: g, tbin: null, team: '', bin: null, empty: true });
+      return out;
+    }
     /* what the Pico itself says, against the row */
+    /* search every class at once: a team name (forgiving: case, spaces and punctuation ignored, letters may be
+       missing or swapped), /a regex/flags, or a number (that group in every class; also a Pico or teacher's bin number) */
+    function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function editDist(a, b, cap) {            /* Levenshtein with adjacent swaps, given up past cap */
+      if (Math.abs(a.length - b.length) > cap) return cap + 1;
+      var prev2 = null, prev = [], cur, i, j;
+      for (j = 0; j <= b.length; j++) prev.push(j);
+      for (i = 1; i <= a.length; i++) {
+        cur = [i]; var low = i;
+        for (j = 1; j <= b.length; j++) {
+          var c = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+          if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c = Math.min(c, prev2[j - 2] + 1);
+          cur.push(c); if (c < low) low = c;
+        }
+        if (low > cap) return cap + 1;
+        prev2 = prev; prev = cur;
+      }
+      return prev[b.length];
+    }
+    /* how well q fits a team name: 0 best, -1 no match */
+    function fuzzy(q, name) {
+      var n = norm(name), k = norm(q);
+      if (!k || !n) return -1;
+      if (n === k) return 0;
+      if (n.indexOf(k) === 0) return 1;
+      if (n.indexOf(k) > 0) return 2;
+      var words = String(name).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      if (words.some(function (w) { return w.indexOf(k) === 0; })) return 2;
+      var cap = k.length < 4 ? 0 : k.length < 7 ? 1 : 2, best = cap + 1;
+      words.concat([n]).forEach(function (w) { best = Math.min(best, editDist(k, w, cap)); });
+      for (var st = 0; st + k.length - cap <= n.length && best > 0; st++)        /* a typo inside a longer name: any stretch of it */
+        for (var len = k.length - cap; len <= k.length + cap; len++) if (len > 0 && st + len <= n.length) best = Math.min(best, editDist(k, n.slice(st, st + len), cap));
+      if (best <= cap) return 3 + best;
+      var i = 0; for (var c = 0; c < n.length && i < k.length; c++) if (n[c] === k[i]) i++;   /* the letters in order: "wrmwz" finds Worm Wizards */
+      return i === k.length && k.length >= 3 ? 6 : -1;
+    }
+    function search(q) {
+      q = String(q || '').trim();
+      if (!q) return { hits: [] };
+      var m = /^\/(.+)\/([a-z]*)$/.exec(q), re = null;
+      if (m) { try { re = new RegExp(m[1], m[2] ? m[2].replace(/[gy]/g, '') : 'i');   /* no flags: case ignored; any flags: as given */ } catch (e) { return { hits: [], bad: 'That regular expression does not work: ' + e.message }; } }
+      var num = /^\d+$/.test(q) ? Number(q) : null, hits = [];
+      J.rows.forEach(function (r) {
+        var why = null, score = 9;
+        if (re) { if (re.test(r.team || '')) { why = 'name'; score = 0; } }
+        else if (num !== null) {
+          if (r.grp === num) { why = 'group ' + num; score = 0; }
+          else if (r.bin === num) { why = 'Pico ' + num; score = 1; }
+          else if (r.tbin === num) { why = 'teacher\'s bin ' + num; score = 2; }
+        }
+        if (!why && !re) { var f = fuzzy(q, r.team); if (f >= 0) { why = f <= 2 ? 'name' : 'name, near'; score = f; } }
+        if (why) hits.push({ r: r, why: why, score: score });
+      });
+      hits.sort(function (a, b) { return a.score - b.score || (a.r.teacher < b.r.teacher ? -1 : a.r.teacher > b.r.teacher ? 1 : 0) || a.r.period - b.r.period || a.r.grp - b.r.grp; });
+      return { hits: hits };
+    }
+    function drawSearch() {
+      var inp = $('#clsq', body); if (!inp) return;
+      var res = search(inp.value), box = $('#clshits', body);
+      if (!inp.value.trim()) { box.innerHTML = ''; return; }
+      if (res.bad) { box.innerHTML = '<div class="notice err">' + esc(res.bad) + '</div>'; return; }
+      box.innerHTML = !res.hits.length ? '<p class="muted">Nothing matches “' + esc(inp.value.trim()) + '”.</p>'
+        : '<p class="muted">' + res.hits.length + ' match' + (res.hits.length === 1 ? '' : 'es') + ': click one to go to its class.</p><ul class="clshits">' +
+          res.hits.slice(0, 60).map(function (h, i) {
+            var r = h.r;
+            return '<li><button type="button" class="clshit" data-i="' + i + '"><b>' + esc(r.team || '(no team name)') + '</b> · ' + esc(r.teacher) + ' · period ' + r.period + ' · group ' + r.grp +
+              ' · ' + (r.bin == null ? '<span class="clswait">no Pico</span>' : 'Pico ' + esc(r.bin)) + (h.why !== 'name' ? ' <span class="muted">(' + esc(h.why) + ')</span>' : '') + '</button></li>';
+          }).join('') + '</ul>';
+      Array.prototype.forEach.call(box.querySelectorAll('.clshit'), function (b) {
+        b.onclick = function () {
+          var r = res.hits[Number(b.dataset.i)].r;
+          sel = { teacher: r.teacher, period: r.period }; say(''); draw(true);
+          var tr = body.querySelector('#clsf tr[data-grp="' + r.grp + '"]');
+          if (tr) { tr.classList.add('clsfound'); tr.scrollIntoView({ block: 'center' }); $('.cls-bin', tr).focus(); }
+        };
+      });
+    }
     function status(r) {
+      if (r.empty) return '<span class="muted">not saved yet</span>';
       if (r.bin == null) return '<span class="muted">no Pico yet</span>';
       var p = J.picos[r.bin];
       if (!p) return '<span class="clswait">Pico ' + esc(r.bin) + ' has not been heard: is that the number on its lid?</span>';
@@ -2530,7 +2618,8 @@
               if (p == null) return;
               if (!/^\d+$/.test(p.trim())) { tell('The period is a number, like 3.', { title: 'That is not a period' }); return; }
               sel = { teacher: t.trim(), period: Number(p) };
-              post({ action: 'save', rows: [{ teacher: sel.teacher, period: sel.period, grp: 1, team: '', bin: null }] });
+              var six = []; for (var g = 1; g <= GROUPS; g++) six.push({ teacher: sel.teacher, period: sel.period, grp: g, team: '', bin: null });
+              post({ action: 'save', rows: six });
             });
           });
         };
@@ -2549,17 +2638,17 @@
           };
           rd.readAsText(file); this.value = '';
         };
-        var rows = shown();
+        var rows = withEmpty(shown());
         $('#clsrows', body).innerHTML = !J.rows.length
           ? '<div class="empty">No classes yet. Import a list (CSV), or add a class.</div>'
           : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th></th></tr></thead><tbody>' +
             rows.map(function (r) {
-              return '<tr data-grp="' + r.grp + '"><td>' + r.grp + '</td>' +
+              return '<tr data-grp="' + r.grp + '"' + (r.empty ? ' data-empty="1"' : '') + '><td>' + r.grp + '</td>' +
                 '<td><input class="cls-tbin" type="number" min="0" max="9999" value="' + esc(r.tbin == null ? '' : r.tbin) + '" aria-label="teacher\'s bin number, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-team" type="text" maxlength="32" value="' + esc(r.team || '') + '" aria-label="team name, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-bin" type="number" min="2" max="99" list="clsfreelist" value="' + esc(r.bin == null ? '' : r.bin) + '" aria-label="Pico number, group ' + r.grp + '"></td>' +
                 '<td class="cls-status">' + status(r) + '</td>' +
-                '<td><button class="btn ghost sm cls-del" type="button" title="remove this group">remove</button></td></tr>';
+                '<td>' + (r.empty ? '' : '<button class="btn ghost sm cls-del" type="button" title="remove this group">remove</button>') + '</td></tr>';
             }).join('') + '</tbody></table></div><datalist id="clsfreelist"></datalist>' +
             '<p><button class="btn g" type="submit">Save this class</button> <button class="btn ghost" type="button" id="clsgrp">add a group</button> ' +
             '<span class="muted">Saving sends each team\'s name to its Pico; the Pico keeps its number, its hotspot name and its PIN.</span></p></form>';
@@ -2567,8 +2656,9 @@
           $('#clsf', body).onsubmit = function (ev) {
             ev.preventDefault();
             var out = Array.prototype.map.call(body.querySelectorAll('#clsf tbody tr'), function (tr) {
-              return { teacher: sel.teacher, period: Number(sel.period), grp: Number(tr.dataset.grp), tbin: $('.cls-tbin', tr).value.trim(), team: $('.cls-team', tr).value, bin: $('.cls-bin', tr).value.trim() };
-            });
+              return { teacher: sel.teacher, period: Number(sel.period), grp: Number(tr.dataset.grp), tbin: $('.cls-tbin', tr).value.trim(), team: $('.cls-team', tr).value, bin: $('.cls-bin', tr).value.trim(), empty: !!tr.dataset.empty };
+            }).filter(function (o) { return !o.empty || o.tbin || o.team.trim() || o.bin; })   /* an empty row left empty stays unsaved */
+              .map(function (o) { delete o.empty; return o; });
             if (out.length) post({ action: 'save', rows: out }, function () { say('Saved ' + sel.teacher + ', period ' + sel.period + '.'); });
           };
           $('#clsgrp', body).onclick = function () {
@@ -2598,7 +2688,11 @@
     }
     every(10000, function () {
       if (busy) return;
-      api('/api/admin/classes').then(function (j) { var first = !J; J = j; draw(first); }).catch(function (e) { say(e.message, true); });
+      api('/api/admin/classes').then(function (j) {
+        var first = !J, was = J && JSON.stringify(J.rows); J = j; draw(first);
+        if (first) $('#clsq', body).oninput = drawSearch;
+        if (first || was !== JSON.stringify(j.rows)) drawSearch();
+      }).catch(function (e) { say(e.message, true); });
     });
   }
 
