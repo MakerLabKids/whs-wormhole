@@ -48,7 +48,7 @@ release A (694fc6b) runs on 39 of 40 bins.
       of any bin should be heard within a minute.
 - [ ] Bin 62 runs aaaa330 (its updater does not know compiled files): 694fc6b on its own first, then the newest.
 - [x] Bin 77 was still on 7235aa1 (0.2.3, flashed Dec 1, never updated). 2026-12-15 updated over USB to b35b100 (backup ~/bench-backups/bin77-2026-12-15); joined via 84:d2:0b, burrow0 took it, 521 buffered rows drained. settings.base.json: NOT_FITTED + "BME280 in (0x76)" and BOOT_MLK_MS 1500 -> MLK flash, "all parts OK". No class row for Pico 77 yet, so no team show.
-- [ ] Every bin (46/46 on /api/now) shows "BME280 in (0x76)" failing: each has one BME280, at 0x77. settings.base.json (Dec 1 flasher) can not be changed over Wi-Fi; fix each over USB as bin 77, or a release that adds it. fleet.json now has both settings for future flashes. Done over USB: 77, 57, 42 (2026-12-15).
+- [ ] Every bin (46/46 on /api/now) shows "BME280 in (0x76)" failing: each has one BME280, at 0x77. settings.base.json (Dec 1 flasher) can not be changed over Wi-Fi; fix each over USB as bin 77, or a release that adds it. fleet.json now has both settings for future flashes. Done over USB: 77, 57, 42, 78 (2026-12-15; 78: no BME280 on the bus, only 0x29 + 0x3c).
 - [x] Bin 55 was the same (aaaa330, refused e92afe6). 2026-12-15 updated over USB to 275a033: every file
       backed up to ~/bench-backups/bin55-2026-12-15 (holds wifi.json, not in git), the release's 33 files
       (package.json, not boot.py) put on with its settings carried by ota.carry_files on the computer,
