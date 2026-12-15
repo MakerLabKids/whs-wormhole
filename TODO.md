@@ -37,6 +37,11 @@ release A (694fc6b) runs on 39 of 40 bins.
       old subnet after a restart onto the other access point: the slow bins). Bin 67 first. Then a restart
       of any bin should be heard within a minute.
 - [ ] Bin 62 runs aaaa330 (its updater does not know compiled files): 694fc6b on its own first, then the newest.
+- [x] Bin 55 was the same (aaaa330, refused e92afe6). 2026-12-15 updated over USB to 275a033: every file
+      backed up to ~/bench-backups/bin55-2026-12-15 (holds wifi.json, not in git), the release's 33 files
+      (package.json, not boot.py) put on with its settings carried by ota.carry_files on the computer,
+      fingerprints checked, ota.json current 275a033. Came up, joined WormHole, burrow0 took its pushes.
+      Bin 62 can be done the same way if it is ever plugged in.
 - [ ] Release B, from fdeb6a6 ("Release B: the worm bin runs its library compiled..."): bin 67 first
       (it should come up and say "up to date"), then every bin. Burrows pass compiled files on from
       99e3c31; bins behind a Burrow on older code just wait for it.
