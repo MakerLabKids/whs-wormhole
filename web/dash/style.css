@@ -503,3 +503,17 @@ dialog.wormbox .wb-text p { margin: 0 0 10px; line-height: 1.45; }
 dialog.wormbox input[type=text] { width: 100%; box-sizing: border-box; margin: 2px 0 6px; }
 dialog.wormbox .wb-actions { display: flex; flex-direction: row-reverse; gap: 10px; margin-top: 12px; }
 dialog.wormbox .wb-actions .btn { min-width: 110px; }
+
+/* feeding and weighing: the bin page's card and the Classes page's quick form (app.js careHTML/careForm) */
+.carecard h3 { margin: 0 0 8px; }
+.caresum { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 10px; }
+.caresum .k { display: block; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
+.caresum .v { font-size: 18px; font-weight: bold; }
+.caresum .v small { font-weight: normal; font-size: 13px; }
+.careform { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin: 6px 0 12px; }
+.careform label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; }
+.careform input, .careform select { font-size: 14px; }
+.careform .cf-msg.bad { color: var(--alarm); }
+.caretable td, .caretable th { padding: 4px 10px; text-align: left; }
+.clscare { font-size: 13px; line-height: 1.3; }
+.clscare .careform { margin: 6px 0 0; }

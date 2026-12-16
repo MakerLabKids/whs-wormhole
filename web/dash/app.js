@@ -1151,6 +1151,71 @@
   var SERIES_COLORS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'];
   function seriesColor(i) { return getComputedStyle(document.documentElement).getPropertyValue(SERIES_COLORS[i % SERIES_COLORS.length]).trim() || '#2E7DBC'; }
 
+  /* ---- feeding and weighing (/api/care): the bin page's card and the Classes page's quick form ---- */
+  var FOODS = ['banana peel', 'coffee grounds', 'apple scraps', 'lettuce', 'carrot peels', 'crushed eggshells', 'shredded paper', 'melon rind'];
+  function todayLocal() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayShort(day) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || ''); if (!m) return day || ''; return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  function grams(g) { return g >= 1000 ? (g / 1000).toFixed(g >= 10000 ? 1 : 2) + ' kg' : Math.round(g * 10) / 10 + ' g'; }
+  function mayCare(bn) { var me = S.me; return !!(me && !S.local && (me.role === 'teacher' || me.role === 'admin' || (me.role === 'team' && me.team && me.team.bin === bn))); }
+  function careForm(id, last) {
+    var food = last && last.food || '';
+    return '<form class="careform" id="' + id + '">' +
+      '<label>day <input type="date" name="day" value="' + todayLocal() + '" max="' + todayLocal() + '" required></label>' +
+      '<label>what <select name="kind"><option value="feed">feeding</option><option value="weigh">bin weight</option></select></label>' +
+      '<label class="cf-food">food <input type="text" name="food" list="' + id + '-foods" maxlength="40" value="' + esc(food) + '" placeholder="banana peel"></label>' +
+      '<datalist id="' + id + '-foods">' + FOODS.map(function (f) { return '<option value="' + esc(f) + '">'; }).join('') + '</datalist>' +
+      '<label>grams <input type="number" name="grams" min="0.1" step="0.1" max="100000" required value="' + (last && last.grams ? esc(last.grams) : '') + '" style="width:6em"></label>' +
+      '<label class="cf-note">note <input type="text" name="note" maxlength="120" placeholder="optional"></label>' +
+      '<button type="submit" class="btn sm">Log it</button> <span class="cf-msg muted"></span></form>';
+  }
+  /* wire a careForm: the kind switches the food box off for a weighing; posts; then(log) */
+  function wireForm(form, bn, then) {
+    var kind = form.elements.kind, food = form.querySelector('.cf-food');
+    kind.onchange = function () { food.hidden = kind.value !== 'feed'; form.elements.food.required = kind.value === 'feed'; };
+    kind.onchange();
+    form.onsubmit = function (ev) {
+      ev.preventDefault();
+      var f = form.elements, msg = form.querySelector('.cf-msg');
+      msg.textContent = 'saving…';
+      api('/api/care', { method: 'POST', body: { bin: bn, kind: f.kind.value, day: f.day.value, food: f.food.value, grams: Number(f.grams.value), note: f.note.value } })
+        .then(function (j) { msg.textContent = 'logged ✓'; then(j.log || [], j); })
+        .catch(function (e) { msg.textContent = (e.body && e.body.error) || e.message; msg.className = 'cf-msg bad'; });
+    };
+  }
+  function careHTML(log, o) {
+    var feeds = log.filter(function (x) { return x.kind === 'feed'; }), weighs = log.filter(function (x) { return x.kind === 'weigh'; });
+    var lf = feeds[0], lw = weighs[0], pw = weighs[1];
+    var since = new Date(Date.now() - 30 * 86400000), sinceDay = since.getFullYear() + '-' + ('0' + (since.getMonth() + 1)).slice(-2) + '-' + ('0' + since.getDate()).slice(-2);
+    var month = feeds.filter(function (x) { return x.day >= sinceDay; }).reduce(function (a, x) { return a + (x.grams || 0); }, 0);
+    var h = '<h3>Feeding and weight</h3><div class="caresum">' +
+      '<div><span class="k">last fed</span><span class="v">' + (lf ? esc(dayShort(lf.day)) + ' · ' + esc(lf.food || '') + ' · ' + grams(lf.grams) : '<span class="muted">not logged yet</span>') + '</span></div>' +
+      '<div><span class="k">fed in the last 30 days</span><span class="v">' + (month ? grams(month) : '–') + '</span></div>' +
+      '<div><span class="k">bin weight</span><span class="v">' + (lw ? grams(lw.grams) + ' <small>(' + esc(dayShort(lw.day)) + ')</small>' +
+        (pw ? ' <small class="muted">' + (lw.grams >= pw.grams ? '+' : '−') + grams(Math.abs(lw.grams - pw.grams)) + ' since ' + esc(dayShort(pw.day)) + '</small>' : '') : '<span class="muted">not weighed yet</span>') + '</span></div></div>';
+    if (o.canLog) h += careForm('careform-' + o.bin, lf);
+    else if (!o.me) h += '<p class="muted">Sign in to log a feeding or a weighing.</p>';
+    if (log.length) {
+      var staff = o.me && (o.me.role === 'teacher' || o.me.role === 'admin');
+      h += '<div class="tablewrap"><table class="caretable"><thead><tr><th>day</th><th>what</th><th>grams</th><th>note</th><th>logged by</th><th></th></tr></thead><tbody>' +
+        log.map(function (x) {
+          var mine = staff || (o.me && o.me.team && x.by_team === o.me.team.id);
+          return '<tr><td>' + esc(dayShort(x.day)) + '</td><td>' + (x.kind === 'weigh' ? '<b>bin weight</b>' : esc(x.food || 'fed')) + '</td><td>' + grams(x.grams) + '</td>' +
+            '<td>' + esc(x.note || '') + '</td><td class="muted">' + esc(x.by_name || '') + '</td>' +
+            '<td>' + (mine ? '<button type="button" class="btn sm ghost" data-care-del="' + x.id + '">delete</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    return h;
+  }
+  function wireCare(root, bn, then) {
+    var form = root.querySelector('.careform'); if (form) wireForm(form, bn, then);
+    Array.prototype.forEach.call(root.querySelectorAll('[data-care-del]'), function (b) {
+      b.onclick = function () {
+        if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'delete it?'; b.classList.remove('ghost'); return; }   // a second click deletes: no confirm box
+        api('/api/care', { method: 'POST', body: { action: 'delete', id: Number(b.dataset.careDel) } }).then(function (j) { then(j.log || []); })
+          .catch(function (e) { tell((e.body && e.body.error) || e.message, { warn: true }); });
+      };
+    });
+  }
+
   function viewBin(main, r) {
     var uid = r.uid, e = S.bins[uid], charts = [];      // [{ch, ms, card}]
     /* the live range: readings from the 1 Hz watch stream (and the 60 s pushes) kept for the
@@ -1207,6 +1272,7 @@
     var watchbar = el('div', 'card watchbar'); main.appendChild(watchbar);
     var msgcard = el('div', 'card msgcard'); main.appendChild(msgcard); drawMessages();
     var showcard = el('div', 'card showcard'); main.appendChild(showcard); drawShows();
+    var carecard = el('div', 'card carecard'); main.appendChild(carecard); carecard.hidden = true;
     var ranges = el('div', 'ranges'); main.appendChild(ranges);
     var lastLive = 0;
     var out = el('div', 'charts'); main.appendChild(out);
@@ -1305,6 +1371,22 @@
           'a start and/or end time, or a number of showings (blank: forever); "at power-on" slots show when the board starts.',
         failText: 'Could not read the messages for this bin.'
       });
+    }
+    /* feeding and weighing (/api/care): the log for anyone to read; a teacher, or the bin's own team, logs */
+    var careBin = null, careLog = null;
+    function drawCare() {
+      if (S.local) return;
+      var e0 = S.bins[uid], bn = e0 ? binNoOf(e0) : (roster && roster.bin);
+      if (bn == null) return;
+      if (careBin !== bn) {
+        careBin = bn;
+        api('/api/care?bin=' + encodeURIComponent(bn)).then(function (j) { careLog = j.log || []; drawCare(); }).catch(function () { careLog = []; drawCare(); });
+        return;
+      }
+      if (!careLog) return;
+      carecard.hidden = false;
+      carecard.innerHTML = careHTML(careLog, { bin: bn, canLog: mayCare(bn), me: S.me });
+      wireCare(carecard, bn, function (log) { careLog = log; drawCare(); });
     }
     /* shows for the bin's screen (Surface only, signed in, the same people as messages): shows.js */
     function drawShows() {
@@ -1480,9 +1562,9 @@
       charts.push({ ch: ch, ms: ms, card: card, unit: unit });
     }
 
-    drawHead(); drawWatch(); loadCode();
+    drawHead(); drawWatch(); loadCode(); drawCare();
     var codeTick = setInterval(loadCode, 60000);
-    if (!e) api('/api/bins').then(function (b) { roster = b && b[uid]; drawHead(); }).catch(function () { });
+    if (!e) api('/api/bins').then(function (b) { roster = b && b[uid]; drawHead(); drawCare(); }).catch(function () { });
     load();
     startPolling(); startSSE();
     S.rowListeners.push(function (row) {
@@ -1495,7 +1577,7 @@
       }
     });
     var watchTick = setInterval(function () { if (S.watch[uid]) showInfo(); }, 1000);
-    return { onNow: drawHead, onProjector: onProjector, onSSE: function () { showInfo(); if (curRange === 'live' && !charts.length) drawLive(); },
+    return { onNow: function () { drawHead(); drawCare(); }, onProjector: onProjector, onSSE: function () { showInfo(); if (curRange === 'live' && !charts.length) drawLive(); },
       destroy: function () { clearInterval(watchTick); clearInterval(codeTick); if (reelPlayer) reelPlayer.destroy(); setWatch(uid, false); destroyCharts(); } };
   }
 
@@ -2520,7 +2602,37 @@
     try { sel = JSON.parse(localStorage.getItem('dash.class') || '') || sel; } catch (x) { }
     body.innerHTML = '<h3>Classes: which team has which Pico</h3><div class="toolbar" id="clsbar"></div>' +
       '<div class="clssearch"><label for="clsq">find a team</label><input id="clsq" type="search" autocomplete="off" spellcheck="false" placeholder="a team name (close is fine), /a regex/, or a group number">' +
-      '<div id="clshits"></div></div><div id="clsmsg"></div><div id="clsrows"></div><div id="clsfree"></div>';
+      '<div id="clshits"></div></div><div id="clsmsg"></div><div id="clsrows"></div><div id="clscare" class="clscare"></div><div id="clsfree"></div>';
+    /* feeding and weighing, per group: the latest of each (/api/care), and a quick form under the table */
+    var careLatest = {}, careOpen = null;
+    function loadCareLatest() { api('/api/care').then(function (j) { careLatest = j.latest || {}; drawCareCells(); }).catch(function () { }); }
+    function careCell(r) {
+      if (r.bin == null) return '<span class="muted">needs a Pico</span>';
+      var c = careLatest[r.bin] || {}, f = c.feed, w = c.weigh;
+      return '<div class="clscare">' + (f ? 'fed ' + esc(dayShort(f.day)) + ' · ' + esc(f.food || '') + ' · ' + grams(f.grams) : '<span class="muted">not fed yet</span>') +
+        '<br>' + (w ? 'weighs ' + grams(w.grams) + ' <span class="muted">(' + esc(dayShort(w.day)) + ')</span>' : '<span class="muted">not weighed yet</span>') +
+        ' <button type="button" class="btn sm ghost cls-care" data-bin="' + r.bin + '">log</button></div>';
+    }
+    function drawCareCells() {
+      var by = {}; shown().forEach(function (r) { by[r.grp] = r; });
+      Array.prototype.forEach.call(body.querySelectorAll('#clsf tbody tr'), function (tr) { var r = by[tr.dataset.grp], td = $('.cls-care-td', tr); if (r && td) td.innerHTML = careCell(r); });
+      Array.prototype.forEach.call(body.querySelectorAll('.cls-care'), function (b) { b.onclick = function () { careOpen = Number(b.dataset.bin); drawCarePanel(); }; });
+      drawCarePanel();
+    }
+    function drawCarePanel() {
+      var box = $('#clscare', body), r = careOpen != null && shown().filter(function (x) { return x.bin === careOpen; })[0];
+      if (!r) { box.innerHTML = ''; return; }
+      var last = (careLatest[r.bin] || {}).feed;
+      box.innerHTML = '<div class="card"><b>Log for group ' + r.grp + (r.team ? ' · ' + esc(r.team) : '') + ' (Pico ' + r.bin + ')</b> ' +
+        '<a href="#" id="clscareclose" class="muted">close</a>' + careForm('clscareform', last) + '</div>';
+      $('#clscareclose', body).onclick = function (ev) { ev.preventDefault(); careOpen = null; drawCarePanel(); };
+      wireForm($('#clscareform', body), r.bin, function (log, j) {
+        var f = log.filter(function (x) { return x.kind === 'feed'; })[0], w = log.filter(function (x) { return x.kind === 'weigh'; })[0];
+        careLatest[r.bin] = { feed: f, weigh: w };
+        var keep = careOpen; drawCareCells(); careOpen = keep;
+        say('Logged for ' + (r.team || 'Pico ' + r.bin) + '.');
+      });
+    }
     function say(text, bad) { $('#clsmsg', body).innerHTML = text ? '<div class="notice' + (bad ? ' err' : ' info') + '">' + esc(text) + '</div>' : ''; }
     function post(payload, done) {
       if (busy) return; busy = true;
@@ -2678,17 +2790,18 @@
         var rows = withEmpty(shown());
         $('#clsrows', body).innerHTML = !J.rows.length
           ? '<div class="empty">No classes yet. Import a list (CSV), or add a class.</div>'
-          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th></th></tr></thead><tbody>' +
+          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th>feeding and weight</th><th></th></tr></thead><tbody>' +
             rows.map(function (r) {
               return '<tr data-grp="' + r.grp + '"' + (r.empty ? ' data-empty="1"' : '') + '><td>' + r.grp + '</td>' +
                 '<td><input class="cls-tbin" type="number" min="0" max="9999" value="' + esc(r.tbin == null ? '' : r.tbin) + '" aria-label="teacher\'s bin number, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-team" type="text" maxlength="32" value="' + esc(r.team || '') + '" aria-label="team name, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-bin" type="number" min="2" max="99" list="clsfreelist" value="' + esc(r.bin == null ? '' : r.bin) + '" aria-label="Pico number, group ' + r.grp + '"></td>' +
-                '<td class="cls-status">' + status(r) + '</td>' +
+                '<td class="cls-status">' + status(r) + '</td><td class="cls-care-td">' + (r.empty ? '' : careCell(r)) + '</td>' +
                 '<td>' + (r.empty ? '' : '<button class="btn ghost sm cls-del" type="button" title="remove this group">remove</button>') + '</td></tr>';
             }).join('') + '</tbody></table></div><datalist id="clsfreelist"></datalist>' +
             '<p><button class="btn g" type="submit">Save this class</button> <button class="btn ghost" type="button" id="clsgrp">add a group</button> ' +
             '<span class="muted">Saving sends each team\'s name to its Pico; the Pico keeps its number, its hotspot name and its PIN.</span></p></form>';
+        drawCareCells(); loadCareLatest();             // the feeding column: wired now, the latest numbers when they come
         if ($('#clsf', body)) {
           $('#clsf', body).onsubmit = function (ev) {
             ev.preventDefault();
