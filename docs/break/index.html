@@ -59,9 +59,10 @@
   .mono { font-family: 'Courier New', monospace; font-size: 9.5pt; }
   .tree { font-family: 'Courier New', monospace; font-size: 9pt; line-height: 1.35; background: var(--light); border-radius: 8px;
           padding: 8px 10px; white-space: pre; }
-  .cover { background: linear-gradient(180deg, #1B3A5C 0%, #24507C 36%, #FFFFFF 36%); }
-  .cover h1 { color: #FFF; font-size: 40pt; margin-top: 0.25in; }
-  .cover .sub { color: #CFE3F5; font-size: 15pt; margin-bottom: 0.2in; }
+  .cover { background: #FFF; border-top: 0.22in solid var(--navy); }
+  .cover::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0.07in; background: linear-gradient(90deg, var(--green) 0 33%, var(--orange) 33% 66%, var(--yellow) 66%); }
+  .cover h1 { color: var(--navy); font-size: 40pt; margin-top: 0.15in; }
+  .cover .sub { color: var(--gray); font-size: 15pt; margin-bottom: 0.2in; }
   .cover .worm { font-size: 60pt; line-height: 1; }
   .toc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 0.15in; }
   .toc .card { background: #FFF; }
@@ -76,12 +77,12 @@
 
 <!-- 1 COVER -->
 <section class="page cover">
-  <div class="kicker" style="color:#FFD08A">Woodstock High · Vermiculture PBL · Maker Lab Kids</div>
+  <div class="kicker">Woodstock High · Vermiculture PBL · Maker Lab Kids</div>
   <h1>Your Worm Bin<br>Over the Break</h1>
   <div class="sub">The worms keep working. The sensors keep reading. Here is what you can do from home.</div>
   <div class="row" style="align-items:center">
     <div class="worm">🪱</div>
-    <div class="qrbox" style="background:#FFF; flex:none">
+    <div class="qrbox" style="flex:none">
       <img class="qr" src="img/qr-break.svg" alt="QR code: this guide online">
       <div><b>This guide online</b>with working links<br><code>makerlabkids.github.io/<br>whs-wormhole/break</code></div>
     </div>
