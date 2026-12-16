@@ -11,14 +11,18 @@ const UID = '1ae80a1c8ef28818';
 let id = 3;
 const log = { 40: [
   { id: 2, bin: 40, kind: 'weigh', day: '2026-12-09', grams: 1790, by_name: 'Soil Keepers', by_team: 7 },
-  { id: 1, bin: 40, kind: 'feed', day: '2026-12-08', food: 'coffee grounds', grams: 30, by_name: 'Mrs. B (teacher)', by_team: 2 }] };
+  { id: 1, bin: 40, kind: 'feed', day: '2026-12-08', food: 'coffee grounds', grams: 30, by_name: 'Mrs. B (teacher)', by_team: 2 },
+  { id: 0, bin: 40, kind: 'condition', day: '2026-12-07', stars: 4, rater: 'kids', note: 'lively', by_name: 'Ana (Soil Keepers)', by_team: 7 }] };
 const posts = [];
+let role = 'teacher';
+const vis = (rows) => (role === 'team' ? rows.filter((r) => !(r.kind === 'condition' && r.rater === 'teacher')) : rows);   // as the website: a team never gets the teacher's
 const sorted = (b) => (log[b] || []).sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : y.id - x.id));
-const latest = () => { const o = {}; for (const b of Object.keys(log)) for (const r of sorted(b)) { o[b] = o[b] || {}; if (!o[b][r.kind]) o[b][r.kind] = r; } return o; };
+const latest = () => { const o = {}; for (const b of Object.keys(log)) for (const r of vis(sorted(b))) { const k = r.kind === 'condition' ? r.rater : r.kind; o[b] = o[b] || {}; if (!o[b][k]) o[b][k] = r; } return o; };
 const srv = http.createServer((q, s) => {
   const u = new URL(q.url, 'http://x');
   const json = (o, code = 200) => { s.writeHead(code, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
-  if (u.pathname === '/api/me') return json({ ok: true, role: 'teacher', team: { id: 2, name: 'Mrs. B' }, first_name: 'Mrs. B' });
+  if (u.pathname === '/api/me') return json(role === 'team' ? { ok: true, role: 'team', team: { id: 7, name: 'Soil Keepers', bin: 40 }, first_name: 'Ana' }
+    : { ok: true, role: 'teacher', team: { id: 2, name: 'Mrs. B' }, first_name: 'Mrs. B' });
   if (u.pathname === '/api/now') return json({ ts: T(), edges: {}, stats: null, classes: { 40: { team: 'Soil Keepers', period: 1, group: 1, tbin: 1, cls: 'Mrs. Burkhalter' } },
     bins: { [UID]: { ts: T() - 30, clk: 'ntp', edge: 'burrow0', room: 0, name: 'Bin 40', team: 'Soil Keepers', period: 1, bin: 40, d: { code: '2d4c1b4' } } } });
   if (u.pathname === '/api/public/shows') return json({ ok: true, files: [] });
@@ -26,12 +30,13 @@ const srv = http.createServer((q, s) => {
     let body = ''; q.on('data', (c) => { body += c; });
     q.on('end', () => {
       const b = JSON.parse(body); posts.push(b);
-      if (b.action === 'delete') { for (const k of Object.keys(log)) log[k] = log[k].filter((r) => r.id !== b.id); return json({ ok: true, log: sorted(40) }); }
-      (log[b.bin] = log[b.bin] || []).push({ id: id++, bin: b.bin, kind: b.kind, day: b.day, food: b.food || null, grams: b.grams, note: b.note || null, by_name: 'Mrs. B (teacher)', by_team: 2 });
-      json({ ok: true, log: sorted(b.bin) });
+      if (b.action === 'delete') { for (const k of Object.keys(log)) log[k] = log[k].filter((r) => r.id !== b.id); return json({ ok: true, log: vis(sorted(40)) }); }
+      (log[b.bin] = log[b.bin] || []).push({ id: id++, bin: b.bin, kind: b.kind, day: b.day, food: b.food || null, grams: b.grams || null, stars: b.stars || null,
+        rater: b.kind === 'condition' ? (role === 'team' ? 'kids' : 'teacher') : null, note: b.note || null, by_name: role === 'team' ? 'Ana (Soil Keepers)' : 'Mrs. B (teacher)', by_team: role === 'team' ? 7 : 2 });
+      json({ ok: true, log: vis(sorted(b.bin)) });
     }); return;
   }
-  if (u.pathname === '/api/care') return u.searchParams.get('bin') ? json({ ok: true, log: sorted(u.searchParams.get('bin')) }) : json({ ok: true, latest: latest() });
+  if (u.pathname === '/api/care') return u.searchParams.get('bin') ? json({ ok: true, log: vis(sorted(u.searchParams.get('bin'))) }) : json({ ok: true, latest: latest() });
   if (u.pathname === '/api/admin/classes') return json({ ok: true, now: T(), rows: [
     { teacher: 'Mrs. Burkhalter', period: 1, grp: 1, tbin: 1, team: 'Soil Keepers', bin: 40 },
     { teacher: 'Mrs. Burkhalter', period: 1, grp: 2, tbin: 2, team: 'Los Worms', bin: 31 },
@@ -62,7 +67,8 @@ ok('the form starts on today, with the last food and amount filled in', (await p
 await page.fill('.careform [name=food]', 'banana peel'); await page.fill('.careform [name=grams]', '52.5'); await page.fill('.careform [name=note]', 'chopped');
 await page.click('.careform button[type=submit]');
 await page.waitForFunction(() => /banana peel/.test(document.querySelector('.caresum').textContent));
-ok('logging a feeding sends the bin, day, food, grams and note', JSON.stringify(posts[0]) === JSON.stringify({ bin: 40, kind: 'feed', day: new Date().toLocaleDateString('en-CA'), food: 'banana peel', grams: 52.5, note: 'chopped' }), JSON.stringify(posts[0]));
+const norm = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+ok('logging a feeding sends the bin, day, food, grams and note', norm(posts[0]) === norm({ bin: 40, kind: 'feed', day: new Date().toLocaleDateString('en-CA'), food: 'banana peel', grams: 52.5, note: 'chopped' }), JSON.stringify(posts[0]));
 sum = await txt('.caresum');
 ok('and the card shows it at once', /last fed\s*.* · banana peel · 52.5 g/.test(sum), sum);
 await page.selectOption('.careform [name=kind]', 'weigh');
@@ -71,21 +77,30 @@ await page.fill('.careform [name=grams]', '1830'); await page.click('.careform b
 await page.waitForFunction(() => /1.83 kg/.test(document.querySelector('.caresum').textContent));
 sum = await txt('.caresum');
 ok('a weighing: the new weight and the change since the last one', /bin weight\s*1.83 kg .*\+40 g since Dec 9/.test(sum), sum);
-ok('the history lists every entry, newest first', (await page.$$('.caretable tbody tr')).length === 4);
+ok('the history lists every entry, newest first', (await page.$$('.caretable tbody tr')).length === 5);
+// worm condition, as a teacher: their own row (clickable) and the kids' (read-only)
+ok('a teacher sees a teacher row and the kids\' row', /teacher.*not rated yet.*only teachers see this one/.test(await txt('.cond')) && /kids.*Dec 7 · lively/.test(await txt('.cond')), await txt('.cond'));
+ok('the kids\' stars are not clickable for the teacher', (await page.$$('.cond .condrow:nth-of-type(2) button.star')).length === 0 && (await page.$$('.cond .condrow:nth-of-type(2) .star.on')).length === 4);
+await page.fill('.cond textarea', 'too wet: add paper');
+await page.click('.cond .condrow:first-of-type button.star[data-stars="2"]');
+await page.waitForFunction(() => document.querySelectorAll('.cond .condrow:first-of-type .star.on').length === 2);
+ok('clicking the 2nd star logs 2 stars with the note', posts[posts.length - 1].kind === 'condition' && posts[posts.length - 1].stars === 2 && posts[posts.length - 1].note === 'too wet: add paper', JSON.stringify(posts[posts.length - 1]));
+await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/care-stars.png'), clip: { x: 0, y: 560, width: 1280, height: 260 } });
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/care-bin.png'), fullPage: false });
-const del = page.locator('.caretable [data-care-del]').first();
+const del = page.locator('.caretable tbody tr', { hasText: 'banana peel' }).locator('[data-care-del]');
+const nPosts = posts.length, nRows = (await page.$$('.caretable tbody tr')).length;
 await del.click();
-ok('delete asks once more on the button itself (no confirm box)', (await del.textContent()) === 'delete it?' && posts.length === 2);
+ok('delete asks once more on the button itself (no confirm box)', (await del.textContent()) === 'delete it?' && posts.length === nPosts);
 await del.click();
-await page.waitForFunction(() => document.querySelectorAll('.caretable tbody tr').length === 3);
-ok('the second click deletes it', posts[2] && posts[2].action === 'delete');
+await page.waitForFunction((n) => document.querySelectorAll('.caretable tbody tr').length === n - 1, nRows);
+ok('the second click deletes it', posts[posts.length - 1].action === 'delete');
 
 // ---- the Classes page ----
 await page.goto(W + '/admin/classes');
 await page.waitForSelector('.cls-care-td .clscare', { timeout: 15000 });
 await page.waitForFunction(() => /fed/.test(document.querySelector('tr[data-grp="1"] .cls-care-td').textContent));
 const c1 = await txt('tr[data-grp="1"] .cls-care-td'), c2 = await txt('tr[data-grp="2"] .cls-care-td'), c3 = await txt('tr[data-grp="3"] .cls-care-td');
-ok('each group: when it was last fed, with what, and its weight', /fed .* · coffee grounds · 30 g weighs 1.79 kg/.test(c1) || /fed .* · banana peel · 52.5 g/.test(c1), c1);
+ok('each group: when it was last fed, with what, and its weight', /fed .* · coffee grounds · 30 g\s*weighs 1.83 kg/.test(c1), c1);
 ok('a group not fed yet says so', /not fed yet.*not weighed yet/.test(c2), c2);
 ok('a group with no Pico: it needs one first', /needs a Pico/.test(c3), c3);
 await page.click('tr[data-grp="2"] .cls-care');
@@ -96,6 +111,26 @@ await page.click('#clscareform button[type=submit]');
 await page.waitForFunction(() => /apple scraps/.test(document.querySelector('tr[data-grp="2"] .cls-care-td').textContent));
 ok('logging there sends Pico 31 and updates its row at once', posts[posts.length - 1].bin === 31 && /fed .* · apple scraps · 25 g/.test(await txt('tr[data-grp="2"] .cls-care-td')), JSON.stringify(posts[posts.length - 1]));
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/care-classes.png'), fullPage: true });
+// the class page's stars: the teacher's own; hover tells their note and the kids'
+const cell = page.locator('tr[data-grp="1"] .clscond');
+ok('the class page shows the teacher\'s stars for each group', (await page.$$('tr[data-grp="1"] .clscond .star.on')).length === 2);
+await cell.hover(); await page.waitForTimeout(600);
+const tipText = (await page.evaluate(() => { const t = [...document.querySelectorAll('body > div')].find((d) => /Worm condition/.test(d.textContent) && d.offsetParent !== null); return t ? t.textContent : ''; })).replace(/\s+/g, ' ');
+ok('hovering shows their note and the kids\' stars and note', /Yours: ★★☆☆☆ .*too wet: add paper/.test(tipText) && /The kids: ★★★★☆ .*lively/.test(tipText), tipText);
+await page.click('tr[data-grp="2"] .clscond button.star[data-stars="5"]');
+await page.waitForFunction(() => document.querySelectorAll('tr[data-grp="2"] .clscond .star.on').length === 5);
+ok('a star click on the class page logs for that group\'s Pico', posts[posts.length - 1].bin === 31 && posts[posts.length - 1].stars === 5);
+
+// as the bin's own team: only the kids' row, clickable; never the teacher's rating
+role = 'team';
+await page.goto(W + '/bin/' + UID);
+await page.waitForSelector('.cond .condrow', { timeout: 15000 });
+const condT = await txt('.cond');
+ok('the team sees only the kids\' row, and it is theirs to click', !/teacher|too wet/.test(condT) && (await page.$$('.cond button.star')).length === 5, condT);
+ok('nor the teacher\'s ratings in the history', !/too wet|teacher<\/small>/.test(await page.innerHTML('.caretable')));
+await page.click('.cond button.star[data-stars="5"]');
+await page.waitForFunction(() => document.querySelectorAll('.cond .star.on').length === 5);
+ok('their click logs a kids\' rating', posts[posts.length - 1].stars === 5 && log[40].some((r) => r.rater === 'kids' && r.stars === 5));
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await browser.close(); srv.close();
 console.log(fails ? fails + ' FAILED' : 'feeding and weighing OK');

@@ -1157,27 +1157,45 @@
   function dayShort(day) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || ''); if (!m) return day || ''; return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
   function grams(g) { return g >= 1000 ? (g / 1000).toFixed(g >= 10000 ? 1 : 2) + ' kg' : Math.round(g * 10) / 10 + ' g'; }
   function mayCare(bn) { var me = S.me; return !!(me && !S.local && (me.role === 'teacher' || me.role === 'admin' || (me.role === 'team' && me.team && me.team.bin === bn))); }
+  /* five stars: white with a gold outline, the chosen ones gold. clickable: buttons that log a rating */
+  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5L2.6 9.4l6.5-.8z"/></svg>';
+  function starsHTML(n, clickable, label) {
+    var h = '';
+    for (var k = 1; k <= 5; k++) {
+      h += clickable ? '<button type="button" class="star' + (k <= n ? ' on' : '') + '" data-stars="' + k + '" aria-label="' + k + ' star' + (k > 1 ? 's' : '') + (label ? ', ' + esc(label) : '') + '" aria-pressed="' + (k === n) + '">' + STAR + '</button>'
+        : '<span class="star' + (k <= n ? ' on' : '') + '">' + STAR + '</span>';
+    }
+    return '<span class="stars' + (clickable ? ' pick' : '') + '" role="' + (clickable ? 'group' : 'img') + '" aria-label="' + (n ? n + ' of 5 stars' : 'not rated') + (label ? ' (' + esc(label) + ')' : '') + '">' + h + '</span>';
+  }
+  function starsText(n) { return n ? '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n) : 'not rated'; }
   function careForm(id, last) {
     var food = last && last.food || '';
     return '<form class="careform" id="' + id + '">' +
       '<label>day <input type="date" name="day" value="' + todayLocal() + '" max="' + todayLocal() + '" required></label>' +
-      '<label>what <select name="kind"><option value="feed">feeding</option><option value="weigh">bin weight</option></select></label>' +
+      '<label>what <select name="kind"><option value="feed">feeding</option><option value="weigh">bin weight</option><option value="condition">worm condition</option></select></label>' +
+      '<label class="cf-stars" hidden>stars <select name="stars"><option value="5">★★★★★ 5</option><option value="4">★★★★☆ 4</option><option value="3" selected>★★★☆☆ 3</option><option value="2">★★☆☆☆ 2</option><option value="1">★☆☆☆☆ 1</option></select></label>' +
       '<label class="cf-food">food <input type="text" name="food" list="' + id + '-foods" maxlength="40" value="' + esc(food) + '" placeholder="banana peel"></label>' +
       '<datalist id="' + id + '-foods">' + FOODS.map(function (f) { return '<option value="' + esc(f) + '">'; }).join('') + '</datalist>' +
-      '<label>grams <input type="number" name="grams" min="0.1" step="0.1" max="100000" required value="' + (last && last.grams ? esc(last.grams) : '') + '" style="width:6em"></label>' +
+      '<label class="cf-grams">grams <input type="number" name="grams" min="0.1" step="0.1" max="100000" required value="' + (last && last.grams ? esc(last.grams) : '') + '" style="width:6em"></label>' +
       '<label class="cf-note">note <input type="text" name="note" maxlength="120" placeholder="optional"></label>' +
       '<button type="submit" class="btn sm">Log it</button> <span class="cf-msg muted"></span></form>';
   }
   /* wire a careForm: the kind switches the food box off for a weighing; posts; then(log) */
   function wireForm(form, bn, then) {
-    var kind = form.elements.kind, food = form.querySelector('.cf-food');
-    kind.onchange = function () { food.hidden = kind.value !== 'feed'; form.elements.food.required = kind.value === 'feed'; };
+    var kind = form.elements.kind, food = form.querySelector('.cf-food'), st = form.querySelector('.cf-stars'), gr = form.querySelector('.cf-grams');
+    kind.onchange = function () {
+      var k = kind.value;
+      food.hidden = k !== 'feed'; form.elements.food.required = k === 'feed';
+      st.hidden = k !== 'condition'; gr.hidden = k === 'condition'; form.elements.grams.required = k !== 'condition';
+    };
     kind.onchange();
     form.onsubmit = function (ev) {
       ev.preventDefault();
       var f = form.elements, msg = form.querySelector('.cf-msg');
       msg.textContent = 'saving…';
-      api('/api/care', { method: 'POST', body: { bin: bn, kind: f.kind.value, day: f.day.value, food: f.food.value, grams: Number(f.grams.value), note: f.note.value } })
+      var body = { bin: bn, kind: f.kind.value, day: f.day.value, note: f.note.value };
+      if (body.kind === 'condition') body.stars = Number(f.stars.value); else { body.grams = Number(f.grams.value); if (body.kind === 'feed') body.food = f.food.value; }
+      api('/api/care', { method: 'POST', body: body })
         .then(function (j) { msg.textContent = 'logged ✓'; then(j.log || [], j); })
         .catch(function (e) { msg.textContent = (e.body && e.body.error) || e.message; msg.className = 'cf-msg bad'; });
     };
@@ -1187,11 +1205,24 @@
     var lf = feeds[0], lw = weighs[0], pw = weighs[1];
     var since = new Date(Date.now() - 30 * 86400000), sinceDay = since.getFullYear() + '-' + ('0' + (since.getMonth() + 1)).slice(-2) + '-' + ('0' + since.getDate()).slice(-2);
     var month = feeds.filter(function (x) { return x.day >= sinceDay; }).reduce(function (a, x) { return a + (x.grams || 0); }, 0);
-    var h = '<h3>Feeding and weight</h3><div class="caresum">' +
+    var h = '<h3>Worm care: feeding, weight and condition</h3><div class="caresum">' +
       '<div><span class="k">last fed</span><span class="v">' + (lf ? esc(dayShort(lf.day)) + ' · ' + esc(lf.food || '') + ' · ' + grams(lf.grams) : '<span class="muted">not logged yet</span>') + '</span></div>' +
       '<div><span class="k">fed in the last 30 days</span><span class="v">' + (month ? grams(month) : '–') + '</span></div>' +
       '<div><span class="k">bin weight</span><span class="v">' + (lw ? grams(lw.grams) + ' <small>(' + esc(dayShort(lw.day)) + ')</small>' +
         (pw ? ' <small class="muted">' + (lw.grams >= pw.grams ? '+' : '−') + grams(Math.abs(lw.grams - pw.grams)) + ' since ' + esc(dayShort(pw.day)) + '</small>' : '') : '<span class="muted">not weighed yet</span>') + '</span></div></div>';
+    /* worm condition: the kids' rating and (teachers only: the website never sends it to a team) the teacher's */
+    var conds = log.filter(function (x) { return x.kind === 'condition'; });
+    var kids = conds.filter(function (x) { return x.rater === 'kids'; })[0], tch = conds.filter(function (x) { return x.rater === 'teacher'; })[0];
+    var staff0 = o.me && (o.me.role === 'teacher' || o.me.role === 'admin');
+    var row = function (who, r, mine, hint) {
+      return '<div class="condrow"><span class="k">' + who + '</span>' + starsHTML(r ? r.stars : 0, mine, who) +
+        '<span class="condnote">' + (r ? esc(dayShort(r.day)) + (r.note ? ' · ' + esc(r.note) : '') : '<span class="muted">not rated yet</span>') + '</span>' +
+        (hint ? ' <small class="muted">' + hint + '</small>' : '') + '</div>';
+    };
+    h += '<div class="cond"><h4>Worm condition</h4>' +
+      (staff0 ? row('teacher', tch, o.canLog, 'only teachers see this one') + row('kids', kids, false) : row('kids', kids, o.canLog)) +
+      (o.canLog ? '<label class="condnotebox">note <span class="muted">(goes with the stars you click)</span><textarea id="condnote-' + o.bin + '" maxlength="120" rows="2" placeholder="lively? too wet? mites? smell?"></textarea></label>' : '') +
+      '</div>';
     if (o.canLog) h += careForm('careform-' + o.bin, lf);
     else if (!o.me) h += '<p class="muted">Sign in to log a feeding or a weighing.</p>';
     if (log.length) {
@@ -1199,14 +1230,25 @@
       h += '<div class="tablewrap"><table class="caretable"><thead><tr><th>day</th><th>what</th><th>grams</th><th>note</th><th>logged by</th><th></th></tr></thead><tbody>' +
         log.map(function (x) {
           var mine = staff || (o.me && o.me.team && x.by_team === o.me.team.id);
-          return '<tr><td>' + esc(dayShort(x.day)) + '</td><td>' + (x.kind === 'weigh' ? '<b>bin weight</b>' : esc(x.food || 'fed')) + '</td><td>' + grams(x.grams) + '</td>' +
+          var what = x.kind === 'weigh' ? '<b>bin weight</b>' : x.kind === 'condition' ? '<b>condition</b> ' + starsHTML(x.stars, false) + (x.rater === 'teacher' ? ' <small class="muted">teacher</small>' : '') : esc(x.food || 'fed');
+          return '<tr><td>' + esc(dayShort(x.day)) + '</td><td>' + what + '</td><td>' + (x.grams ? grams(x.grams) : '') + '</td>' +
             '<td>' + esc(x.note || '') + '</td><td class="muted">' + esc(x.by_name || '') + '</td>' +
             '<td>' + (mine ? '<button type="button" class="btn sm ghost" data-care-del="' + x.id + '">delete</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     }
     return h;
   }
+  function rateStars(bn, stars, note) {
+    return api('/api/care', { method: 'POST', body: { bin: bn, kind: 'condition', day: todayLocal(), stars: stars, note: note || '' } });
+  }
   function wireCare(root, bn, then) {
     var form = root.querySelector('.careform'); if (form) wireForm(form, bn, then);
+    Array.prototype.forEach.call(root.querySelectorAll('.cond .stars.pick .star'), function (b) {
+      b.onclick = function () {
+        var note = root.querySelector('#condnote-' + bn);
+        rateStars(bn, Number(b.dataset.stars), note && note.value).then(function (j) { then(j.log || []); })
+          .catch(function (e) { tell((e.body && e.body.error) || e.message, { warn: true }); });
+      };
+    });
     Array.prototype.forEach.call(root.querySelectorAll('[data-care-del]'), function (b) {
       b.onclick = function () {
         if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'delete it?'; b.classList.remove('ghost'); return; }   // a second click deletes: no confirm box
@@ -2608,8 +2650,11 @@
     function loadCareLatest() { api('/api/care').then(function (j) { careLatest = j.latest || {}; drawCareCells(); }).catch(function () { }); }
     function careCell(r) {
       if (r.bin == null) return '<span class="muted">needs a Pico</span>';
-      var c = careLatest[r.bin] || {}, f = c.feed, w = c.weigh;
-      return '<div class="clscare">' + (f ? 'fed ' + esc(dayShort(f.day)) + ' · ' + esc(f.food || '') + ' · ' + grams(f.grams) : '<span class="muted">not fed yet</span>') +
+      var c = careLatest[r.bin] || {}, f = c.feed, w = c.weigh, tc = c.teacher, kc = c.kids;
+      var tip = 'Yours: ' + (tc ? starsText(tc.stars) + ' (' + dayShort(tc.day) + ')' + (tc.note ? ' ' + tc.note : '') : 'not rated yet') +
+        '\nThe kids: ' + (kc ? starsText(kc.stars) + ' (' + dayShort(kc.day) + ')' + (kc.note ? ' ' + kc.note : '') : 'not rated yet');
+      return '<div class="clscare"><span class="clscond" data-tip-title="Worm condition" data-tip="' + esc(tip) + '" data-tip-foot="Click a star to rate; the kids never see your rating.">' +
+        starsHTML(tc ? tc.stars : 0, true, 'your rating, group ' + r.grp) + '</span><br>' + (f ? 'fed ' + esc(dayShort(f.day)) + ' · ' + esc(f.food || '') + ' · ' + grams(f.grams) : '<span class="muted">not fed yet</span>') +
         '<br>' + (w ? 'weighs ' + grams(w.grams) + ' <span class="muted">(' + esc(dayShort(w.day)) + ')</span>' : '<span class="muted">not weighed yet</span>') +
         ' <button type="button" class="btn sm ghost cls-care" data-bin="' + r.bin + '">log</button></div>';
     }
@@ -2617,6 +2662,12 @@
       var by = {}; shown().forEach(function (r) { by[r.grp] = r; });
       Array.prototype.forEach.call(body.querySelectorAll('#clsf tbody tr'), function (tr) { var r = by[tr.dataset.grp], td = $('.cls-care-td', tr); if (r && td) td.innerHTML = careCell(r); });
       Array.prototype.forEach.call(body.querySelectorAll('.cls-care'), function (b) { b.onclick = function () { careOpen = Number(b.dataset.bin); drawCarePanel(); }; });
+      Array.prototype.forEach.call(body.querySelectorAll('.clscond .star'), function (b) {
+        b.onclick = function () {
+          var bin = Number(b.closest('tr').querySelector('.cls-care').dataset.bin);
+          rateStars(bin, Number(b.dataset.stars), '').then(function () { loadCareLatest(); }).catch(function (e) { say((e.body && e.body.error) || e.message, true); });
+        };
+      });
       drawCarePanel();
     }
     function drawCarePanel() {

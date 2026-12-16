@@ -517,3 +517,19 @@ dialog.wormbox .wb-actions .btn { min-width: 110px; }
 .caretable td, .caretable th { padding: 4px 10px; text-align: left; }
 .clscare { font-size: 13px; line-height: 1.3; }
 .clscare .careform { margin: 6px 0 0; }
+/* worm condition: five stars, white with a gold outline; the chosen ones gold */
+.stars { display: inline-flex; gap: 2px; vertical-align: middle; }
+.stars .star { display: inline-block; width: 20px; height: 20px; padding: 0; border: 0; background: none; line-height: 0; }
+.stars.pick .star { width: 26px; height: 26px; cursor: pointer; }
+.stars .star svg { width: 100%; height: 100%; fill: #fff; stroke: #C9971C; stroke-width: 1.6; stroke-linejoin: round; }
+.stars .star.on svg { fill: #F5B301; stroke: #A87A0C; }
+.stars.pick:hover .star svg { fill: #F5B301; stroke: #A87A0C; }
+.stars.pick .star:hover ~ .star svg { fill: #fff; stroke: #C9971C; }
+.stars.pick .star:focus-visible { outline: 2px solid var(--accent, #2b7bb9); border-radius: 4px; }
+.cond { margin: 4px 0 12px; }
+.cond h4 { margin: 6px 0 4px; font-size: 14px; }
+.condrow { display: flex; align-items: center; gap: 12px; margin: 4px 0; flex-wrap: wrap; }
+.condrow .k { width: 5em; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.condnotebox { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); max-width: 520px; margin-top: 6px; }
+.condnotebox textarea { font: inherit; font-size: 14px; }
+.clscond .stars.pick .star { width: 20px; height: 20px; }
