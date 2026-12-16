@@ -61,8 +61,8 @@
           padding: 8px 10px; white-space: pre; }
   .cover { background: #FFF; border-top: 0.22in solid var(--navy); }
   .cover::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0.07in; background: linear-gradient(90deg, var(--green) 0 33%, var(--orange) 33% 66%, var(--yellow) 66%); }
-  .cover h1 { color: var(--navy); font-size: 40pt; margin-top: 0.15in; }
-  .cover .sub { color: var(--gray); font-size: 15pt; margin-bottom: 0.2in; }
+  .cover h1 { color: var(--navy); font-size: 36pt; margin-top: 0.08in; }
+  .cover .sub { color: var(--gray); font-size: 13.5pt; margin-bottom: 0.2in; }
   .cover .worm { font-size: 60pt; line-height: 1; }
   .toc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 0.15in; }
   .toc .card { background: #FFF; }
@@ -77,15 +77,16 @@
 
 <!-- 1 COVER -->
 <section class="page cover">
-  <div class="kicker">Woodstock High · Vermiculture PBL · Maker Lab Kids</div>
-  <h1>Your Worm Bin<br>Over the Break</h1>
-  <div class="sub">The worms keep working. The sensors keep reading. Here is what you can do from home.</div>
-  <div class="row" style="align-items:center">
-    <div class="worm">🪱</div>
-    <div class="qrbox" style="flex:none">
-      <img class="qr" src="img/qr-break.svg" alt="QR code: this guide online">
-      <div><b>This guide online</b>with working links<br><code>makerlabkids.github.io/<br>whs-wormhole/break</code></div>
+  <div class="row" style="align-items:center; justify-content:space-between">
+    <img src="../logo.png" alt="Maker Lab Kids" style="flex:none; width:2.5in">
+    <div class="kicker" style="flex:none; text-align:right">Woodstock High School<br>Vermiculture PBL</div>
+  </div>
+  <div class="row" style="align-items:center; gap:6px; margin-top:0.05in">
+    <div style="flex:none; width:3.85in">
+      <h1>Your Worm Bin<br>Over the Break</h1>
+      <div class="sub" style="margin-bottom:0">The worms keep working. The sensors keep reading. Here is what you can do from home.</div>
     </div>
+    <img src="img/cyberworm.jpg" alt="A cyborg worm with sensors, antennas and tank treads: Better, Stronger, Faster" style="flex:1; min-width:0">
   </div>
   <div class="toc">
     <div class="card"><span class="n">2</span><b>Check on your bin</b><br>Live readings and charts from any phone or computer.</div>
@@ -98,10 +99,16 @@
     <div class="card" style="background:#F1F8E9"><b>You need:</b> a phone or computer with a browser. Nothing to install.
       For page 6: your team's sign-in (ask your teacher before break).</div>
   </div>
-  <div class="row" style="margin-top:0.25in; align-items:center">
-    <img class="shot" src="img/screen-bme.jpg" alt="A bin's screen: air temperature and humidity and air pressure from the BME280, then soil temperature, moisture, distance and the fan" style="flex:1.2; border:none">
-    <div style="flex:1; font-size:12pt; color:var(--navy)"><b>Right now, your bin is doing this:</b> reading the air (its BME280 sensor: temperature, humidity and pressure), the soil and the bedding,
-      showing it on its screen, and sending it to the website every minute, as long as it stays plugged in. Even on Christmas.</div>
+  <div class="row" style="margin-top:0.18in; align-items:center">
+    <img class="shot" src="img/screen-bme.jpg" alt="A bin's screen: air temperature and humidity and air pressure from the BME280, then soil temperature, moisture, distance and the fan" style="flex:none; width:3.1in; border:none">
+    <div style="font-size:11pt; color:var(--navy)"><b>Right now, your bin is doing this:</b> reading the air (its BME280 sensor:
+      temperature, humidity and pressure), the soil and the bedding, showing it on its screen, and sending it to the website every
+      minute, as long as it stays plugged in. Even on Christmas.
+      <div class="qrbox" style="margin-top:8px">
+        <img class="qr" src="img/qr-break.svg" alt="QR code: this guide online">
+        <div><b>This guide online</b>with working links<br><code>makerlabkids.github.io/<br>whs-wormhole/break</code></div>
+      </div>
+    </div>
   </div>
   <div class="foot"><span>Wormhole · whs.makerlabkids.com</span><span>1</span></div>
 </section>
