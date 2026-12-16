@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.15"
+VERSION = "0.2.16"
 
 _i2c = None
 
@@ -540,10 +540,11 @@ class Display:
     if self.oled:
       self._put_card((title, lines, ms), time.ticks_ms())
 
-  def notice(self, title, lines):
+  def notice(self, title, lines, ms=None):
     """Show a card as soon as nothing is playing (now, if the name or the
-    marquee is up; after the current show, card or boot step otherwise)."""
-    self._notice = (title, lines)
+    marquee is up; after the current show, card or step of the power-on
+    sequence otherwise). ms: how long it stays (default CARD_MS)."""
+    self._notice = (title, lines, ms)
     if not self._show and not self._card and self._boot is None and self.oled:
       self._pop_notice(time.ticks_ms())
 
@@ -568,10 +569,12 @@ class Display:
       ("data", ms)                  the readings, live: every show() draws (data before logos)
       ("card", title, lines, ms)    a card like a message's (title "" for none)
       ("show", cls)                 a show, full length
-      ("cards", fn)                 fn() -> [(title, lines)], CARD_MS each (the boot messages)
+      ("cards", fn)                 fn() -> [(title, lines) or (title, lines, ms)], CARD_MS each
+                                    unless it says (the connection card, the teacher's message)
       ("call", fn)                  run fn() and go straight on (the fan's toggle on each screen)
       ("cycle",)                    the end, and straight into what follows a stretch of readings
                                     (a show), not a fresh HOLD_MS of them
+    A notice() that comes in while it plays (CONNECTED) goes up between two steps.
     tick() drives it, so the loop keeps running underneath."""
     self._boot, self._first = list(steps), 1
     self._boot_next(time.ticks_ms())
@@ -580,6 +583,8 @@ class Display:
   def _boot_next(self, now):
     """Start the next boot step; at the end, the cycle."""
     self._boot_data = False
+    if self._boot and not self._first and self._pop_notice(now):
+      return                                    # a notice (CONNECTED) between two steps; the next one after it
     while self._boot:
       step = self._boot.pop(0)
       kind = step[0]
@@ -604,7 +609,7 @@ class Display:
           log("boot cards:", e)
           cards = []
         if cards:
-          self._boot[0:0] = [("card", t, l, self.CARD_MS) for t, l in cards]
+          self._boot[0:0] = [("card", c[0], c[1], (c[2] if len(c) > 2 and c[2] else self.CARD_MS)) for c in cards]
       elif kind == "call":
         try:
           step[1]()
@@ -1221,6 +1226,7 @@ MSG_FILE = "msg.json"
 WHO_FILE = "who.json"      # device id -> {name, at, via}: who is behind each phone/laptop that touched the slots
 MSG_LOG = "msglog.txt"     # the last MSG_LOG_KEEP changes: ts, door, name, slot, what, title
 MSG_LOG_KEEP = 60
+TEACHER_SLOT = 3       # slots 4-5 (index 3, 4) are the teacher's
 MSG_SLOTS = 5          # 1-3 the team's, 4-5 the teacher's (the website enforces who; the PIN opens all)
 MSG_TEAM_SLOTS = 3
 MSG_NAME_MAX = 32
@@ -1467,6 +1473,14 @@ class Messages:
     if s.get("count"):                          # a counted slot keeps its count across a reboot
       self.save(changed=False)
     return s.get("title", ""), list(s.get("lines") or [])
+
+  def teacher_cards(self):
+    """The power-on sequence's message: the teacher's newest live slot (4-5), then any other
+    slot flagged for power-on; each counted as shown."""
+    t = [i for i in range(TEACHER_SLOT, MSG_SLOTS) if self.active(i)]
+    t.sort(key=lambda i: -(self.slots[i].get("at") or 0))
+    pick = t[:1] + [i for i in range(MSG_SLOTS) if i not in t[:1] and self.active(i) and self.slots[i].get("boot")]
+    return [self._shown(i) for i in pick]
 
   def boot_cards(self):
     """The live slots flagged for the power-on sequence, each counted as shown."""

@@ -133,6 +133,20 @@ m2.on_reply({"ok": True}); m2.on_reply(None)
 # the log keeps the last 60 lines only
 for i in range(70): m.handle(req("slot=3&title=n%d&" % i + ME))
 assert len(m.changes(100)) == 60 and m.changes(1)[0]["title"] == "n69"
+# the power-on sequence's message: the teacher's newest live slot, then the power-on flagged ones
+t = picolab.Messages(FakeApp(), PATH)
+t.slots = [{"title": "team", "lines": ["hi"]}, None, None,
+           {"title": "old note", "lines": ["a"], "at": 100}, {"title": "new note", "lines": ["b"], "at": 200}]
+assert t.teacher_cards() == [("new note", ["b"])], t.teacher_cards()
+t.slots[4]["end"] = 150; t.app.ts, t.app.clk = 300, "est"          # the newest has ended: the other one
+assert t.teacher_cards() == [("old note", ["a"])]
+t.slots[3] = None; t.slots[0]["boot"] = True
+assert t.teacher_cards() == [("team", ["hi"])], "no teacher's: a slot flagged for power-on still shows"
+t.slots[0] = None
+assert t.teacher_cards() == []
 for f in (PATH, "who.json", "msglog.txt"):
-    os.remove(f)
+    try:
+        os.remove(f)
+    except OSError:
+        pass
 print("messages OK")

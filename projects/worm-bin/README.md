@@ -85,11 +85,14 @@ to 0 to show the raw reading everywhere.
 
 ## The screen
 
-Power on: WOODSTOCK HIGH SCHOOL (2 s, longer while Wi-Fi joins), the
-wolverine zooming in with the school's name (5 s), "AND..." (1 s), MAKER
-LAB KIDS (2 s), the gear (1 s), then any message flagged "at power-on",
-then one screen built from whatever is reporting. The three card times
-are `BOOT_CARD_MS`, `BOOT_AND_MS` and `BOOT_MLK_MS` in the config block.
+Power on (about 48 s; a step the bin has nothing for is left out): the
+Woodstock High logo (4 s), the team's name show, readings (5 s), CONNECTED
+with the bin's number, team, Burrow and version (8.5 s; "Looking for a
+Burrow" for 2 s if not yet, and CONNECTED between two later steps when it
+comes), readings (5 s), the team's picture show, readings (5 s), the
+teacher's newest message, the Maker Lab Kids logo (1.5 s). The title is
+just "Bin 40" through it. The times are the `START_*` lines in the config
+block; tools/picotest/test_startup.py runs it.
 
 <img src="../../docs/img/oled/startup.svg" width="300" alt="start-up card"> <img src="../../docs/img/oled/data.svg" width="300" alt="a lean bin">
 

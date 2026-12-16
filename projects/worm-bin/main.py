@@ -85,7 +85,7 @@ FAN_HUMID_PCT = 80    # default 80 %
 FAN_EVERY_MIN = 15    # default 15 minutes
 FAN_RUN_S = 60        # default 60 seconds
 FAN_BOOT_DEMO = False # True: flip it with every power-on screen (short bursts: it only twitches)
-FAN_BOOT_S = 10       # power-on test: 2 s on, 2 s off while the first readings are up (BOOT_DATA_MS); 0 = no test
+FAN_BOOT_S = 10       # power-on test: 2 s on, 2 s off from the first readings on, this many seconds; 0 = no test
 # A plain timer instead of the humidity check (for a bin with no BME280, or to test the fan):
 # FAN_ON_S seconds on, FAN_OFF_S seconds off, round and round. FAN_ON_S = 0: use the humidity check.
 FAN_ON_S = 0          # default 0 = no timer
@@ -114,25 +114,26 @@ READ_EVERY_MS = 500   # sensor sweep cadence (default 500 ms)
 # have time to shine a light on a sensor and watch it react.
 PAGE_SEC_LIGHT = 10   # a page with a light sensor (shine a light, watch it move)
 PAGE_SEC_SENSOR = 5   # any other page
-# The screen. Power-on: the wolverine zooms in with the school's name (5 s)
-# while the parts wake up and give their first readings. Then the READINGS,
-# live, for 10 s (soil temperature, moisture, distance and the fan, each with
-# -- if its part has not answered: a team testing as it builds sees its wiring
-# at once), with the fan 2 s on, 2 s off as its test. Then any message flagged
-# for power-on, and the cycle starts with a show. Right after the school's logo, the Maker Lab Kids
-# logo flashes up for 1.5 s (BOOT_MLK_MS). The cards (school, "AND...") are off (0 ms); give them a
-# time to bring them back. Then forever: the team
-# name 5 s, this line scrolls through, the name 5 s, one of the shows (the
-# ten worm shows in lib/wormshow.py and the team's own pictures and videos
-# in shows/*.pbm; shows.txt picks which and in what order, see lib/pbmshow.py
-# and the "Make your own show" page in the lab guide), the next one each time round, a
-# message if the team left one, and again from the name. "" turns the
-# marquee off, False the shows; a name too long for the screen scrolls
-# instead of holding, and still gets its 5 s.
-BOOT_DATA_MS = 10000  # the first readings, after the school's logo
-BOOT_CARD_MS = 0      # the school card (0: none)
-BOOT_AND_MS = 0       # "AND..." (0: none)
-BOOT_MLK_MS = 1500    # the Maker Lab Kids logo, a quick flash after the school's (0: none)
+# The screen. Power-on (about 48 s; a step the bin has nothing for is left out):
+#   the Woodstock High logo (4 s, while the parts wake up and Wi-Fi joins)
+#   the team's name show (shows/team-name.pbm, from the website's Classes page)
+#   the readings, START_DATA_MS (the fan 2 s on, 2 s off as its test)
+#   CONNECTED, START_LINK_MS: the bin's number and team, its Burrow, the internet, the version;
+#     not connected yet: "Looking for a Burrow", START_LOOKING_MS, and CONNECTED goes up between
+#     two later steps when it comes
+#   the readings, START_DATA_MS
+#   the team's picture show (shows/team-picture.pbm), then the readings, START_DATA_MS
+#   the teacher's newest message (slot 4 or 5), MESSAGE_S
+#   the Maker Lab Kids logo, START_MLK_MS
+# The title is just "Bin 40" through it. Then forever: the readings DATA_S, with "Bin 40: Soil
+# Keepers" on the title line and the marquee crossing it once; one show (the team's own first,
+# then the ten worm shows in lib/wormshow.py; shows.txt picks which and in what order, see
+# lib/pbmshow.py), the next one each time round; a message if there is one; the readings again.
+# "" turns the marquee off, False the shows.
+START_DATA_MS = 5000      # each stretch of readings in the power-on sequence
+START_LINK_MS = 8500      # the CONNECTED card (power-on, and whenever the bin connects)
+START_LOOKING_MS = 2000   # "Looking for a Burrow" (power-on, not connected yet)
+START_MLK_MS = 1500       # the Maker Lab Kids logo, last (0: none)
 MARQUEE = "Woodstock High School and Maker Lab Kids - Vermiculture PBL by:"
 WORM_SHOWS = True
 # Messages from the dashboard (three slots, PIN): one shows after each
@@ -147,11 +148,11 @@ BLUETOOTH = True      # advertise as the board's name; the website's Bluetooth p
 # the screen.
 TEACHER_PIN = ""
 # When no Burrow is taking the board's pushes, every cycle shows two NOT
-# CONNECTED cards after the worm show, NOT_CONNECTED_S in all: the ways
+# CONNECTED cards after the worm show, NOT_CONNECTED_MS each: the ways
 # in (the board's own Wi-Fi and address; this page over Bluetooth, 16
 # characters fit a line, longer splits at a slash).
 HELP_URL = "mkrlbs.com/whsbt"     # -> whs.makerlabkids.com/bluetooth (case-insensitive; 16 chars, one line)
-NOT_CONNECTED_S = 20
+NOT_CONNECTED_MS = 2000
 # Parts this bin does not have, by the name the page shows (e.g. "BME280 out (0x77)"):
 # they leave the parts list, the truth light and the screen.
 NOT_FITTED = []
@@ -189,11 +190,11 @@ SETTINGS = settings.Settings(globals(), [
     ("MESSAGE_S", "int", "Screen", "seconds each message stays up", 1, 60),
     ("PAGE_SEC_SENSOR", "int", "Screen", "seconds per page of readings", 1, 60),
     ("PAGE_SEC_LIGHT", "int", "Screen", "seconds per page with a light sensor", 1, 60),
-    ("BOOT_DATA_MS", "int", "Screen", "power-on: the first readings (after the school logo), ms", 0, 60000),
-    ("BOOT_CARD_MS", "int", "Screen", "power-on: school card, ms", 0, 20000),
-    ("BOOT_AND_MS", "int", "Screen", "power-on: AND..., ms", 0, 20000),
-    ("BOOT_MLK_MS", "int", "Screen", "power-on: the Maker Lab Kids logo, ms", 0, 20000),
-    ("NOT_CONNECTED_S", "int", "Screen", "NOT CONNECTED cards, seconds in all", 0, 120),
+    ("START_DATA_MS", "int", "Screen", "power-on: each stretch of readings, ms", 0, 60000),
+    ("START_LINK_MS", "int", "Screen", "the CONNECTED card, ms", 0, 30000),
+    ("START_LOOKING_MS", "int", "Screen", "power-on: Looking for a Burrow, ms", 0, 30000),
+    ("START_MLK_MS", "int", "Screen", "power-on: the Maker Lab Kids logo, last, ms", 0, 20000),
+    ("NOT_CONNECTED_MS", "int", "Screen", "each NOT CONNECTED card, ms", 0, 60000),
     ("HELP_URL", "text", "Screen", "the help address on the NOT CONNECTED card", 0, 32),
     ("READ_EVERY_MS", "int", "Board", "read the sensors every this many ms", 100, 10000),
     ("BLUETOOTH", "bool", "Board", "the Bluetooth link to the website"),
@@ -734,23 +735,25 @@ if WORM_SHOWS:
       display.shows = wormshow.SHOWS
   except Exception as e:
     picolab.log("worm shows skipped:", e)
-# The power-on sequence. The school's logo plays while the parts wake up: they are read from here
-# while the board joins Wi-Fi (that takes 15 s or more; picolab.IDLE runs in its waits), and by the
-# main loop once that is up. Then the readings, live, for BOOT_DATA_MS. The boot messages are added
-# once the message slots exist, below.
+# The power-on sequence (see START_DATA_MS above). The school's logo plays while the parts wake
+# up: they are read from here while the board joins Wi-Fi (that takes 15 s or more; picolab.IDLE
+# runs in its waits), and by the main loop once that is up. The connection card and the teacher's
+# message are made when their turn comes (the Wi-Fi and the message slots may not be there yet).
 def boot_rows(d):
-  """The first screen: the four things every bin is built with, each with -- until it answers."""
-  have = dict((text.split(":")[0], text) for text, _ in screen_rows(d))
-  rows = [have.get(k, k + ": --") for k in ("SOIL", "MOIST", "DIST")]
+  """The readings in the power-on sequence: what fits one screen, -- for the four things every
+  bin is built with until they answer."""
+  rows = screen_rows(d)
+  have = [text.split(":")[0] for text, _ in rows]
+  rows += [(k + ": --", "sensor") for k in ("SOIL", "MOIST", "DIST") if k not in have]
   if fan:
-    rows.append(fan.row(d.get("in_hum_pct")))
-  return rows
+    rows.append((fan.row(d.get("in_hum_pct")), "sensor"))
+  return [text for text, _ in screen_pages(rows)[0]]
 
 
 _boot_read = picolab.Throttle(READ_EVERY_MS)
 def boot_data():
-  """Read the parts all through the power-on sequence, so the first readings are there when
-  their screen comes up (show() only draws while that step is up)."""
+  """Read the parts all through the power-on sequence, so the readings are there when their
+  screen comes up (show() only draws while that step is up)."""
   if display._boot is None or not _boot_read.ready():
     return
   d = {}
@@ -764,18 +767,75 @@ def boot_data():
   display.show([picolab.station_name()] + boot_rows(d))
 
 
-boot_steps = [("card", "", ["WOODSTOCK", "HIGH SCHOOL", "", "Wormhole v" + picolab.VERSION], BOOT_CARD_MS)]
+def link_lines():
+  """The CONNECTED card: which bin, whose, through which Burrow, and the code it runs."""
+  a = globals().get("app")
+  team = str(((a and a.bin) or {}).get("team") or "").strip()
+  lines = [picolab.station_name()]
+  if team and team != picolab.station_name():
+    lines.append(team[:16])
+  lines.append(("Burrow " + str(a.edge_name or "?"))[:16])
+  lines.append("Internet: " + ("no" if a.edge_cloud is False else ("yes" if a.edge_cloud else "?")))
+  lines.append("v" + picolab.VERSION)
+  return lines
+
+
+def link_card():
+  """The power-on sequence's connection card: CONNECTED, or "Looking for a Burrow" briefly (and
+  the main loop puts CONNECTED up when it comes)."""
+  global link_was
+  a = globals().get("app")
+  link = a.link() if a else None
+  if link in ("ok", "burrow"):
+    link_was = display.icon = link                # the main loop need not say it again
+    return [("CONNECTED", link_lines(), START_LINK_MS)]
+  return [("CONNECTING", [picolab.station_name(), "", "Looking for a", "Burrow..."], START_LOOKING_MS)]
+
+
+def teacher_card():
+  m = globals().get("messages")
+  return m.teacher_cards() if m else []
+
+
+def team_show(name):
+  """shows/<name>.pbm, the team's own show the website sent, as a show step; None if not there."""
+  try:
+    return ("show", pbmshow.ShowFile("%s/%s.pbm" % (pbmshow.SHOW_DIR, name)))
+  except Exception:
+    return None
+
+
+def after_start():
+  """The cycle's shows go on after the team's, which the power-on sequence just played."""
+  shows = display.shows or []
+  i = 0
+  while i < len(shows) and getattr(shows[i], "name", "") in ("team-name", "team-picture"):
+    i += 1
+  display._show_idx = i
+
+
+link_was = None                    # the link state the screen last reflected
 display.show([picolab.station_name()] + boot_rows({}))
-if WORM_SHOWS:
-  boot_steps += [("show", wormshow.SchoolBoot), ("card", "", ["AND..."], BOOT_AND_MS)]
-  if BOOT_MLK_MS:
-    class MakerLabFlash(wormshow.MakerLabStill):   # the logo, one frame, up BOOT_MLK_MS (the screen times it by the clock)
+school = name_show = picture_show = mlk = None
+if WORM_SHOWS and display.shows is not None:
+  class SchoolLogo(wormshow.SchoolBoot):          # the zoom and the still, 4 s; no Maker Lab Kids at its end
+    frames = wormshow.SchoolBoot.intro + wormshow.SchoolBoot.STILL
+  school = ("show", SchoolLogo)
+  name_show, picture_show = team_show("team-name"), team_show("team-picture")
+  if START_MLK_MS:
+    class MakerLabFlash(wormshow.MakerLabStill):  # the logo, one frame, up START_MLK_MS (the screen times it by the clock)
       frames = 1
-      hold_ms = BOOT_MLK_MS
-    boot_steps.append(("show", MakerLabFlash))
-if fan and FAN_BOOT_S and not FAN_BOOT_DEMO and BOOT_DATA_MS:
-  boot_steps.append(("call", lambda: fan.pulse(2000, 2000, BOOT_DATA_MS)))   # 2 s on, 2 s off while the first readings are up
-boot_steps.append(("data", BOOT_DATA_MS))
+      hold_ms = START_MLK_MS
+    mlk = ("show", MakerLabFlash)
+data = ("data", START_DATA_MS)
+boot_steps = [school, name_show]
+if fan and FAN_BOOT_S and not FAN_BOOT_DEMO:
+  boot_steps.append(("call", lambda: fan.pulse(2000, 2000, FAN_BOOT_S * 1000)))   # 2 s on, 2 s off with the first readings
+boot_steps += [data, ("cards", link_card), data]
+if picture_show:
+  boot_steps += [picture_show, data]
+boot_steps += [("cards", teacher_card), mlk, ("call", after_start)]
+boot_steps = [st for st in boot_steps if st]
 if fan and FAN_BOOT_DEMO:
   # the fan flips on, off, on... with every screen of the power-on sequence, and ends off
   boot_steps = [x for st in boot_steps for x in (("call", fan.toggle), st)] + [("call", fan.off)]
@@ -838,15 +898,14 @@ def _push_extra():
 
 
 app.on_reply, app.push_extra = _on_reply, _push_extra
-link_was = None                    # the link state the screen last reflected
 
 
 def diagnostics():
   """The NOT CONNECTED cards: how to reach this board right now. Two
-  cards, NOT_CONNECTED_S between them: its own Wi-Fi, then Bluetooth."""
+  cards, NOT_CONNECTED_MS each: its own Wi-Fi, then Bluetooth."""
   ident = app.identity()
   net = ident.get("net") or app.ssid
-  ms = NOT_CONNECTED_S * 500
+  ms = NOT_CONNECTED_MS
   wifi = ["No Burrow hears", "this bin. Wi-Fi:", net[:16], ident.get("ip") or app.ap_ip()]
   url = HELP_URL
   if len(url) > 16 and "/" in url:
@@ -879,12 +938,6 @@ if BLUETOOTH:
     ble = blelink.BleLink(app, data_fn)
   except Exception as e:
     picolab.log("Bluetooth off:", e)
-# The boot messages close the power-on sequence (started above, before the Wi-Fi join): after
-# whatever is still playing, or straight away if it already finished.
-if display._boot is not None:
-  display._boot += [("cards", messages.boot_cards), ("cycle",)]
-else:
-  display.boot([("cards", messages.boot_cards)])
 tick = picolab.Throttle(READ_EVERY_MS)
 heartbeat = picolab.Throttle(5000)
 page = 0                         # OLED page (only moves when rows overflow a screen)
@@ -969,10 +1022,9 @@ try:
     if link != link_was:
       display.icon = link
       if link in ("ok", "burrow"):
-        display.notice("CONNECTED", ["Burrow " + str(app.edge_name or "?"),
-                                     "Internet: " + ("no" if app.edge_cloud is False else ("yes" if app.edge_cloud else "not reported"))])
+        display.notice("CONNECTED", link_lines(), START_LINK_MS)   # between two power-on steps, or after the show
       elif link == "none" and link_was in ("ok", "burrow"):
-        display.notice(*diagnostics()[0][:2])
+        display.notice(*diagnostics()[0])
       link_was = link
 
     d = data_fn()
@@ -1009,8 +1061,8 @@ try:
     name = title_name()
     title = name if len(pages) == 1 else name + " %d/%d" % (page + 1, len(pages))
     lines = [title] + [text for text, _ in pages[page]]
-    if display._boot_data:             # the first screen: the four readings every bin has, -- if missing
-      lines = [name] + boot_rows(d)
+    if display._boot is not None:      # the power-on sequence: "Bin 40", one screen, -- if missing
+      lines = [picolab.station_name()] + boot_rows(d)
     display.show(lines)
 
     if heartbeat.ready():

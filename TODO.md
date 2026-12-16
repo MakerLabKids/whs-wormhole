@@ -10,12 +10,11 @@ readings, team picture, readings, the worm shows (and round again from the team 
       team name and a Pico that has been heard gets team-name and team-picture (from the lab guide's
       docs/shows/teams/), first in its playlist; the box lists who gets them and who is left out, and why.
       Sending again just replaces them. Teams with no show (or a name that doesn't match one) are left out.
-- [ ] CAUTION for the logo release below: ota.carry_config keeps EVERY config line of the board's old
-      main.py, so each bin keeps its "BOOT_MLK_MS = 0" and a new default of 1500 reaches no bin. Turn it on
-      by the bins' settings (settings.json, Screen) instead, or make the release say which defaults change.
-- [ ] A release for the Maker Lab Kids flash (projects/worm-bin/main.py BOOT_MLK_MS 0 → 1500, now the
-      logo itself, one frame held 1.5 s, not the old text card); then Update the Bins' code. Until then
-      bins go straight from the school's logo to the readings. The team shows don't need the release.
+- [ ] Release picolab 0.2.16 (one bin first, then the rest): the new power-on sequence (Woodstock High 4 s,
+      team name, readings 5 s, CONNECTED with the bin's number 8.5 s / "Looking for a Burrow" 2 s, readings,
+      team picture, readings, the teacher's newest message, Maker Lab Kids 1.5 s; ~48 s), new START_* names so
+      carry_config's old BOOT_* lines can't hold it back; NOT CONNECTED cards 2 s each; title "Bin 40: Soil
+      Keepers" (0.2.15). tools/picotest/test_startup.py.
 
 ## Shows to copy, team shows, animate tools (2026-12-09)
 Lab guide (docs/shows.html, live on Pages as soon as it is pushed): every worm screen and logo, every
