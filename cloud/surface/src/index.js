@@ -10,6 +10,7 @@ import { watchEdges } from "./alerts.js";
 import { changePassword, getSession, listTeams, login, logout, meBody } from "./auth.js";
 import { handleEdge } from "./edge.js";
 import { apiShows, publicShows } from "./shows.js";
+import { apiCare } from "./care.js";
 import { apiMessages } from "./messages.js";
 import { flushMeter, metered, routeName } from "./meter.js";
 import { listFilters } from "./filters.js";
@@ -75,6 +76,7 @@ async function handleApi(request, env, ctx, path) {
   if (path.startsWith("/api/admin")) return handleAdmin(request, env, ctx, path, session);
   if (path === "/api/messages") return apiMessages(request, env, session);
   if (path === "/api/shows") return apiShows(request, env, session);
+  if (path === "/api/care") return apiCare(request, env, session);     // feeding and weighing: reading is open, logging needs a login
 
   // Viewing is open to anyone; changing things (messages, shows, admin) needs a login above.
   if (path === "/api/now" || path === "/api/bins" || path === "/api/history") {

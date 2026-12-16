@@ -295,6 +295,26 @@ CREATE TABLE IF NOT EXISTS classes (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS classes_bin ON classes (bin) WHERE bin IS NOT NULL;
 
+-- Feeding and weighing (src/care.js): one row per event, by the Pico's number (bin), with the class it
+-- was in then. kind 'feed' (food, grams) or 'weigh' (the whole bin, grams); day is the local date.
+CREATE TABLE IF NOT EXISTS care (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  bin      INTEGER NOT NULL,
+  kind     TEXT NOT NULL,
+  day      TEXT NOT NULL,
+  food     TEXT,
+  grams    REAL,
+  note     TEXT,
+  teacher  TEXT,
+  period   INTEGER,
+  grp      INTEGER,
+  team     TEXT,
+  by_name  TEXT,
+  by_team  INTEGER,
+  at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS care_bin_day ON care (bin, day);
+
 -- What the database costs, by day (UTC) and kind of request: rows read and written, as D1 counts
 -- them (src/meter.js adds its sums here about every 5 minutes). GET /api/admin/dbcost.
 CREATE TABLE IF NOT EXISTS db_cost (
