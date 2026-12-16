@@ -1,5 +1,5 @@
 """The worm bin's power-on sequence (projects/worm-bin/main.py), off-board:
-    micropython tools/picotest/test_startup.py [frames.json]
+    micropython tools/picotest/test_startup.py [frames.json [docs/shows/teams/soil-keepers]]
 Runs main.py's own power-on section with the real Display, shows and OLED driver on the fake
 clock: what goes up, in what order, for how long. Three bins: one with its team's shows, a teacher's
 message and a Burrow by 15 s; one with none of it; one that connects late. With a file name it
@@ -47,7 +47,11 @@ class FakeI2C:
 class Oled(ssd1306.SSD1306_I2C):
   out = None                                   # a file: every frame that changed, as hex
   last = None
+  fail_at = None                               # ms: one write times out then (bin 41, 2026-12-16)
   def show(self):
+    if Oled.fail_at is not None and faketime.ticks_diff(faketime.ticks_ms(), T0) >= Oled.fail_at:
+      Oled.fail_at = None
+      raise OSError(110)
     if not Oled.out or self.buffer == Oled.last:
       return
     Oled.last = bytes(self.buffer)
@@ -68,6 +72,8 @@ class Rec(picolab.Display):
     picolab.Display.__init__(self)
     self.oled = Oled(128, 64, FakeI2C())
     self.seen = []
+  def _connect(self):
+    self.oled = Oled(128, 64, FakeI2C())
   def note(self, what):
     t = faketime.ticks_diff(faketime.ticks_ms(), T0)
     if not self.seen or self.seen[-1][1] != what:
@@ -98,6 +104,9 @@ class Msgs:
     return self.cards
 
 
+REAL = sys.argv[2] if len(sys.argv) > 2 else None
+
+
 def run(team_shows, join_ms, link, msgs, connect_ms=None, out=None):
   """One power-on, 70 s: the Wi-Fi join ends at join_ms (app and messages appear); the link is
   `link` then; at connect_ms the main loop sees it come (it puts the CONNECTED notice up)."""
@@ -107,7 +116,11 @@ def run(team_shows, join_ms, link, msgs, connect_ms=None, out=None):
       os.remove("%s/%s.pbm" % (pbmshow.SHOW_DIR, n))
     except OSError:
       pass
-  if team_shows:
+  if team_shows and REAL:                     # a team's real shows (docs/shows/teams/<team>-name.pbm, -art.pbm)
+    for src, n in (("-name", "team-name"), ("-art", "team-picture")):
+      with open(REAL + src + ".pbm", "rb") as f, open("%s/%s.pbm" % (pbmshow.SHOW_DIR, n), "wb") as g:
+        g.write(f.read())
+  elif team_shows:
     make_show("team-name", 100, 15, 1800)
     make_show("team-picture", 90, 15, 1000)
   T0 = faketime.ticks_ms()
@@ -200,4 +213,12 @@ at = sum(s for _, s in got[:i])
 assert near(got[i][1], 8.5) and at >= 30, (got, at)
 assert names.count("card CONNECTED") == 1, got
 print("late Burrow: CONNECTED went up at %.1f s, right after the team's picture (it came during it)" % at)
+# 4. A write to the screen times out in the middle of the team's name (bin 41 froze there for good)
+Oled.fail_at = 8000
+d = run(True, 9000, "ok", [])
+names = [w for w, _ in lengths(d.seen)]
+assert Oled.fail_at is None, "the write failed"
+for w in ("card CONNECTED", "show team-picture", "show Maker Lab Kids", "data Bin 40: Soil Keepers", "show Big Worm"):
+  assert w in names, (w, names)
+print("a write timed out mid-show: the screen came back %s and the sequence went on" % names[2:4])
 print("power-on sequence OK")

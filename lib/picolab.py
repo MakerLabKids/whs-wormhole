@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.16"
+VERSION = "0.2.17"
 
 _i2c = None
 
@@ -434,6 +434,7 @@ class Display:
     self._boot_data = False       # a "data" boot step is up: show() draws the readings
     self._boot_at = 0
     self._boot_ms = 0
+    self._lost = False                # a show lost the screen (a write failed): tick() reconnects
     self._show = None                 # the show now playing (an instance), else None
     self._show_t = 0                  # its next frame
     self._show_drawn = 0              # frames drawn so far (fewer than frames when the loop stalled)
@@ -631,6 +632,21 @@ class Display:
   def tick(self):
     """Call every loop pass: scrolls a long title, runs the marquee and
     plays the shows."""
+    if not self.oled and self._lost and self._retry.ready():
+      self._connect()                           # a write timed out mid-show (2026-12-16, bin 41 froze on its
+      if self.oled:                             # team's name in the power-on sequence): the screen again, and on
+        lost, self._lost = self._lost, False
+        now = time.ticks_ms()
+        if lost == "show":
+          self._hold_at, self._x = now, None
+          if self._boot is not None:
+            self._boot_next(now)                # the step after the lost show
+          elif not self._pop_notice(now) and self._lines:
+            self._draw()
+        elif self._card:
+          self._draw_card()                     # a card keeps its time
+        elif self._lines:
+          self._draw()
     if not self.oled or (self._boot is None and (not self._title or not self._lines)):
       return
     now = time.ticks_ms()
@@ -750,6 +766,7 @@ class Display:
     except Exception as e:
       log("show lost:", e)
       self._show, self.oled = None, None
+      self._lost = "show"                       # tick() brings the screen back and carries on from here
       return
     self._show_t, self._show_drawn = t + 1, self._show_drawn + 1
 
@@ -797,7 +814,7 @@ class Display:
       o.show()
     except Exception as e:
       log("OLED lost:", e)
-      self.oled = None
+      self.oled, self._lost = None, self._lost or True
 
   def _draw_icon(self, o):
     """The link, bottom right: a filled dot (Burrow + internet), a hollow
@@ -847,7 +864,7 @@ class Display:
       o.show()
     except Exception as e:
       log("OLED lost:", e)
-      self.oled = None
+      self.oled, self._lost = None, self._lost or True
 
 
 class Sensor:
