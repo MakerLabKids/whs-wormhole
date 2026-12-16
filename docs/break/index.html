@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Worm Bin Over the Break · Wormhole</title>
+<style>
+  :root { --blue:#2E7DBC; --green:#7CB342; --orange:#E8762C; --yellow:#E8B62C; --navy:#1B3A5C;
+          --ink:#222A35; --gray:#5B6472; --line:#D5DEE8; --light:#F4F7FA; --red:#C62828; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #E9EEF3; }
+  body { font-family: Arial, Helvetica, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.38; }
+  .page { width: 8.5in; height: 11in; margin: 0.3in auto; background: #FFF; padding: 0.45in 0.55in 0.4in;
+          position: relative; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); display: flex; flex-direction: column; }
+  @page { size: letter; margin: 0; }
+  @media print { html, body { background: #FFF; } .page { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+                 .noprint { display: none; } }
+  .noprint { max-width: 8.5in; margin: 0.3in auto 0; font-size: 11pt; background: #FFF8E1; border: 1px solid #E8B62C;
+             padding: 10px 14px; border-radius: 8px; }
+  h1 { font-size: 26pt; line-height: 1.05; margin: 0 0 4px; color: var(--navy); }
+  h2 { font-size: 19pt; margin: 0 0 2px; color: var(--navy); }
+  h3 { font-size: 12pt; margin: 10px 0 3px; color: var(--blue); }
+  p { margin: 0 0 6px; }
+  .kicker { font-size: 9pt; font-weight: bold; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); }
+  .lede { font-size: 11.5pt; color: var(--gray); margin-bottom: 8px; }
+  .shot { width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  .cap { font-size: 8.5pt; color: var(--gray); margin: 2px 0 8px; }
+  .row { display: flex; gap: 14px; align-items: flex-start; }
+  .row > * { flex: 1; min-width: 0; }
+  .qr { width: 0.95in; height: 0.95in; flex: none; }
+  .qrbox { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+           background: var(--light); font-size: 9pt; }
+  .qrbox b { display: block; font-size: 10pt; }
+  .qrbox code { font-size: 8.5pt; word-break: break-all; }
+  ol, ul { margin: 0 0 6px; padding-left: 20px; }
+  li { margin-bottom: 2px; }
+  .try { border-left: 5px solid var(--green); background: #F1F8E9; padding: 7px 10px; border-radius: 0 8px 8px 0; margin: 8px 0; }
+  .try b:first-child { color: #33691E; }
+  .teacher { border: 1.5px dashed var(--navy); border-radius: 8px; padding: 6px 10px; font-size: 9pt; margin-top: auto; }
+  .teacher b:first-child { color: var(--navy); }
+  .quote { font-family: Georgia, 'Times New Roman', serif; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+           background: #FFFDF7; margin-bottom: 7px; }
+  .quote .src { display: block; font-family: Arial, sans-serif; font-size: 8pt; color: var(--gray); margin-top: 2px; }
+  .quote.big { font-size: 13pt; font-weight: bold; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+  td, th { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--light); }
+  .pill { display: inline-block; font-weight: bold; font-size: 8.5pt; padding: 1px 7px; border-radius: 10px; color: #FFF; }
+  .g { background: var(--green); } .o { background: var(--orange); } .r { background: var(--red); } .s { background: #8A949F; }
+  .foot { position: absolute; bottom: 0.2in; left: 0.55in; right: 0.55in; font-size: 8pt; color: var(--gray);
+          display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 3px; }
+  .loop { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 6px 0 8px; font-size: 9pt; }
+  .loop span { border: 2px solid var(--blue); border-radius: 8px; padding: 4px 7px; background: #EAF3FB; font-weight: bold; }
+  .loop i { color: var(--gray); font-style: normal; font-size: 13pt; }
+  .lines { border-bottom: 1px solid #B9C4D0; height: 22px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .card h3 { margin-top: 0; }
+  .mono { font-family: 'Courier New', monospace; font-size: 9.5pt; }
+  .tree { font-family: 'Courier New', monospace; font-size: 9pt; line-height: 1.35; background: var(--light); border-radius: 8px;
+          padding: 8px 10px; white-space: pre; }
+  .cover { background: linear-gradient(180deg, #1B3A5C 0%, #24507C 36%, #FFFFFF 36%); }
+  .cover h1 { color: #FFF; font-size: 40pt; margin-top: 0.25in; }
+  .cover .sub { color: #CFE3F5; font-size: 15pt; margin-bottom: 0.2in; }
+  .cover .worm { font-size: 60pt; line-height: 1; }
+  .toc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 0.15in; }
+  .toc .card { background: #FFF; }
+  .toc .n { display: inline-block; width: 24px; height: 24px; border-radius: 50%; background: var(--orange); color: #FFF;
+            text-align: center; font-weight: bold; line-height: 24px; margin-right: 6px; }
+</style>
+</head>
+<body>
+
+<div class="noprint">Printing: this page is laid out as 8 US-letter pages. Print with <b>margins: none</b> and
+<b>background graphics on</b>, or use the PDF: <a href="break-guide.pdf">break-guide.pdf</a>.</div>
+
+<!-- 1 COVER -->
+<section class="page cover">
+  <div class="kicker" style="color:#FFD08A">Woodstock High · Vermiculture PBL · Maker Lab Kids</div>
+  <h1>Your Worm Bin<br>Over the Break</h1>
+  <div class="sub">The worms keep working. The sensors keep reading. Here is what you can do from home.</div>
+  <div class="row" style="align-items:center">
+    <div class="worm">🪱</div>
+    <div class="qrbox" style="background:#FFF; flex:none">
+      <img class="qr" src="img/qr-break.svg" alt="QR code: this guide online">
+      <div><b>This guide online</b>with working links<br><code>makerlabkids.github.io/<br>whs-wormhole/break</code></div>
+    </div>
+  </div>
+  <div class="toc">
+    <div class="card"><span class="n">2</span><b>Check on your bin</b><br>Live readings and charts from any phone or computer.</div>
+    <div class="card"><span class="n">3</span><b>Read the worm news</b><br>Every bin is a reporter. Some of them are very dramatic.</div>
+    <div class="card"><span class="n">4</span><b>Make a show</b><br>Draw a picture or a cartoon for your bin's screen.</div>
+    <div class="card"><span class="n">5</span><b>Animate it and code it</b><br>Moving words, explosions, and real Python.</div>
+    <div class="card"><span class="n">6</span><b>Put it on your screen</b><br>Send your show or a message to the bin from home.</div>
+    <div class="card"><span class="n">7</span><b>Demos and our GitHub</b><br>All of our code is public. Look around.</div>
+    <div class="card"><span class="n">8</span><b>A few other things</b><br>Challenges, the rules, and what's next.</div>
+    <div class="card" style="background:#F1F8E9"><b>You need:</b> a phone or computer with a browser. Nothing to install.
+      For page 6: your team's sign-in (ask your teacher before break).</div>
+  </div>
+  <div class="row" style="margin-top:0.25in; align-items:center">
+    <img class="shot" src="img/sim.jpg" alt="A bin's screen showing its readings" style="flex:1.2; border:none">
+    <div style="flex:1; font-size:12pt; color:var(--navy)"><b>Right now, your bin is doing this:</b> reading the soil and the air,
+      showing it on its screen, and sending it to the website every minute, as long as it stays plugged in. Even on Christmas.</div>
+  </div>
+  <div class="foot"><span>Wormhole · whs.makerlabkids.com</span><span>1</span></div>
+</section>
+
+<!-- 2 CHECK ON YOUR BIN -->
+<section class="page">
+  <div class="kicker">Page 2 · From anywhere</div>
+  <h2>Check on your bin</h2>
+  <p class="lede">Every bin sends its readings about once a minute. The website shows them to anyone, with no sign-in.</p>
+  <div class="row">
+    <div style="flex:2.2">
+      <img class="shot" src="img/wall.jpg" alt="The wall: one tile per bin">
+      <div class="cap">The <b>wall</b>: one tile per bin, grouped by class and period. Find your team's name.</div>
+    </div>
+    <div class="qrbox" style="flex:1"><img class="qr" src="img/qr-wall.svg" alt="QR code: the wall"><div><b>The wall</b><code>whs.makerlabkids.com</code></div></div>
+  </div>
+  <img class="shot" src="img/bin.jpg" alt="A bin's own page with charts" style="margin-top:4px">
+  <div class="cap"><b>Click your tile</b> to open your bin's page: the latest readings at the top, then charts. Pick <b>6h, 24h, 3d, 7d or 30d</b> to look back.</div>
+  <div class="row">
+    <div>
+      <h3>What the tile's word means</h3>
+      <table>
+        <tr><td><span class="pill g">NOMINAL</span></td><td>All good.</td></tr>
+        <tr><td><span class="pill o">WARN</span></td><td>Getting warm (over 27 °C) or cold (under 15 °C), drying out (moisture under 25%), or a sensor isn't answering.</td></tr>
+        <tr><td><span class="pill r">ALARM</span></td><td>Too hot (over 30 °C), too cold (under 10 °C) or too dry (under 15%).</td></tr>
+        <tr><td><span class="pill s">STALE</span></td><td>No reading for 3 minutes: the bin is off or offline. Over break the school may switch things off.</td></tr>
+      </table>
+    </div>
+    <div class="try"><b>Try this: be the scientist on duty.</b> Check your bin three times over the break and write it down.
+      <table style="margin-top:4px; background:#FFF">
+        <tr><th>Date</th><th>Air °C</th><th>Soil °C</th><th>Moisture</th></tr>
+        <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+        <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+        <tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+      </table>
+      Did the moisture go down? Does the air temperature drop at night? Is the soil steadier than the air? Why?
+    </div>
+  </div>
+  <div class="foot"><span>Your Worm Bin Over the Break</span><span>2</span></div>
+</section>
+
+<!-- 3 NEWS -->
+<section class="page">
+  <div class="kicker">Page 3 · Every bin is a reporter</div>
+  <h2>Read the worm news</h2>
+  <p class="lede">Each class has its own newspaper, written every day from its bins' real readings. There is also
+  <i>The World Worm</i> for the whole school. Something odd in the data makes a story.</p>
+  <div class="row">
+    <div style="flex:1.25">
+      <img class="shot" src="img/news.jpg" alt="The front page of The World Worm">
+      <div class="cap"><i>The World Worm</i>, Tuesday 15 December. Each paper has a 🖨 print button.</div>
+      <div class="qrbox"><img class="qr" src="img/qr-news.svg" alt="QR code: the news"><div><b>The news</b><code>whs.makerlabkids.com/news</code><br>Pick your class's paper from the list at the top.</div></div>
+    </div>
+    <div>
+      <h3>Seen in the papers this week</h3>
+      <div class="quote big">"CLOUD NEARLY FORMS INSIDE Worm Masters"<span class="src">The Mudslinger, period 7. The air in the bin read 100% humid.</span></div>
+      <div class="quote big">"Hearts Full of Worms Reads a Perfect 100%. Too Perfect."<span class="src">The Soil Sentinel, period 3. "We're betting on the probe."</span></div>
+      <div class="quote">"The laser on Death by Decomposition's lid has gone dark… Rumour says a worm put a sock over it."<span class="src">The World Worm, top story</span></div>
+      <div class="quote">"CORRECTION: We said worms can hear music. They can't. They can feel vibrations. We apologise to the piano."<span class="src">Corrections</span></div>
+      <div class="quote">"Dear Editor, I saw light yesterday. I did not enjoy it. — Still Squinting"<span class="src">Letters to the Editor</span></div>
+      <div class="quote">"WANTED: Someone to explain what a 'weekend' is and why nobody feeds us during it."<span class="src">Classifieds (very relevant over break)</span></div>
+    </div>
+  </div>
+  <div class="try"><b>Try this.</b> (1) Find a story about <i>your</i> bin. Open your bin's page and find the reading that caused it.
+  Was the story right? (2) A "Too Perfect" 100% or a reading of exactly 0 usually means a loose wire, not a swimming pool.
+  Which bins would you check first when we're back? (3) Write a letter to the editor from your worms' point of view.</div>
+  <div class="foot"><span>Your Worm Bin Over the Break</span><span>3</span></div>
+</section>
+
+<!-- 4 MAKE A SHOW: DRAW -->
+<section class="page">
+  <div class="kicker">Page 4 · Your bin's screen is 128 × 64 dots</div>
+  <h2>Make a show, part 1: draw it</h2>
+  <p class="lede">Between readings, your bin plays <b>shows</b>: short cartoons on its little screen. Your team already has two,
+  its name and its picture. You can change them or make new ones, in any browser.</p>
+  <div class="row">
+    <div>
+      <img class="shot" src="img/drawpad.jpg" alt="The drawing pad">
+      <div class="cap">The drawing pad works with a finger on a phone, or with a mouse. Each frame is one picture; several frames make a cartoon.</div>
+    </div>
+    <div>
+      <div class="qrbox"><img class="qr" src="img/qr-shows.svg" alt="QR code: Make your own show"><div><b>Make your own show</b><code>makerlabkids.github.io/whs-wormhole/shows.html</code></div></div>
+      <h3>Draw one</h3>
+      <ol>
+        <li>Open <b>Make your own show</b> and scroll to <b>1. Draw it</b>.</li>
+        <li>Draw with <b>Pen, Line, Box, Circle, Fill</b>. <b>Aa Words</b> writes text in the bin's own letters.</li>
+        <li>For a cartoon: <b>Copy frame</b>, change a little, repeat. Press <b>▶ Play</b>.</li>
+        <li>On a computer? <b>Piskel</b> opens ready-sized for a bigger tool.</li>
+        <li>Give it a name and <b>download</b> it (step 2 on the page). You get a <span class="mono">.pbm</span> file.</li>
+      </ol>
+      <p style="font-size:9pt; color:var(--gray)">The screen has one colour: a dot is on or off. Bold shapes and big letters read best from across the room.</p>
+    </div>
+  </div>
+  <h3>Or start from a show that's already made</h3>
+  <img class="shot" src="img/teams.jpg" alt="Every team's name and picture shows" style="height:2.55in; object-fit:cover; object-position:top">
+  <div class="cap">Every team's name and picture show is on the page, and so are the ten worm screens. Click one to open a copy. Borrowing ideas is allowed.</div>
+  <div class="try"><b>Try this.</b> Make a 6-frame cartoon of a worm doing something it would never do: skiing, reading the newspaper, ordering pizza.</div>
+  <div class="foot"><span>Your Worm Bin Over the Break</span><span>4</span></div>
+</section>
+
+<!-- 5 MAKE A SHOW: ANIMATE + CODE -->
+<section class="page">
+  <div class="kicker">Page 5 · Let the computer do the drawing</div>
+  <h2>Make a show, part 2: animate it, code it</h2>
+  <div class="row">
+    <div>
+      <h3>Animate it</h3>
+      <img class="shot" src="img/animate.jpg" alt="Animate it: words, effects and keyframes">
+      <ul style="margin-top:6px">
+        <li><b>Words:</b> type a line, e.g. "WORMS RULE", and the page makes it as big as fits.</li>
+        <li><b>Effects:</b> zoom, explode and come back, scroll… applied to your last frame.</li>
+        <li><b>Keyframes:</b> draw only the main poses (curled, stretched, curled the other way) and the page draws the frames in between.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Change a show's code</h3>
+      <img class="shot" src="img/code.jpg" alt="The code editor running a team's show">
+      <p style="margin-top:6px">Every team show is a short <b>Python</b> program, and it runs right on the page. Pick one, change a number, press <b>▶ Run</b>.
+      <b>Use it in the drawing</b> carries it over to the drawing pad.</p>
+      <p class="mono" style="background:var(--light); padding:5px 8px; border-radius:6px">o.text("HELLO", 10, 20, 1)<br>o.ellipse(64, 32, 20, 10, 1, True)<br>o.line(0, 63, 127, 0, 1)</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:4px">
+    <div style="flex:1.1">
+      <h3>See it on your bin's screen</h3>
+      <img class="shot" src="img/sim.jpg" alt="The bin screen simulator">
+      <div class="cap">The simulator plays your show exactly as the bin will, with your team name and the readings in between.</div>
+    </div>
+    <div class="try" style="flex:1"><b>Code challenges.</b>
+      <ol style="margin-top:4px">
+        <li>Open your team's <b>name</b> show. Make it play twice as fast. (Look for <span class="mono">fps</span>.)</li>
+        <li>Make the last frame stay up longer. (Look for <span class="mono">hold</span>.)</li>
+        <li>Add stars that twinkle in random places. (Hint: <span class="mono">random</span>.)</li>
+        <li>Hard: a worm that grows one dot longer every frame.</li>
+      </ol>
+      Press <b>💾 Save the code</b> to keep your version.</div>
+  </div>
+  <div class="foot"><span>Your Worm Bin Over the Break</span><span>5</span></div>
+</section>
+
+<!-- 6 PUT IT ON YOUR SCREEN -->
+<section class="page">
+  <div class="kicker">Page 6 · From your couch to the classroom</div>
+  <h2>Put it on your screen</h2>
+  <p class="lede">Your bin's screen goes round and round in a loop. You choose which shows play, in which order, and you can add a message.</p>
+  <div class="loop"><span>Team name</span><i>→</i><span>Readings (20 s)</span><i>→</i><span>A show</span><i>→</i><span>Your message</span><i>→</i><span>Readings</span><i>→</i><span>Next show…</span><i>↺</i></div>
+  <div class="row">
+    <div style="flex:1.5">
+      <h3>Send a show</h3>
+      <img class="shot" src="img/showcard.jpg" alt="The Shows card on a bin's page">
+      <div class="cap">The <b>Shows on the screen</b> card on your bin's page (you see it once you've signed in).</div>
+    </div>
+    <div>
+      <div class="qrbox"><img class="qr" src="img/qr-login.svg" alt="QR code: sign in"><div><b>Sign in</b><code>whs.makerlabkids.com/login</code></div></div>
+      <ol style="margin-top:6px">
+        <li><b>Sign in:</b> pick your team, type your team's passphrase and your first name.</li>
+        <li>Open your bin's page (click its tile).</li>
+        <li><b>Choose File</b>, pick your <span class="mono">.pbm</span>, give it a name, <b>Add</b>.</li>
+        <li>Under <b>What plays</b>, tick and order your shows with ↑ ↓, then <b>Save</b>.</li>
+        <li>The card says <b>"On its way"</b>, then <b>"On the bin"</b> once the bin has it (a few minutes).</li>
+      </ol>
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <h3>Send a message</h3>
+      <p>The <b>Messages on the screen</b> card: a title and up to 5 lines of 16 letters. Set when it starts and stops, how many times it shows, or "at power-on".
+      Your team has slots 1-3.</p>
+      <p>A message also needs the bin's <b>PIN</b>. The Lab Guide explains how to work it out from what your bin's screen says.
+      Never post it or write it on the bin.</p>
+      <div class="try"><b>Try this.</b> Count down to the first day back:<br><span class="mono">BACK IN 5 DAYS / FEED US / WE MISS PAPER</span></div>
+    </div>
+    <div>
+      <img class="shot" src="img/msgcard.jpg" alt="The Messages card">
+      <div class="cap">Good to know: things you send reach the bin only while it is powered and online. If it's STALE, your show waits for it (messages wait up to 30 days).</div>
+    </div>
+  </div>
+  <div class="foot"><span>Your Worm Bin Over the Break</span><span>6</span></div>
+</section>
+
+<!-- 7 DEMOS + GITHUB -->
+<section class="page">
+  <div class="kicker">Page 7 · Open source</div>
+  <h2>Demos and our GitHub</h2>
+  <p class="lede">Everything that makes this project work is public: the code on the bins, the website, the Raspberry Pis, and the Lab Guide.
+  Real engineers share code this way. You can read all of it.</p>
+  <div class="row">
+    <div>
+      <div class="qrbox"><img class="qr" src="img/qr-github.svg" alt="QR code: GitHub"><div><b>Our repository</b><code>github.com/MakerLabKids/whs-wormhole</code></div></div>
+      <h3>A map of the repository</h3>
+<div class="tree">whs-wormhole/
+├─ README.md      start here: the sessions in order
+├─ examples/      01 hello world · 02 REPL · 03 blink
+│                 04 web server · 05 display
+├─ projects/      one folder per sensor demo
+│  ├─ worm-bin/   the code on YOUR bin
+│  ├─ bme280/  soil-moisture/  soil-temperature/
+│  ├─ distance-station/  light-lux/  servo/
+│  └─ sound/  speaker/  vibration/  blink/ …
+├─ lib/           shared code: screen, Wi-Fi, sensors
+├─ docs/          the Lab Guide (this page too)
+├─ web/dash/      the website you've been using
+├─ cloud/         the server in the cloud
+└─ edge/          the Burrows: classroom Raspberry Pis</div>
+    </div>
+    <div>
+      <h3>Demos that need only a browser</h3>
+      <div class="card" style="margin-bottom:6px"><b>Worm screens</b> (<span class="mono">splash.html</span>): every worm show the bins play, running in your browser.</div>
+      <div class="card" style="margin-bottom:6px"><b>Mission Control, four takes</b> (<span class="mono">demos/mission-control.html</span>): four designs for the wall, including <i>The Daily Worm</i> and <i>WORM RANCH</i>. Which would you pick?</div>
+      <div class="card" style="margin-bottom:6px"><b>MicroPython cheat sheet</b> (<span class="mono">cheatsheet.html</span>): the commands we use, on one page.</div>
+      <div class="card" style="margin-bottom:6px"><b>Glossary</b> (<span class="mono">glossary.html</span>): castings, Burrow, I2C, PIN…</div>
+      <div class="qrbox"><img class="qr" src="img/qr-guide.svg" alt="QR code: the Lab Guide"><div><b>The Lab Guide</b><code>makerlabkids.github.io/whs-wormhole</code><br>All of the above are linked from here.</div></div>
+      <h3>Have a Pico at home?</h3>
+      <p>Every folder in <span class="mono">projects/</span> has a README and installs in one click with <b>Viper IDE</b>. No Pico? Read
+      <span class="mono">projects/worm-bin/main.py</span> and find the line that decides when the fan turns on.</p>
+    </div>
+  </div>
+  <div class="try"><b>Treasure hunt.</b> In the repository, find: (1) the file that draws your team's show
+  (<span class="mono">docs/shows/teams/…</span>); (2) the words the newspaper uses when a bin is "too perfect"; (3) how many worm screens there are.</div>
+  <div class="foot"><span>Your Worm Bin Over the Break</span><span>7</span></div>
+</section>
+
+<!-- 8 OTHER THINGS -->
+<section class="page">
+  <div class="kicker">Page 8 · And finally</div>
+  <h2>A few other things</h2>
+  <div class="grid2" style="margin-top:6px">
+    <div class="card"><h3>Make the readings screen your own</h3>The words on each reading row come from a few lines of code
+      (<span class="mono">screen_rows</span> in <span class="mono">projects/worm-bin/main.py</span>). Plan a change for when we're back:
+      °F instead of °C? A worm emoji made of dots? Sketch it here:
+      <div class="lines"></div><div class="lines"></div></div>
+    <div class="card"><h3>Predict, then check</h3>Before you look: will your bin's soil be warmer or colder than the air on New Year's Day?
+      Write your guess, then check the charts.<div class="lines"></div><div class="lines"></div></div>
+    <div class="card"><h3>Explore the wall</h3>Which bin is the warmest in the school? The wettest? Which one has the most
+      ALARMs? Use the filters at the top of the wall ("any status", "any sensor").</div>
+    <div class="card"><h3>When we're back</h3><b>Calibrate</b> your sensors with the teacher (the two buttons on the bin), fix any loose
+      wires the news found, and put your new shows on the screen.</div>
+  </div>
+  <h3 style="margin-top:12px">The rules</h3>
+  <ul>
+    <li><b>Never share your team's passphrase or your bin's PIN</b>, not in a group chat and not on social media.</li>
+    <li>Messages and shows are seen by the whole class. Keep them school-appropriate; the teacher sees everything that is sent.</li>
+    <li>Only change your own team's bin.</li>
+    <li>Something looks broken? Write down what you saw and when, and tell your teacher when we're back. Don't try to fix it from home.</li>
+  </ul>
+  <h3>Plan a show on paper</h3>
+  <div class="row" style="align-items:flex-start">
+    <div style="flex:none; width:4.8in; height:2.4in; border:2px solid var(--navy); border-radius:4px;
+                background-image: linear-gradient(#C9D3DE 1px, transparent 1px), linear-gradient(90deg, #C9D3DE 1px, transparent 1px);
+                background-size: 0.15in 0.15in;"></div>
+    <p style="font-size:9.5pt">The bin's screen in squares: 32 across, 16 down. Each square is 4 × 4 dots of the real screen.
+      Shade squares to plan a frame, then draw it on the drawing pad (page 4).<br><br>Tip: the top 2 rows are about the size of one line of
+      small text.</p>
+  </div>
+  <div class="teacher"><b>For teachers.</b> Team sign-ins: Admin → Classes on the website (each team needs its passphrase before break).
+  Teams' shows appear on bins only while the bins are powered and connected to WormHole. A STALE bin over break most likely
+  has its power off. Each bin's page also has two teacher message slots. The newspapers are written by
+  code from the readings, so check one before projecting it. Questions: Maker Lab Kids.</div>
+  <div class="row" style="margin-top:10px; align-items:center">
+    <div style="font-size:30pt; flex:none">🪱🪱🪱</div>
+    <div style="font-size:12pt; color:var(--navy)"><b>Have a great break. The worms will be here, eating paper, making castings,
+      and filing their stories.</b></div>
+  </div>
+  <div class="foot"><span>Wormhole · Woodstock High School and Maker Lab Kids</span><span>8</span></div>
+</section>
+
+</body>
+</html>
