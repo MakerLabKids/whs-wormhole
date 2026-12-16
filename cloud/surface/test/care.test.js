@@ -46,7 +46,7 @@ describe("Feeding and weighing (/api/care)", () => {
 
   it("refuses what makes no sense, in words", async () => {
     for (const [b, say] of [[{ bin: 10, kind: "feed", day: today(), food: "x", grams: 5 }, /Pico number/],
-      [{ bin: 40, kind: "water", day: today(), grams: 5 }, /feed or weigh/],
+      [{ bin: 40, kind: "water", day: today(), grams: 5 }, /feed, weigh or condition/],
       [{ bin: 40, kind: "feed", day: "yesterday", food: "x", grams: 5 }, /date/],
       [{ bin: 40, kind: "feed", day: today(), food: "x", grams: 0 }, /grams/],
       [{ bin: 40, kind: "feed", day: today(), food: "", grams: 5 }, /what was fed/]]) {
@@ -64,13 +64,35 @@ describe("Feeding and weighing (/api/care)", () => {
     expect(j.latest[31]).toBeUndefined();
   });
 
+  it("worm condition: kids and teacher rate separately; a team never sees the teacher's", async () => {
+    expect((await post({ bin: 40, kind: "condition", day: today(), stars: 4, note: "lively, some mites" }, team40)).status).toBe(200);
+    const t = await post({ bin: 40, kind: "condition", day: today(), stars: 2, note: "too wet: add paper" }, teacher);
+    expect(t.status).toBe(200);
+    expect((await t.json()).log.filter((x) => x.kind === "condition").map((x) => [x.rater, x.stars])).toEqual([["teacher", 2], ["kids", 4]]);
+    for (const [bad, say] of [[{ stars: 0 }, /1 to 5/], [{ stars: 6 }, /1 to 5/], [{ stars: 3.5 }, /1 to 5/]]) {
+      const r = await post({ bin: 40, kind: "condition", day: today(), ...bad }, teacher);
+      expect(r.status).toBe(400); expect((await r.json()).error).toMatch(say);
+    }
+    // the team: its own rating, never the teacher's (its log and the latest)
+    const mine = await (await get("/api/care?bin=40", { cookie: team40 })).json();
+    expect(mine.log.filter((x) => x.kind === "condition").map((x) => x.rater)).toEqual(["kids"]);
+    const tl = (await (await get("/api/care", { cookie: team40 })).json()).latest[40];
+    expect(tl.kids).toMatchObject({ stars: 4, note: "lively, some mites" });
+    expect(tl.teacher).toBeUndefined();
+    expect((await (await get("/api/care?bin=40")).json()).log.some((x) => x.rater === "teacher")).toBe(false);   // signed out: neither
+    // the teacher: both
+    const all = (await (await get("/api/care", { cookie: teacher })).json()).latest[40];
+    expect(all.teacher).toMatchObject({ stars: 2, note: "too wet: add paper", rater: "teacher" });
+    expect(all.kids).toMatchObject({ stars: 4 });
+  });
+
   it("deleting: a team only what it logged; a teacher anything", async () => {
-    const log = (await (await get("/api/care?bin=40")).json()).log;
+    const log = (await (await get("/api/care?bin=40", { cookie: teacher })).json()).log;
     const teams = log.find((x) => x.kind === "weigh"), teachers = log.find((x) => x.food === "banana peel");
     expect((await post({ action: "delete", id: teachers.id }, team40)).status).toBe(403);
     expect((await post({ action: "delete", id: teams.id }, team40)).status).toBe(200);
     expect((await post({ action: "delete", id: teachers.id }, teacher)).status).toBe(200);
-    const left = (await (await get("/api/care?bin=40")).json()).log.map((x) => x.food);
+    const left = (await (await get("/api/care?bin=40")).json()).log.filter((x) => x.kind !== "condition").map((x) => x.food);
     expect(left).toEqual(["old lettuce"]);
   });
 });

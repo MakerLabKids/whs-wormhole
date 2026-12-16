@@ -6,6 +6,8 @@
 //   GET  /api/care?bin=40[&limit=100]  that bin's log, newest day first        (anyone: viewing is open)
 //   GET  /api/care                     every bin's latest feeding and weighing: {latest: {40: {feed, weigh}}}
 //   POST /api/care {bin, kind: "feed"|"weigh", day: "2026-12-16", food, grams, note}     (signed in)
+//   POST /api/care {bin, kind: "condition", day, stars: 1-5, note}   how the worms look; rated by the kids (a
+//        team) or by a teacher, separately: a teacher's ratings are shown only to teachers and admins
 //   POST /api/care {action: "delete", id}
 // A teacher or admin logs for any bin; a team for its own bin only, and deletes only what it logged.
 
@@ -15,7 +17,10 @@ import { validBin } from "./classes.js";
 const FOOD_MAX = 40, NOTE_MAX = 120, LIMIT_MAX = 500;
 const GRAMS_MAX = 100000;                  // 100 kg: more than any bin with its stand
 const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const COLS = "id, bin, kind, day, food, grams, note, teacher, period, grp, team, by_name, by_team, at";
+const COLS = "id, bin, kind, day, food, grams, stars, rater, note, teacher, period, grp, team, by_name, by_team, at";
+const isStaff = (session) => !!session && (session.role === "teacher" || session.role === "admin");
+// a teacher's condition ratings, only for teachers and admins
+const seen = (session) => (isStaff(session) ? "1" : "NOT (kind = 'condition' AND rater = 'teacher')");
 
 // "2026-12-16", a real day, not more than a day ahead (time zones) nor more than two years back
 export function checkDay(s, t = now()) {
@@ -33,15 +38,16 @@ function mayLog(session, bin) {
   return err(403, "only a teacher, or the bin's own team, can log for this bin");
 }
 
-async function binLog(env, bin, limit) {
-  return (await env.DB.prepare(`SELECT ${COLS} FROM care WHERE bin = ?1 ORDER BY day DESC, id DESC LIMIT ?2`).bind(bin, limit).all()).results;
+async function binLog(env, bin, limit, session) {
+  return (await env.DB.prepare(`SELECT ${COLS} FROM care WHERE bin = ?1 AND ${seen(session)} ORDER BY day DESC, id DESC LIMIT ?2`).bind(bin, limit).all()).results;
 }
 
-export async function latestCare(env) {
+// every bin's latest of each: {bin: {feed, weigh, kids, teacher}} (kids / teacher: the condition ratings; within a day the latest logged wins)
+export async function latestCare(env, session) {
   const { results } = await env.DB.prepare(
-    `SELECT ${COLS} FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY bin, kind ORDER BY day DESC, id DESC) AS rn FROM care) WHERE rn = 1`).all();
+    `SELECT ${COLS} FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY bin, kind, rater ORDER BY day DESC, id DESC) AS rn FROM care WHERE ${seen(session)}) WHERE rn = 1`).all();
   const out = {};
-  for (const r of results) (out[r.bin] = out[r.bin] || {})[r.kind] = r;
+  for (const r of results) (out[r.bin] = out[r.bin] || {})[r.kind === "condition" ? r.rater : r.kind] = r;
   return out;
 }
 
@@ -49,10 +55,10 @@ export async function apiCare(request, env, session) {
   const url = new URL(request.url);
   if (request.method === "GET") {
     const q = url.searchParams.get("bin");
-    if (q == null) return json({ ok: true, latest: await latestCare(env) });
+    if (q == null) return json({ ok: true, latest: await latestCare(env, session) });
     const bin = Number(q), limit = Math.min(LIMIT_MAX, Math.max(1, Number(url.searchParams.get("limit")) || 100));
     if (!validBin(bin)) return err(400, "bin: a Pico number");
-    return json({ ok: true, bin, log: await binLog(env, bin, limit) });
+    return json({ ok: true, bin, log: await binLog(env, bin, limit, session) });
   }
   if (request.method !== "POST") return err(405, "method not allowed");
   if (!session) return err(401, "login required");
@@ -64,10 +70,10 @@ export async function apiCare(request, env, session) {
     if (!isInt(body.id)) return err(400, "id required");
     const row = await env.DB.prepare("SELECT bin, by_team FROM care WHERE id = ?1").bind(body.id).first();
     if (!row) return err(404, "no such entry");
-    const staff = session.role === "teacher" || session.role === "admin";
+    const staff = isStaff(session);
     if (!staff && row.by_team !== session.team?.id) return err(403, "a team deletes only what it logged");
     await env.DB.prepare("DELETE FROM care WHERE id = ?1").bind(body.id).run();
-    return json({ ok: true, bin: row.bin, log: await binLog(env, row.bin, 100) });
+    return json({ ok: true, bin: row.bin, log: await binLog(env, row.bin, 100, session) });
   }
 
   const bin = Number(body.bin);
@@ -75,19 +81,27 @@ export async function apiCare(request, env, session) {
   const denied = mayLog(session, bin);
   if (denied) return denied;
   const kind = body.kind;
-  if (kind !== "feed" && kind !== "weigh") return err(400, "kind: feed or weigh");
+  if (kind !== "feed" && kind !== "weigh" && kind !== "condition") return err(400, "kind: feed, weigh or condition");
   const day = checkDay(body.day);
   if (!day) return err(400, "day: a date like 2026-12-16, not in the future");
-  const grams = Number(body.grams);
-  if (!Number.isFinite(grams) || grams <= 0 || grams > GRAMS_MAX) return err(400, "grams: a weight in grams, more than 0");
+  let grams = null, stars = null, rater = null;
+  if (kind === "condition") {
+    stars = Number(body.stars);
+    if (!isInt(stars) || stars < 1 || stars > 5) return err(400, "stars: 1 to 5");
+    rater = isStaff(session) ? "teacher" : "kids";
+  } else {
+    grams = Number(body.grams);
+    if (!Number.isFinite(grams) || grams <= 0 || grams > GRAMS_MAX) return err(400, "grams: a weight in grams, more than 0");
+    grams = Math.round(grams * 10) / 10;
+  }
   const food = kind === "feed" ? clean(body.food, FOOD_MAX) : "";
   if (kind === "feed" && !food) return err(400, "food: what was fed (banana peel, coffee grounds...)");
   const note = clean(body.note, NOTE_MAX);
   const c = await env.DB.prepare("SELECT teacher, period, grp, team FROM classes WHERE bin = ?1").bind(bin).first();
   const r = await env.DB.prepare(
-    `INSERT INTO care (bin, kind, day, food, grams, note, teacher, period, grp, team, by_name, by_team, at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`).bind(
-    bin, kind, day, food || null, Math.round(grams * 10) / 10, note || null, c?.teacher ?? null, c?.period ?? null, c?.grp ?? null, c?.team ?? null,
+    `INSERT INTO care (bin, kind, day, food, grams, stars, rater, note, teacher, period, grp, team, by_name, by_team, at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`).bind(
+    bin, kind, day, food || null, grams, stars, rater, note || null, c?.teacher ?? null, c?.period ?? null, c?.grp ?? null, c?.team ?? null,
     by, session.team?.id ?? null, now()).run();
-  return json({ ok: true, bin, id: r.meta?.last_row_id ?? null, log: await binLog(env, bin, 100) });
+  return json({ ok: true, bin, id: r.meta?.last_row_id ?? null, log: await binLog(env, bin, 100, session) });
 }

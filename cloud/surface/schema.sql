@@ -296,7 +296,8 @@ CREATE TABLE IF NOT EXISTS classes (
 CREATE UNIQUE INDEX IF NOT EXISTS classes_bin ON classes (bin) WHERE bin IS NOT NULL;
 
 -- Feeding and weighing (src/care.js): one row per event, by the Pico's number (bin), with the class it
--- was in then. kind 'feed' (food, grams) or 'weigh' (the whole bin, grams); day is the local date.
+-- was in then. kind 'feed' (food, grams), 'weigh' (the whole bin, grams) or 'condition' (the worms, 1-5
+-- stars, rater 'kids' or 'teacher': a teacher's rating is never shown to a team); day is the local date.
 CREATE TABLE IF NOT EXISTS care (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   bin      INTEGER NOT NULL,
@@ -304,6 +305,8 @@ CREATE TABLE IF NOT EXISTS care (
   day      TEXT NOT NULL,
   food     TEXT,
   grams    REAL,
+  stars    INTEGER,
+  rater    TEXT,
   note     TEXT,
   teacher  TEXT,
   period   INTEGER,
