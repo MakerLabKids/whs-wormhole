@@ -325,6 +325,18 @@ def microphone():
   return picolab.Sensor("MAX9814 mic (GP27)", connect, read)
 
 
+def _lid_wall():
+  """Unix time for a lid event, once a Burrow (or a phone) has told the board the time; else None."""
+  a = globals().get("app")
+  if not a:
+    return None
+  ts, clk = a.wall()
+  return ts if clk != "none" else None
+
+
+LID = picolab.LidWatch(wall=_lid_wall)   # the lid coming off: the distance sensor in it reads long (picolab.LidWatch)
+
+
 def compaction():
   # Time-of-flight aimed down from the lid at the bedding surface. The
   # reading is the gap to the surface in mm; watch it grow as bedding
@@ -360,6 +372,7 @@ def compaction():
     now_ms = time.ticks_ms()
     if raw is not None and dev.status == 11 and 0 < raw < 8190:
       last[0], last[1] = raw, now_ms
+      LID.feed(raw, now_ms)
     elif time.ticks_diff(now_ms, last[1]) > 2000:
       if raw is not None and raw >= 8190:
         # the chip answers, there is just nothing in range (a sensor lying on the desk, pointing at
@@ -367,6 +380,7 @@ def compaction():
         if not DIST_FAR[0]:
           picolab.log("VL53L0X: nothing in range")
         DIST_FAR[0] = True
+        LID.feed(None, now_ms)              # nothing in range: the lid is off (or the sensor is on the desk)
         last[0] = None
         smooth.reset()
         return None
@@ -622,6 +636,7 @@ def data_fn():
   if fan:
     d["fan"] = fan.row(d.get("in_hum_pct"))[4:].strip(": ")   # "ON 45s" / "on in 6s" / "12m if>80%" / "no humidity"
   d["cal_ids"] = list(cal.data)
+  d.update(LID.fields())          # lid_open, lid_n, lid_last, lid_secs: the website logs each opening
   return d
 
 

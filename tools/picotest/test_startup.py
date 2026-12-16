@@ -15,7 +15,8 @@ picolab.log = lambda *a: None
 picolab.say = lambda *a: None
 picolab.station_name = lambda: "Bin 40"
 
-SRC = open("projects/worm-bin/main.py").read()
+with open("projects/worm-bin/main.py") as _f:   # closed now: a file left to the GC closes its number later, under a show file that took it
+  SRC = _f.read()
 SECTION = SRC[SRC.index("# The power-on sequence (see START_DATA_MS"):SRC.index("display.boot(boot_steps)\n") + 25]
 CONFIG = {}
 for k in ("START_DATA_MS", "START_LINK_MS", "START_LOOKING_MS", "START_MLK_MS", "FAN_BOOT_S", "READ_EVERY_MS"):
@@ -111,6 +112,8 @@ def run(team_shows, join_ms, link, msgs, connect_ms=None, out=None):
   """One power-on, 70 s: the Wi-Fi join ends at join_ms (app and messages appear); the link is
   `link` then; at connect_ms the main loop sees it come (it puts the CONNECTED notice up)."""
   global T0
+  gc.collect()        # the cases before: what they left goes now, not in the middle of reading a show file (the unix
+                      # port hands a closed file's number to the next open; a late finaliser closed it under a scan)
   for n in ("team-name", "team-picture"):
     try:
       os.remove("%s/%s.pbm" % (pbmshow.SHOW_DIR, n))

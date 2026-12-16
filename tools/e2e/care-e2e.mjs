@@ -12,7 +12,8 @@ let id = 3;
 const log = { 40: [
   { id: 2, bin: 40, kind: 'weigh', day: '2026-12-09', grams: 1790, by_name: 'Soil Keepers', by_team: 7 },
   { id: 1, bin: 40, kind: 'feed', day: '2026-12-08', food: 'coffee grounds', grams: 30, by_name: 'Mrs. B (teacher)', by_team: 2 },
-  { id: 0, bin: 40, kind: 'condition', day: '2026-12-07', stars: 4, rater: 'kids', note: 'lively', by_name: 'Ana (Soil Keepers)', by_team: 7 }] };
+  { id: 0, bin: 40, kind: 'condition', day: '2026-12-07', stars: 4, rater: 'kids', note: 'lively', by_name: 'Ana (Soil Keepers)', by_team: 7 },
+  { id: -1, bin: 40, kind: 'lid', day: '2026-12-10', at: Math.floor(new Date(2026, 11, 10, 9, 12, 5).getTime() / 1000), secs: 34, by_name: 'the bin', by_team: null }] };
 const posts = [];
 let role = 'teacher';
 const vis = (rows) => (role === 'team' ? rows.filter((r) => !(r.kind === 'condition' && r.rater === 'teacher')) : rows);   // as the website: a team never gets the teacher's
@@ -62,6 +63,7 @@ await page.waitForSelector('.carecard .caresum', { timeout: 15000 });
 let sum = await txt('.caresum');
 ok('the card says when it was last fed, with what and how much', /last fed\s*Dec 8 · coffee grounds · 30 g/.test(sum), sum);
 ok('and the bin\'s weight', /bin weight\s*1.79 kg \(Dec 9\)/.test(sum), sum);
+ok('and when its lid was last opened, and for how long (the bin said so)', /lid last opened\s*Dec 10 09:12:05 for 34 s/.test(sum), sum);
 ok('the form starts on today, with the last food and amount filled in', (await page.inputValue('.careform [name=day]')) === new Date().toLocaleDateString('en-CA') &&
   (await page.inputValue('.careform [name=food]')) === 'coffee grounds' && (await page.inputValue('.careform [name=grams]')) === '30');
 await page.fill('.careform [name=food]', 'banana peel'); await page.fill('.careform [name=grams]', '52.5'); await page.fill('.careform [name=note]', 'chopped');
@@ -77,7 +79,8 @@ await page.fill('.careform [name=grams]', '1830'); await page.click('.careform b
 await page.waitForFunction(() => /1.83 kg/.test(document.querySelector('.caresum').textContent));
 sum = await txt('.caresum');
 ok('a weighing: the new weight and the change since the last one', /bin weight\s*1.83 kg .*\+40 g since Dec 9/.test(sum), sum);
-ok('the history lists every entry, newest first', (await page.$$('.caretable tbody tr')).length === 5);
+ok('the history lists every entry, newest first', (await page.$$('.caretable tbody tr')).length === 6);
+ok('a lid opening is in the history', /lid off 09:12:05 for 34 s/.test((await page.textContent('.caretable')).replace(/\s+/g, ' ')));
 // worm condition, as a teacher: their own row (clickable) and the kids' (read-only)
 ok('a teacher sees a teacher row and the kids\' row', /teacher.*not rated yet.*only teachers see this one/.test(await txt('.cond')) && /kids.*Dec 7 · lively/.test(await txt('.cond')), await txt('.cond'));
 ok('the kids\' stars are not clickable for the teacher', (await page.$$('.cond .condrow:nth-of-type(2) button.star')).length === 0 && (await page.$$('.cond .condrow:nth-of-type(2) .star.on')).length === 4);

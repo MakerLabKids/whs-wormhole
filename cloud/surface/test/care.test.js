@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applySchema, bootstrapAdmin, createTeam, get, loginTeam, postJson } from "./helpers.js";
+import { applySchema, bootstrapAdmin, createTeam, edgeFetch, get, loginTeam, postJson } from "./helpers.js";
 import { checkDay } from "../src/care.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -86,13 +86,33 @@ describe("Feeding and weighing (/api/care)", () => {
     expect(all.kids).toMatchObject({ stars: 4 });
   });
 
+  it("the lid coming off, from the bin's own pushes: logged once, its length filled in when it is back on", async () => {
+    const t0 = Math.floor(Date.now() / 1000) - 120;
+    const snap = (d) => edgeFetch("burrow1", "/v1/edge/snapshot", { method: "POST", body: JSON.stringify({ edge: "burrow1", room: 1, ts: t0 + 120, clk: "ntp",
+      bins: { "1ae80a1c8ef28818": { ts: t0 + 120, name: "Bin 40", bin: 40, d: { code: "x", ...d } } }, status: {} }) });
+    expect((await snap({ lid_open: 1, lid_n: 1, lid_last: t0 })).status).toBe(200);
+    expect((await snap({ lid_open: 1, lid_n: 1, lid_last: t0 })).status).toBe(200);           // the same opening again: one row
+    let lids = (await (await get("/api/care?bin=40")).json()).log.filter((x) => x.kind === "lid");
+    expect(lids.length).toBe(1);
+    expect(lids[0]).toMatchObject({ at: t0, secs: null, by_name: "the bin", team: "Soil Keepers" });
+    await snap({ lid_open: 0, lid_n: 1, lid_last: t0, lid_secs: 34 });                       // back on: how long
+    lids = (await (await get("/api/care?bin=40")).json()).log.filter((x) => x.kind === "lid");
+    expect(lids.map((x) => [x.at, x.secs])).toEqual([[t0, 34]]);
+    await snap({ lid_open: 1, lid_n: 2, lid_last: t0 + 60 });                                 // a second time
+    const latest = (await (await get("/api/care")).json()).latest[40];
+    expect(latest.lid).toMatchObject({ at: t0 + 60 });
+    await snap({ lid_open: 1, lid_n: 1, lid_last: t0 - 5 * 86400 });                          // days old (a bin that was off): not logged
+    expect((await (await get("/api/care?bin=40")).json()).log.filter((x) => x.kind === "lid").length).toBe(2);
+    expect((await postJson("/api/care", { bin: 40, kind: "lid", day: today(), grams: 1 }, { cookie: teacher })).status).toBe(400);   // only the bin says so
+  });
+
   it("deleting: a team only what it logged; a teacher anything", async () => {
     const log = (await (await get("/api/care?bin=40", { cookie: teacher })).json()).log;
     const teams = log.find((x) => x.kind === "weigh"), teachers = log.find((x) => x.food === "banana peel");
     expect((await post({ action: "delete", id: teachers.id }, team40)).status).toBe(403);
     expect((await post({ action: "delete", id: teams.id }, team40)).status).toBe(200);
     expect((await post({ action: "delete", id: teachers.id }, teacher)).status).toBe(200);
-    const left = (await (await get("/api/care?bin=40")).json()).log.filter((x) => x.kind !== "condition").map((x) => x.food);
+    const left = (await (await get("/api/care?bin=40")).json()).log.filter((x) => x.kind === "feed" || x.kind === "weigh").map((x) => x.food);
     expect(left).toEqual(["old lettuce"]);
   });
 });

@@ -10,8 +10,11 @@ readings, team picture, readings, the worm shows (and round again from the team 
       team name and a Pico that has been heard gets team-name and team-picture (from the lab guide's
       docs/shows/teams/), first in its playlist; the box lists who gets them and who is left out, and why.
       Sending again just replaces them. Teams with no show (or a name that doesn't match one) are left out.
+- [ ] Release picolab 0.2.18 to the bins (one first): the lid watch (LidWatch: the distance sensor reads long or
+      out of range for 1 s = lid off; back near usual for 2 s = on; pushes lid_open, lid_n, lid_last, lid_secs).
+      The Surface logs each opening (care kind 'lid'); the bin page shows "lid last opened". Next: news items.
 - [ ] Deploy the Surface (human, laptop): `npx wrangler d1 execute wormhole --remote --file schema.sql` (new table
-      care) THEN `npx wrangler deploy`. Brings: feeding/weight log (bin page card, Classes column), bin page
+      care, with stars/rater/secs and the care_lid index) THEN `npx wrangler deploy`. Brings: feeding/weight log (bin page card, Classes column), bin page
       shows + class/code/pending line, Bins' code table class columns, "wait" note only for Burrows with bins.
 - [ ] Release picolab 0.2.16 (one bin first, then the rest): the new power-on sequence (Woodstock High 4 s,
       team name, readings 5 s, CONNECTED with the bin's number 8.5 s / "Looking for a Burrow" 2 s, readings,

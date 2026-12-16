@@ -10,6 +10,7 @@ import { ackStatements, boardStateStatements, pendingMessages } from "./messages
 import { ackShowStatements, edgeShowFile, pendingShows } from "./shows.js";
 import { edgeCodeFile, pendingCode } from "./picocode.js";
 import { calFor, calStateStatements } from "./cal.js";
+import { lidStatements } from "./care.js";
 import { identFor } from "./classes.js";
 import { addToNews } from "./news.js";
 
@@ -257,6 +258,7 @@ async function snapshot(request, env, edge) {
   stmts.push(...boardStateStatements(env, news("s:", body.messages_state && typeof body.messages_state === "object" ? body.messages_state : {}, (s) => (s && typeof s === "object" ? [s.rev, s.slots] : undefined)), edge, t));
   stmts.push(...ackShowStatements(env, news("r:", bins, (e) => e?.d?.shows_rev), t));          // the boards' shows_rev
   stmts.push(...calStateStatements(env, body.cal_state, edge, t));   // the boards' corrections and calibration points
+  stmts.push(...lidStatements(env, news("l:", bins, (e) => (isInt(e?.d?.lid_last) ? [e.d.lid_last, e.d.lid_secs ?? null, e.d.lid_open ?? 0] : undefined))));   // the lid came off
   stmts.push(...(await partsStatements(env, bins, t).catch(() => [])));   // a part answering for the first time on a bin
   await env.DB.batch(stmts);
   if (repeats.size > 5000) repeats.clear();

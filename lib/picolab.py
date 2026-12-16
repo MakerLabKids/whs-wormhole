@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.17"
+VERSION = "0.2.18"
 
 _i2c = None
 
@@ -241,6 +241,82 @@ def banner(title, lines=()):
   for ln in lines:
     print("  " + ln)
   print("=" * 40)
+
+
+class LidWatch:
+  """The lid coming off, from the distance sensor in it (aimed down at the bedding): a reading
+  much further than usual, or nothing in range at all, for OPEN_MS is the lid open; back near
+  usual for CLOSE_MS is the lid back on. "Usual" is learned from the readings while it is shut
+  (a slow average, so the bedding settling is followed and a hand digging in barely moves it).
+
+    lid = LidWatch(wall=lambda: unix_time_or_None)
+    lid.feed(mm)        # every reading; None = nothing in range
+    lid.fields()        # for the push: lid_open (0/1), lid_n (openings since power-on),
+                        #   lid_last (unix time the last one began), lid_secs (how long it was open)
+  """
+  OPEN_MM = 150        # this much further than usual...
+  OPEN_X = 1.5         # ...and this many times as far (a bin 80 mm deep: 230 mm; 300 mm deep: 450 mm)
+  OPEN_MS = 1000
+  CLOSE_MS = 2000
+  BASE_ALPHA = 0.02    # the usual distance follows the shut readings this fast (per reading)
+
+  def __init__(self, wall=None):
+    self.wall = wall
+    self.base = None
+    self.open = False
+    self._since = None             # when the current run of far (or, open, of near) readings began
+    self._opened = None            # ticks when the lid came off
+    self.count = 0
+    self.last_ts = None
+    self.last_s = None
+
+  def _far(self, mm):
+    return mm is None or (mm >= self.base + self.OPEN_MM and mm >= self.base * self.OPEN_X)
+
+  def feed(self, mm, now=None):
+    now = time.ticks_ms() if now is None else now
+    if self.base is None:
+      if mm is not None:
+        self.base = float(mm)      # the first reading: usual, until the readings say otherwise
+      return
+    far = self._far(mm)
+    if not self.open:
+      if far:
+        if self._since is None:
+          self._since = now
+        elif time.ticks_diff(now, self._since) >= self.OPEN_MS:
+          self.open, self._opened, self.count = True, self._since, self.count + 1
+          ts = None
+          try:
+            ts = self.wall() if self.wall else None
+          except Exception:
+            ts = None
+          self.last_ts = (int(ts) - time.ticks_diff(now, self._since) // 1000) if ts else None
+          self.last_s = None
+          self._since = None
+          log("lid: off (the distance went from %d mm to %s)" % (int(self.base), "nothing in range" if mm is None else "%d mm" % mm))
+      else:
+        self._since = None
+        self.base += (mm - self.base) * self.BASE_ALPHA
+    else:
+      if not far:
+        if self._since is None:
+          self._since = now
+        elif time.ticks_diff(now, self._since) >= self.CLOSE_MS:
+          self.open = False
+          self.last_s = max(0, time.ticks_diff(self._since, self._opened) // 1000)
+          self._since = None
+          log("lid: back on after %d s" % self.last_s)
+      else:
+        self._since = None
+
+  def fields(self):
+    d = {"lid_open": 1 if self.open else 0, "lid_n": self.count}
+    if self.last_ts:
+      d["lid_last"] = self.last_ts
+    if self.last_s is not None:
+      d["lid_secs"] = self.last_s
+    return d
 
 
 class Smoother:

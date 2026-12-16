@@ -297,7 +297,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS classes_bin ON classes (bin) WHERE bin IS NOT 
 
 -- Feeding and weighing (src/care.js): one row per event, by the Pico's number (bin), with the class it
 -- was in then. kind 'feed' (food, grams), 'weigh' (the whole bin, grams) or 'condition' (the worms, 1-5
--- stars, rater 'kids' or 'teacher': a teacher's rating is never shown to a team); day is the local date.
+-- stars, rater 'kids' or 'teacher': a teacher's rating is never shown to a team) or 'lid' (the bin saw its lid
+-- come off: at = when, secs = how long; from the bin itself, src/care.js lidStatements); day is the local date.
 CREATE TABLE IF NOT EXISTS care (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   bin      INTEGER NOT NULL,
@@ -307,6 +308,7 @@ CREATE TABLE IF NOT EXISTS care (
   grams    REAL,
   stars    INTEGER,
   rater    TEXT,
+  secs     INTEGER,
   note     TEXT,
   teacher  TEXT,
   period   INTEGER,
@@ -317,6 +319,8 @@ CREATE TABLE IF NOT EXISTS care (
   at       INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS care_bin_day ON care (bin, day);
+-- a lid opening is logged once, by the bin's own clock (at = when it came off); its length fills in later
+CREATE UNIQUE INDEX IF NOT EXISTS care_lid ON care (bin, at) WHERE kind = 'lid';
 
 -- What the database costs, by day (UTC) and kind of request: rows read and written, as D1 counts
 -- them (src/meter.js adds its sums here about every 5 minutes). GET /api/admin/dbcost.

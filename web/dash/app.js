@@ -1167,6 +1167,7 @@
     }
     return '<span class="stars' + (clickable ? ' pick' : '') + '" role="' + (clickable ? 'group' : 'img') + '" aria-label="' + (n ? n + ' of 5 stars' : 'not rated') + (label ? ' (' + esc(label) + ')' : '') + '">' + h + '</span>';
   }
+  function lidFor(s) { return s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'; }
   function starsText(n) { return n ? '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n) : 'not rated'; }
   function careForm(id, last) {
     var food = last && last.food || '';
@@ -1202,14 +1203,16 @@
   }
   function careHTML(log, o) {
     var feeds = log.filter(function (x) { return x.kind === 'feed'; }), weighs = log.filter(function (x) { return x.kind === 'weigh'; });
-    var lf = feeds[0], lw = weighs[0], pw = weighs[1];
+    var lf = feeds[0], lw = weighs[0], pw = weighs[1], lid = log.filter(function (x) { return x.kind === 'lid'; })[0];
     var since = new Date(Date.now() - 30 * 86400000), sinceDay = since.getFullYear() + '-' + ('0' + (since.getMonth() + 1)).slice(-2) + '-' + ('0' + since.getDate()).slice(-2);
     var month = feeds.filter(function (x) { return x.day >= sinceDay; }).reduce(function (a, x) { return a + (x.grams || 0); }, 0);
     var h = '<h3>Worm care: feeding, weight and condition</h3><div class="caresum">' +
       '<div><span class="k">last fed</span><span class="v">' + (lf ? esc(dayShort(lf.day)) + ' · ' + esc(lf.food || '') + ' · ' + grams(lf.grams) : '<span class="muted">not logged yet</span>') + '</span></div>' +
       '<div><span class="k">fed in the last 30 days</span><span class="v">' + (month ? grams(month) : '–') + '</span></div>' +
       '<div><span class="k">bin weight</span><span class="v">' + (lw ? grams(lw.grams) + ' <small>(' + esc(dayShort(lw.day)) + ')</small>' +
-        (pw ? ' <small class="muted">' + (lw.grams >= pw.grams ? '+' : '−') + grams(Math.abs(lw.grams - pw.grams)) + ' since ' + esc(dayShort(pw.day)) + '</small>' : '') : '<span class="muted">not weighed yet</span>') + '</span></div></div>';
+        (pw ? ' <small class="muted">' + (lw.grams >= pw.grams ? '+' : '−') + grams(Math.abs(lw.grams - pw.grams)) + ' since ' + esc(dayShort(pw.day)) + '</small>' : '') : '<span class="muted">not weighed yet</span>') + '</span></div>' +
+      '<div><span class="k">lid last opened</span><span class="v">' + (lid ? esc(dayShort(lid.day)) + ' ' + esc(clock(lid.at)) + ' <small>' + (lid.secs != null ? 'for ' + lidFor(lid.secs) : 'open now?') + '</small>'
+        : '<span class="muted">not seen yet</span>') + '</span></div></div>';
     /* worm condition: the kids' rating and (teachers only: the website never sends it to a team) the teacher's */
     var conds = log.filter(function (x) { return x.kind === 'condition'; });
     var kids = conds.filter(function (x) { return x.rater === 'kids'; })[0], tch = conds.filter(function (x) { return x.rater === 'teacher'; })[0];
@@ -1230,7 +1233,7 @@
       h += '<div class="tablewrap"><table class="caretable"><thead><tr><th>day</th><th>what</th><th>grams</th><th>note</th><th>logged by</th><th></th></tr></thead><tbody>' +
         log.map(function (x) {
           var mine = staff || (o.me && o.me.team && x.by_team === o.me.team.id);
-          var what = x.kind === 'weigh' ? '<b>bin weight</b>' : x.kind === 'condition' ? '<b>condition</b> ' + starsHTML(x.stars, false) + (x.rater === 'teacher' ? ' <small class="muted">teacher</small>' : '') : esc(x.food || 'fed');
+          var what = x.kind === 'lid' ? '<b>lid off</b> ' + esc(clock(x.at)) + (x.secs != null ? ' for ' + lidFor(x.secs) : '') : x.kind === 'weigh' ? '<b>bin weight</b>' : x.kind === 'condition' ? '<b>condition</b> ' + starsHTML(x.stars, false) + (x.rater === 'teacher' ? ' <small class="muted">teacher</small>' : '') : esc(x.food || 'fed');
           return '<tr><td>' + esc(dayShort(x.day)) + '</td><td>' + what + '</td><td>' + (x.grams ? grams(x.grams) : '') + '</td>' +
             '<td>' + esc(x.note || '') + '</td><td class="muted">' + esc(x.by_name || '') + '</td>' +
             '<td>' + (mine ? '<button type="button" class="btn sm ghost" data-care-del="' + x.id + '">delete</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';

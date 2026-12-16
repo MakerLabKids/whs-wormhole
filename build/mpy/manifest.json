@@ -1,91 +1,91 @@
 {
- "SOURCE.py": "fe5f4d590bdaaa111cede5735788d6a2a906b5062adaec1066267cc2ad68b925",
+ "SOURCE.py": "b01af52e79345fa7cb0820e298de2a5a6ac499138cdf914c8d012bbc7bb696cb",
  "compiler": "MicroPython v1.29.0",
  "files": {
   "ads1115.mpy": {
    "date": "2026-12-16",
-   "sha256": "dcb4230431a1848e376efd0c484004e7693103ee7a08f071afe737a39e8c91c7",
+   "sha256": "d4f8e064184e20cbefdf38915a7770b454cab029c966671c6dece028b7f05195",
    "source": "lib/ads1115.py",
    "source_sha256": "e5bfabf42574597da3d4a70dfc576a55c30f3246bd0ae0380030e90a3581d649"
   },
   "bh1750.mpy": {
    "date": "2026-12-16",
-   "sha256": "1430f15abe508289210e845db32ca61c8123e183cc0695aaff3893689eaff6d6",
+   "sha256": "dce1351935814341e2f642f5cd5d5665547385acb6ed499f1960d3b27e023308",
    "source": "lib/bh1750.py",
    "source_sha256": "10a69e1355b25f4a39b422e87b8e904c1d4b70299ddf4f53c5100463a832b1a3"
   },
   "blelink.mpy": {
    "date": "2026-12-16",
-   "sha256": "01eb2c7c1be0d1606eab54dc38b4b102729ae2abb351da934d91d4e56dd85144",
+   "sha256": "e59ac9ce6010d100757370aaeb11ab87e2f38e2b15de0fc6de5994fc98fde31f",
    "source": "lib/blelink.py",
    "source_sha256": "1cd8e749f926c229bdb66a301b42e6431703f53b3466f3d6e39f2880e88cfba1"
   },
   "bme280.mpy": {
    "date": "2026-12-16",
-   "sha256": "477638490189b111b2c9396cb7edff9f4b70b5f3139e9b2fe422908f8262f5d3",
+   "sha256": "2a7274f012415c049f1f11bd2a78f0157fbbe2551d78da95c0c0333e470b590b",
    "source": "lib/bme280.py",
    "source_sha256": "2b151b073ffd4b00512a4db9bb6d8fe58c85d5154d9065a531cbef4a39e391f8"
   },
   "calmode.mpy": {
    "date": "2026-12-16",
-   "sha256": "9561282c072172330e7f4a2d2fc6b0924ed501f9a84d7ec90914f7355d7acd27",
+   "sha256": "6c37268caecab305aca4b41bf6a1ffa0620fd680b7cdb75bd0f3fe43bcf29b23",
    "source": "lib/calmode.py",
    "source_sha256": "0b76ad028632ea032adc940f9761de51be28fd3391b86f5cf16a0739e2a2f462"
   },
   "logos.mpy": {
    "date": "2026-12-16",
-   "sha256": "e61ec02538086d6b8671e396754f4899a1c36409a1b76778fb2b38163c6fcec0",
+   "sha256": "489f9441208c8deb00397cce6006b2c1fb989bfce279124aa200419ec61c1084",
    "source": "lib/logos.py",
    "source_sha256": "558ebdda896f3a6ea3be35a946e423f6300ab4ee041b9610c39fddf2b0db8328"
   },
   "ota.mpy": {
    "date": "2026-12-16",
-   "sha256": "df9b8895ad8b2ed794b3ea5e838d14f73c402653447204e3f372489ccfa0eaad",
+   "sha256": "0b3741541182b1bd1d89589f41d2dc9076e51fcfed79dc81e0f1851fd540d01c",
    "source": "lib/ota.py",
    "source_sha256": "e1691d292c25fa3e44c075b417453f423a9370ce8ec4b0623070ed0719b2ac37"
   },
   "pbmshow.mpy": {
    "date": "2026-12-16",
-   "sha256": "f716c34be8f3d2c92b09731cf2f2d00347e17da7bbd0889688cb7f87fbb75fc6",
+   "sha256": "855702003f8eab5cc695861332f00bcbb2060284bd2468ba2a46d9475cb2ab59",
    "source": "lib/pbmshow.py",
    "source_sha256": "c73b552d3787afbe2b24b406161b510c893eee5988f705e5037202f2b41f96d3"
   },
   "picolab.mpy": {
    "date": "2026-12-16",
-   "sha256": "466ee977b6cfcf32fc7b7f3a4f05adfab40871647afdb44503637b5dfe850561",
+   "sha256": "5643a61357f7ad22883ffad5b4d01400305f81b8f4381681235a0263f7b86c93",
    "source": "lib/picolab.py",
-   "source_sha256": "8eb59cc318e39a97c5f1659ab5ef1fb510e3ae5a52041948c4087702d8d3153e"
+   "source_sha256": "c91d85c08bae758fa9797937234751eda9732a6a1a50f6c8bfebc42abb788edc"
   },
   "settings.mpy": {
    "date": "2026-12-16",
-   "sha256": "17bc6932a01ec3254273a8c9e093c544187044df958fb49f8a05570389478684",
+   "sha256": "17935651dd2c18251b363fc74bc805f70d3cba19f5c0a4a3215cf05929924ca0",
    "source": "lib/settings.py",
    "source_sha256": "94a4ab05f3a26a3df495e5d692007cd3278a2c2b2ef7959b794e8604d8cefaeb"
   },
   "showsync.mpy": {
    "date": "2026-12-16",
-   "sha256": "5618ec1f59f809f86100d6e4c7ae2c42a41c8870debcd36825c910651ae65e1a",
+   "sha256": "6606f31aa6296a84b8f4ec13f25c6becbfa1126073a474de28e45006ae554de2",
    "source": "lib/showsync.py",
    "source_sha256": "186a75fcb24a6891efb0469035b29a261736951671eccf853b6bd163cdcd149f"
   },
   "ssd1306.mpy": {
    "date": "2026-12-16",
-   "sha256": "57eb1be0cb74a4c9bf077f732addbf38ba4531ff96b825ebc1a0aa4eb6afdfb4",
+   "sha256": "b78d573245588fa4d26d87203aa10fb0d5c5bb8ab4691761fab32f1644ef3344",
    "source": "lib/ssd1306.py",
    "source_sha256": "e8412a4eba3dc01451f142d1a05b25de4359feacf0431f9527165ad3b661db79"
   },
   "vl53l0x.mpy": {
    "date": "2026-12-16",
-   "sha256": "8bf437db04d41d3c0dea696c367191852974e36acbca092bbef098ec1adf9329",
+   "sha256": "8e448383a17dab712ce014513193be9fd642bf9fe3f75ac086809294f20f09de",
    "source": "lib/vl53l0x.py",
    "source_sha256": "bcf4293cce57ca6a7800deaa2bf52afb5fed8ebbac9f59a1ae78447a81fdab65"
   },
   "vl53l1x.mpy": {
    "date": "2026-12-16",
-   "sha256": "b3c55885dc754223e35e2c2c39b340f8ad443f30f574ef8999008da47649415d",
+   "sha256": "0511890694e910c0ac3ae205e9e08d746933afbfc662051826857dd03c48971f",
    "source": "lib/vl53l1x.py",
    "source_sha256": "b5e496c076371a72e6eeb4fbe228a0187785d5e59e7ec23fb1e530efb667b367"
   }
  },
- "version": "0.2.17"
+ "version": "0.2.18"
 }

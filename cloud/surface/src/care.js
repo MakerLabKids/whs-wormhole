@@ -13,11 +13,13 @@
 
 import { err, isInt, json, now, readJson } from "./util.js";
 import { validBin } from "./classes.js";
+import { localDay } from "./news.js";
+const LID_FRESH_S = 2 * 86400;             // a lid opening older than this in a push is old news, already logged
 
 const FOOD_MAX = 40, NOTE_MAX = 120, LIMIT_MAX = 500;
 const GRAMS_MAX = 100000;                  // 100 kg: more than any bin with its stand
 const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const COLS = "id, bin, kind, day, food, grams, stars, rater, note, teacher, period, grp, team, by_name, by_team, at";
+const COLS = "id, bin, kind, day, food, grams, stars, rater, secs, note, teacher, period, grp, team, by_name, by_team, at";
 const isStaff = (session) => !!session && (session.role === "teacher" || session.role === "admin");
 // a teacher's condition ratings, only for teachers and admins
 const seen = (session) => (isStaff(session) ? "1" : "NOT (kind = 'condition' AND rater = 'teacher')");
@@ -104,4 +106,22 @@ export async function apiCare(request, env, session) {
     bin, kind, day, food || null, grams, stars, rater, note || null, c?.teacher ?? null, c?.period ?? null, c?.grp ?? null, c?.team ?? null,
     by, session.team?.id ?? null, now()).run();
   return json({ ok: true, bin, id: r.meta?.last_row_id ?? null, log: await binLog(env, bin, 100, session) });
+}
+
+// The bins' lid openings, from their pushes (the Burrow's snapshot): d.lid_last (unix time the lid came off,
+// by the bin's clock) and d.lid_secs (how long, once it is back on). Each opening is one row, written once
+// (the partial unique index care_lid); its length is filled in when it comes. Statements for the snapshot batch.
+export function lidStatements(env, bins) {
+  const out = [];
+  for (const uid of Object.keys(bins || {})) {
+    const x = bins[uid] || {}, d = x.d || {};
+    const bin = Number(x.bin ?? d.bin?.bin), at = d.lid_last;
+    if (!validBin(bin) || !isInt(at) || at < now() - LID_FRESH_S || at > now() + 600) continue;
+    const secs = isInt(d.lid_secs) && d.lid_secs >= 0 && !d.lid_open ? d.lid_secs : null;
+    out.push(env.DB.prepare(
+      `INSERT INTO care (bin, kind, day, secs, teacher, period, grp, team, by_name, at)
+       SELECT ?1, 'lid', ?2, ?3, c.teacher, c.period, c.grp, c.team, 'the bin', ?4 FROM (SELECT 1) LEFT JOIN classes c ON c.bin = ?1
+       ON CONFLICT (bin, at) WHERE kind = 'lid' DO UPDATE SET secs = COALESCE(excluded.secs, care.secs)`).bind(bin, localDay(at), secs, at));
+  }
+  return out;
 }
