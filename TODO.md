@@ -143,8 +143,9 @@ per-board-per-minute bin_messages rewrite is part of it). Fixes: f433e27, 62e334
 - [ ] Bin 38 (bench board, 01c5491, hand-tuned main.py) refused 2bfba4a: its old updater cannot carry
       settings into a new main.py (out of memory). It needs its files put on over USB; patch its
       main.py, never overwrite it. Its "buffered 105" is the stuck-buffer bug and clears with new code.
-- [ ] Bins 42, 77, 78: powered only for minutes on 12-07 morning (42: 11:35-12:15, 77: 10:35, 78: 12:10-
-      12:20), then nothing. Most likely unplugged in the chaos; check they are plugged in.
+- [ ] Bins 42, 77: powered only for minutes on 12-07 morning (42: 11:35-12:15, 77: 10:35), then nothing.
+      Most likely unplugged in the chaos; check they are plugged in. (Bin 78 is off this list: it is
+      probably the human's demo bin, 2026-12-16; silent since 12-15 15:10 is expected.)
 - [ ] Hall rooms: burrow2 and burrow3 cannot reach the Portal's Wi-Fi (about 150 feet, walls) and run on
       BYLD by themselves; they upload fine but the bin-room Burrows cannot reach them (the peer down/back
       events all day). Fine while every bin is in one room; matters once bins live in rooms 2 and 3.
