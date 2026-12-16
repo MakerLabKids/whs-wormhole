@@ -1968,7 +1968,7 @@
         '<span class="notmark" hidden>all but </span><b>' + (counts[k] || 0) + '</b> ' + PICO_STATES[k] + '</button>'; }).join('') +
       '<button type="button" class="chip" data-pstate="" aria-pressed="false" title="Show every bin"><b>' + total + '</b> all</button></div>' +
       '<div class="tablewrap"><table class="picotable">' + thead + '<tbody>';
-    var held = Object.keys(busy);
+    var held = Object.keys(busy).filter(function (k) { return (j.bins || []).some(function (b) { return b.edge === k; }); });   // a Burrow that is down with no bin on it: nothing to wait for
     if (held.length) h = h.replace('<div class="picolegend"', '<div class="notice" id="pico-hold">Wait before updating bins on ' +
       held.map(function (k) { return '<b>' + esc(k) + '</b> (' + esc(busy[k]) + ')'; }).join(', ') + ': their Burrow cell is marked.</div><div class="picolegend"');
     return h + rows + '</tbody></table></div>';

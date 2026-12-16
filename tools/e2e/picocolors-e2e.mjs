@@ -40,7 +40,8 @@ const srv = http.createServer((q, s) => {
   if (u.pathname === '/api/me') return json({ ok: true, role: 'admin', team: { id: 1, name: 'admin' }, first_name: 'admin' });
   if (u.pathname === '/api/now') return json({ ts: T(), edges: {}, classes: {}, bins: {}, stats: null });
   if (u.pathname === '/api/admin/edges') return json({ ok: true, edges: [{ edge: 'burrow0', room: 0, last_seen: T() - 20, status: {}, bins: [] },
-    { edge: 'burrow1', room: 1, last_seen: T() - 20, status: {}, bins: [] }, { edge: 'burrow3', room: 3, last_seen: T() - 900, status: {}, bins: [] }] });
+    { edge: 'burrow1', room: 1, last_seen: T() - 20, status: {}, bins: [] }, { edge: 'burrow3', room: 3, last_seen: T() - 900, status: {}, bins: [] },
+    { edge: 'burrow2', room: 2, last_seen: T() - 3600, status: {}, bins: [] }] });   // down, but no bin is on it
   if (u.pathname === '/api/admin/alerts') return json({ ok: true, open: [], standing: [], closed: [] });
   if (u.pathname === '/api/admin/events') return json({ ok: true, events: [] });
   if (u.pathname === '/api/admin/rollout') return json({ ok: true, open: 'burrow0', rollouts: [{ edge: 'burrow0', build: '3b3d50c', done_at: null, error: null },
@@ -107,6 +108,7 @@ ok('each row names its Burrow', r[31].burrow === 'burrow1' && !r[31].hold, r[31]
 ok('a Burrow being updated: that cell is orange and says so; the row keeps its own colour', r[30].hold && /^burrow0 being updated to 3b3d50c$/.test(r[30].burrow.replace(/\s+/g, ' ')) && r[30].burrowBg === 'rgb(232, 118, 44)' && r[30].bg === 'rgb(255, 255, 255)', r[30].burrow + ' ' + r[30].burrowBg);
 ok('a Burrow not heard for a while: orange too', r[38].hold && /^burrow3 not heard for 15 min$/.test(r[38].burrow.replace(/\s+/g, ' ')), r[38].burrow);
 ok('a Burrow whose update is done is not marked', !r[32].hold);
+ok('a Burrow that is down with no bin on it is not in the note (burrow2: nothing to wait for)', !/burrow2/.test(await page.textContent('#pico-hold')), await page.textContent('#pico-hold'));
 ok('a note above the table names them', /Wait before updating bins on burrow0 \(being updated to 3b3d50c\), burrow3 \(not heard for 15 min\)/.test(await page.textContent('#pico-hold')), await page.textContent('#pico-hold'));
 // the question is the site's own box, not the browser's grey one
 let native = 0; page.on('dialog', (d) => { native++; d.dismiss(); });
@@ -134,10 +136,11 @@ await page.waitForSelector('dialog.wormbox', { state: 'detached' });
 ok('"Not now": nothing is sent', posts.length === 0);
 await page.click('.picotable tbody tr button[data-pico="u31"]');
 await page.waitForSelector('dialog.wormbox[open]');
+const y1 = await page.evaluate(() => window.scrollY);   // after the click brought the button into view
 await page.click('#wb-yes');
 await page.waitForFunction(() => window.__posted === undefined || true); await page.waitForTimeout(600);
 ok('"Update": the request goes out', posts.length === 1 && /"uid":"u31","version":"ddd4444"/.test(posts[0]), posts.join());
-ok('and the page stays where it was scrolled to (it used to jump to the top)', Math.abs((await page.evaluate(() => window.scrollY)) - y0) < 3 && y0 > 100, y0 + ' -> ' + await page.evaluate(() => window.scrollY));
+ok('and the page stays where it was scrolled to (it used to jump to the top)', Math.abs((await page.evaluate(() => window.scrollY)) - y1) < 3 && y0 > 100, y1 + ' -> ' + await page.evaluate(() => window.scrollY));
 await page.fill('#pico-commit', 'nope');
 await page.click('#pico-release');
 await page.waitForSelector('dialog.wormbox[open]');
