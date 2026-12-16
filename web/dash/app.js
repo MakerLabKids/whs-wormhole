@@ -1799,7 +1799,7 @@
      like "30-34, 41"; name: any part of it) or a list of what is there (Burrow, running, asked for,
      state), and a click on a column's heading sorts by it (again: the other way). Ticked bins stay
      ticked. "Update selected" and "Update shown" give those bins the release in one request. */
-  var picoCols = { bin: '', name: '', edge: '', code: '', want: '', state: '' };
+  var picoCols = { bin: '', name: '', team: '', teacher: '', period: '', group: '', edge: '', code: '', want: '', state: '' };
   var picoSort = { k: 'bin', dir: 1 }, picoSel = {};
   var PICO_ORDER = ['fail', 'silent', 'busy', 'old', 'one', 'ok'];
   function picoBinMatch(q, bin) {
@@ -1818,7 +1818,8 @@
     var c = picoCols;
     if (c.bin && !picoBinMatch(c.bin, tr.dataset.bin)) return false;
     if (c.name && tr.dataset.label.toLowerCase().indexOf(c.name.trim().toLowerCase()) < 0) return false;
-    return ['edge', 'code', 'want', 'state'].every(function (k) { return !c[k] || tr.dataset[k] === (c[k] === '(none)' ? '' : c[k]); });
+    if (c.team && tr.dataset.team.toLowerCase().indexOf(c.team.trim().toLowerCase()) < 0) return false;
+    return ['teacher', 'period', 'group', 'edge', 'code', 'want', 'state'].every(function (k) { return !c[k] || tr.dataset[k] === (c[k] === '(none)' ? '' : c[k]); });
   }
   function picoCount(root) {
     var trs = Array.prototype.slice.call(root.querySelectorAll('.picotable tbody tr'));
@@ -1838,7 +1839,8 @@
     var k = picoSort.k, d = picoSort.dir;
     var key = function (t) {
       return k === 'bin' ? Number(t.dataset.bin === '' ? 1e9 : t.dataset.bin) : k === 'code' ? Number(t.dataset.codeidx) : k === 'want' ? Number(t.dataset.wantidx)
-        : k === 'state' ? PICO_ORDER.indexOf(t.dataset.state) : (k === 'name' ? t.dataset.label : t.dataset.edge || '~').toLowerCase();
+        : k === 'state' ? PICO_ORDER.indexOf(t.dataset.state) : k === 'period' || k === 'group' ? Number(t.dataset[k] === '' ? 1e9 : t.dataset[k])
+        : (k === 'name' ? t.dataset.label : (k === 'team' || k === 'teacher' ? t.dataset[k] : t.dataset.edge) || '~').toLowerCase();
     };
     var trs = Array.prototype.slice.call(tb.children);
     trs.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : Number(a.dataset.bin || 1e9) - Number(b.dataset.bin || 1e9)) * (x === y ? 1 : d); });
@@ -1911,7 +1913,7 @@
     var real = rel.filter(function (r) { return r.created_by !== 'baseline' && live[r.version]; }).map(function (r) { return r.version; });
     var now = nowS(), rows = '', counts = {}, seenNow = {}, busy = burrowsBusy(rollout, edges, now);
     var relIdx = {}; rel.forEach(function (r, i) { relIdx[r.version] = i; });
-    var vals = { edge: {}, code: {}, want: {}, state: {} }, here = {};
+    var vals = { teacher: {}, period: {}, group: {}, edge: {}, code: {}, want: {}, state: {} }, here = {};
     var tally = function (k, v) { vals[k][v] = (vals[k][v] || 0) + 1; };
     (j.bins || []).forEach(function (b) {
       // the newest instruction wins (as the Surface's targetFor): its own target only if set after every bin's
@@ -1929,13 +1931,17 @@
         : ps === 'one' ? '1 release behind'
         : behind > 1 ? behind + ' releases behind' : 'older than every release';
       here[b.uid] = 1;
+      var cl = { team: b.team || '', teacher: b.teacher || '', period: b.period != null ? String(b.period) : '', group: b.group != null ? String(b.group) : '' };   // its class (the Classes page)
+      tally('teacher', cl.teacher); tally('period', cl.period); tally('group', cl.group);
       tally('edge', b.edge || ''); tally('code', b.code || ''); tally('want', want); tally('state', ps);
       var label = b.name || b.uid;
       rows += '<tr class="pico-' + ps + (was && was !== ps ? ' pico-flash' : '') + '"' + (was && was !== ps ? ' style="--from: var(--pico-' + was + '); --to: var(--pico-' + ps + ')"' : '') +
-        ' data-state="' + ps + '" data-uid="' + esc(b.uid) + '" data-bin="' + esc(b.bin != null ? b.bin : '') + '" data-label="' + esc(label) + '" data-edge="' + esc(b.edge || '') +
+        ' data-state="' + ps + '" data-uid="' + esc(b.uid) + '" data-bin="' + esc(b.bin != null ? b.bin : '') + '" data-label="' + esc(label) + '" data-team="' + esc(cl.team) + '" data-teacher="' + esc(cl.teacher) + '" data-period="' + esc(cl.period) + '" data-group="' + esc(cl.group) + '" data-edge="' + esc(b.edge || '') +
         '" data-code="' + esc(b.code || '') + '" data-want="' + esc(want) + '" data-codeidx="' + (b.code in relIdx ? relIdx[b.code] : 999) + '" data-wantidx="' + (want in relIdx ? relIdx[want] : 999) + '">' +
         '<td class="picksel"><input type="checkbox" class="pico-pick" aria-label="tick ' + esc(label) + '"' + (picoSel[b.uid] ? ' checked' : '') + '></td>' +
         '<td>' + binLink(b.uid, esc(b.bin != null ? b.bin : '?')) + '</td><td>' + binLink(b.uid, esc(label)) + '</td>' +
+        '<td>' + (cl.team ? esc(cl.team) : '<span class="muted">–</span>') + '</td><td>' + (cl.teacher ? esc(cl.teacher) : '<span class="muted">–</span>') + '</td>' +
+        '<td>' + (cl.period ? esc(cl.period) : '<span class="muted">–</span>') + '</td><td>' + (cl.group ? esc(cl.group) : '<span class="muted">–</span>') + '</td>' +
         '<td' + (busy[b.edge] ? ' class="pico-hold" title="' + esc(b.edge + ' is ' + busy[b.edge] + ': wait before updating this bin') + '"' : '') + ' data-burrow="' + esc(b.edge || '') + '">' + (b.edge ? devLink(b.edge) : '–') +
         (busy[b.edge] ? ' <small>' + esc(busy[b.edge]) + '</small>' : '') + '</td><td class="mono">' + esc(b.code || '?') + '</td><td class="mono">' + esc(want) +
         '</td><td>' + state + '</td><td>' + (latest ? '<button type="button" class="btn sm" data-pico="' + esc(b.uid) + '"' + (busy[b.edge] ? ' data-hold="' + esc(b.edge + ' is ' + busy[b.edge]) + '"' : '') + '>Update</button>' : '') +
@@ -1950,16 +1956,19 @@
     var pick = function (k, t) {
       var cur = picoCols[k], keys = Object.keys(vals[k]);
       if (cur && keys.indexOf(cur === '(none)' ? '' : cur) < 0) keys.push(cur === '(none)' ? '' : cur);     // chosen, now on no bin: kept, with 0
-      keys.sort(function (a, b) { return k === 'state' ? PICO_ORDER.indexOf(a) - PICO_ORDER.indexOf(b) : k === 'edge' ? (a < b ? -1 : 1)
+      keys.sort(function (a, b) { return k === 'state' ? PICO_ORDER.indexOf(a) - PICO_ORDER.indexOf(b) : k === 'edge' || k === 'teacher' ? (a < b ? -1 : 1)
+        : k === 'period' || k === 'group' ? (a === '' ? 1e9 : +a) - (b === '' ? 1e9 : +b)
         : ((a in relIdx ? relIdx[a] : 999) - (b in relIdx ? relIdx[b] : 999)) || (a < b ? -1 : 1); });
-      return '<th><select class="pico-f" data-col="' + k + '" aria-label="show only bins whose ' + t + ' is"><option value="">all</option>' + keys.map(function (v) {
+      return '<th><select class="pico-f" data-col="' + k + '"' + (k === 'period' || k === 'group' ? ' style="width:5em"' : '') + ' aria-label="show only bins whose ' + t + ' is"><option value="">all</option>' + keys.map(function (v) {
         var val = v === '' ? '(none)' : v;
         return '<option value="' + esc(val) + '"' + (cur === val ? ' selected' : '') + '>' + esc(nameOf(k, v)) + ' (' + (vals[k][v] || 0) + ')</option>'; }).join('') + '</select></th>';
     };
-    var thead = '<thead><tr><th></th>' + sortTh('bin', 'bin') + sortTh('name', 'name') + sortTh('edge', 'Burrow') + sortTh('code', 'running') + sortTh('want', 'asked for') + sortTh('state', 'state') + '<th></th></tr>' +
+    var thead = '<thead><tr><th></th>' + sortTh('bin', 'bin') + sortTh('name', 'name') + sortTh('team', 'team') + sortTh('teacher', 'teacher') + sortTh('period', 'period') + sortTh('group', 'group') + sortTh('edge', 'Burrow') + sortTh('code', 'running') + sortTh('want', 'asked for') + sortTh('state', 'state') + '<th></th></tr>' +
       '<tr class="picofilters"><th><input type="checkbox" id="pico-all" aria-label="tick every bin shown"></th>' +
       '<th><input type="text" class="pico-f" id="pico-f-bin" data-col="bin" placeholder="30-34, 41" value="' + esc(picoCols.bin) + '" autocomplete="off" aria-label="show only these bin numbers"></th>' +
       '<th><input type="text" class="pico-f" id="pico-f-name" data-col="name" placeholder="any part" value="' + esc(picoCols.name) + '" autocomplete="off" aria-label="show only names with"></th>' +
+      '<th><input type="text" class="pico-f" id="pico-f-team" data-col="team" placeholder="any part" value="' + esc(picoCols.team) + '" autocomplete="off" aria-label="show only teams with"></th>' +
+      pick('teacher', 'teacher') + pick('period', 'period') + pick('group', 'group number') +
       pick('edge', 'Burrow') + pick('code', 'running release') + pick('want', 'asked-for release') + pick('state', 'state') +
       '<th><button type="button" class="btn sm ghost" id="pico-clear" style="visibility:hidden">clear filters</button></th></tr></thead>';
     var total = (j.bins || []).length;

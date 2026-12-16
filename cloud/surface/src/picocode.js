@@ -114,6 +114,13 @@ export async function picoStatus(env) {
         code: d.code || null, trial: !!d.code_trial, error: d.code_error || null };
     }
   }
+  // the bin's class (the Classes page): teacher, period, group number and team name, by the Pico's number
+  const cls = new Map(((await env.DB.prepare("SELECT teacher, period, grp, team, bin FROM classes WHERE bin IS NOT NULL").all()).results || [])
+    .map((r) => [r.bin, r]));
+  for (const b of Object.values(bins)) {
+    const c = b.bin != null ? cls.get(Number(b.bin)) : null;
+    Object.assign(b, { teacher: c?.teacher ?? null, period: c?.period ?? null, group: c?.grp ?? null, team: c?.team ?? null });
+  }
   return json({ ok: true, releases, targets, bins: Object.values(bins).sort((a, b) => (a.bin ?? 999) - (b.bin ?? 999)) });
 }
 

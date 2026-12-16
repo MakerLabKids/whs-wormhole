@@ -26,9 +26,9 @@ const pico = () => ({ ok: true, releases, targets: step === 0 ? [{ uid: 'u35', v
   bins: [
     b(30, 'ccc3333', { edge: 'burrow0' }),                                // newest: white; its Burrow is being updated
     b(38, 'ccc3333', { edge: 'burrow3' }),                                // its Burrow has not reported for 15 min
-    b(31, 'bbb2222'),                                                     // one behind: gray
+    b(31, 'bbb2222', { team: 'Los Worms', teacher: 'Mrs. Burkhalter', period: 1, group: 2 }),   // one behind: gray; in a class
     step === 0 ? b(32, 'aaa1111') : b(32, 'aaa1111'),                     // two behind: yellow; then asked to update: green
-    b(33, '7235aa1'),                                                     // older than every release: yellow
+    b(33, '7235aa1', { team: 'The Worm Pro Bros', teacher: 'Mrs. Sliger', period: 7, group: 1 }),   // older than every release: yellow
     b(34, 'bbb2222', { error: 'ccc3333: could not carry settings' }),     // rolled back: red, though only one behind
     step === 0 ? b(35, 'bbb2222') : b(35, 'ccc3333'),                     // asked for ccc3333: green; then up to date: white
     b(36, 'ccc3333', { ts: T() - 3600 }),                                 // silent for an hour: orange
@@ -63,8 +63,9 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, co
 const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
 await page.goto(W + '/admin/edges'); await page.waitForSelector('.picotable tbody tr', { timeout: 15000 });
 const rows = () => page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[1].textContent, {
-  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[6].textContent.trim(), bg: getComputedStyle(tr.cells[2]).backgroundColor,
-  burrow: tr.cells[3].textContent.trim(), hold: tr.cells[3].classList.contains('pico-hold'), burrowBg: getComputedStyle(tr.cells[3]).backgroundColor }])));
+  state: tr.dataset.state, flash: tr.classList.contains('pico-flash'), text: tr.cells[10].textContent.trim(), bg: getComputedStyle(tr.cells[2]).backgroundColor,
+  burrow: tr.cells[7].textContent.trim(), hold: tr.cells[7].classList.contains('pico-hold'), burrowBg: getComputedStyle(tr.cells[7]).backgroundColor,
+  cls: [3, 4, 5, 6].map((i) => tr.cells[i].textContent.trim()).join('|') }])));
 let r = await rows();
 const states = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.state]));
 ok('each row has its state', JSON.stringify(states) === JSON.stringify({ 30: 'ok', 31: 'one', 32: 'old', 33: 'old', 34: 'fail', 35: 'busy', 36: 'silent', 37: 'busy', 38: 'ok' }), JSON.stringify(states));
@@ -174,7 +175,7 @@ step = 2;
 await page.click('.tabs button[data-tab="sessions"]'); await page.waitForTimeout(300);
 await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
 const want = await page.$$eval('.picotable tbody tr', (trs) => Object.fromEntries(trs.map((tr) => [tr.cells[1].textContent,
-  tr.cells[5].textContent.trim() + (tr.querySelector('[data-pico-stop]') ? ' stop' : '')])));
+  tr.cells[9].textContent.trim() + (tr.querySelector('[data-pico-stop]') ? ' stop' : '')])));
 ok('a bin\'s own target older than every bin\'s: it gets every bin\'s, and no stop of its own', want[31] === 'ccc3333' && want[33] === 'ccc3333', JSON.stringify(want));
 ok('its own target set after every bin\'s: its own, with its stop', want[37] === 'bbb2222 stop', want[37]);
 
@@ -225,6 +226,20 @@ ok('and then nothing is ticked', (await page.textContent('[data-pico-many="sel"]
 await page.selectOption('.picotable select[data-col="state"]', 'ok'); await page.click('.picotable tbody tr[data-uid="u35"] .pico-pick');
 await page.locator('#pico').screenshot({ path: path.resolve(import.meta.dirname, 'shots/pico-filters.png') });
 
+// the class columns: team, teacher, period, group number (from the Classes page); filter and sort by them
+await page.click('.tabs button[data-tab="edges"]'); await page.waitForSelector('.picotable tbody tr', { state: 'attached' });
+await page.click('#pico-clear').catch(() => {});
+let rc = await rows();
+ok('a bin in a class shows its team, teacher, period and group', rc['31'].cls === 'Los Worms|Mrs. Burkhalter|1|2' && rc['33'].cls === 'The Worm Pro Bros|Mrs. Sliger|7|1', rc['31'].cls + ' / ' + rc['33'].cls);
+ok('a bin in no class: dashes', rc['35'].cls === '–|–|–|–', rc['35'].cls);
+await page.selectOption('select.pico-f[data-col="teacher"]', 'Mrs. Sliger');
+ok('the teacher filter shows only her bins', (await visible()) === '33', await visible());
+await page.selectOption('select.pico-f[data-col="teacher"]', '');
+await page.fill('#pico-f-team', 'worm');
+ok('the team filter matches any part of the name', (await visible()) === '31 33', await visible());
+await page.fill('#pico-f-team', '');
+await page.click('.picotable [data-sort="period"]');
+ok('sorting by period: the classes in order, the bins in none last', (await visible()).startsWith('31 33'), await visible());
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await browser.close(); srv.close();
 console.log(fails ? fails + ' FAILED' : 'row colours OK');

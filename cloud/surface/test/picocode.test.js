@@ -89,6 +89,17 @@ describe("Pico code over Wi-Fi: releases and targets", () => {
     expect((await r.json()).targets.map((t) => t.uid)).toEqual(["aaaa0000aaaa0001"]);
   });
 
+  it("each bin in the status carries its class: teacher, period, group number, team name", async () => {
+    await snapshot({ cccc0000cccc0003: { ts: 3, name: "Bin 41", bin: 41, d: { code: "abc1234" } }, aaaa0000aaaa0001: { ts: 3, name: "A", d: { code: "abc1234" } } });
+    const r = await postJson("/api/admin/classes", { action: "save", rows: [
+      { teacher: "Mrs. Burkhalter", period: 1, grp: 4, team: "The Living Worm Stones", bin: 41, tbin: 4 }] }, { cookie: admin.cookie });
+    expect(r.status).toBe(200);
+    const st = await (await get("/api/admin/pico", { cookie: admin.cookie })).json();
+    const b = Object.fromEntries(st.bins.map((x) => [x.uid, x]));
+    expect(b.cccc0000cccc0003).toMatchObject({ bin: 41, teacher: "Mrs. Burkhalter", period: 1, group: 4, team: "The Living Worm Stones" });
+    expect(b.aaaa0000aaaa0001).toMatchObject({ teacher: null, period: null, group: null, team: null });   // in no class
+  });
+
   // ---- only the changed files travel ----
   // what the boards were flashed with (commit 0dd0000): the same main.py and page, an older picolab
   const OLD = { ...SRC, "lib/picolab.py": "VERSION = '1'\n" };
