@@ -396,6 +396,21 @@ for _ in range(6500):
     if d3._mq and not was: passes += 1
     was = d3._mq
 assert passes == 4 and d3._show is None, passes        # at 3, 23, 43 and 63 s
+# a title too long to sit still ("Bin 40: Soil Keepers", 20 letters) scrolls, and the marquee still gets
+# its pass once per stretch of readings: right after a whole crossing of the name, never cutting into one
+import gc; gc.collect()                                # the unix port's small heap: earlier sections leave garbage
+d4 = fresh(["Bin 40: Soil Keepers", "SOIL: 21.8C"]); d4.MOSTLY_DATA = True; d4.HOLD_MS = 20000
+d4.marquee = "Woodstock High School"; d4.shows = [ShowA]
+order = []; mq_x0 = []
+for i in range(2500):                                   # 25 s
+    if i % 200 == 0: gc.collect()
+    faketime.advance(0.01); d4.oled.calls = []; d4.tick()
+    w = "show" if d4._show else ("mq" if d4._mq else "name")
+    if not order or order[-1] != w:
+        order.append(w)
+        if w == "mq": mq_x0.append(d4._x)
+assert order[:4] == ["name", "mq", "name", "show"], order
+assert mq_x0 and all(x is None or x >= 127 for x in mq_x0), mq_x0     # the marquee enters from the right edge
 print("mostly data OK")
 
 # ---- interrupt(): a button was pressed, the menu goes up NOW, whatever was playing

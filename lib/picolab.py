@@ -18,7 +18,7 @@ from machine import I2C, Pin, unique_id
 # Version of the code ON THE PICO (framework, programs, drivers): bump on ANY on-Pico change, not
 # for docs/website. 0.1.x patch, bumped freely; 0.2.0 minor: ASK THE OWNER; 1.0.0 go-live, no
 # breaking changes after. Shown by the self-test and the worm-bin startup screen.
-VERSION = "0.2.14"
+VERSION = "0.2.15"
 
 _i2c = None
 
@@ -669,6 +669,9 @@ class Display:
           self._mq = False                      # back to the name; the readings' time keeps running
         elif self._mq:
           self._mq, self._hold_at = False, now  # back to the name
+        elif (self.MOSTLY_DATA and self.marquee and self._mq_for != self._hold_at
+              and time.ticks_diff(now, self._hold_at) >= self.MARQUEE_AFTER_MS):
+          self._mq, self._mq_for = True, self._hold_at   # a long name ("Bin 40: Soil Keepers") has crossed: the marquee's turn
         elif time.ticks_diff(now, self._hold_at) >= self.HOLD_MS:
           self._after_hold(now)                 # the name has had its HOLD_MS
         self._x, self._scroll_at = 128, now

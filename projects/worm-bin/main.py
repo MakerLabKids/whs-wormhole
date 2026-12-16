@@ -638,6 +638,16 @@ ROWS_PER_SCREEN = 6
 DIST_FAR = [False]     # the distance sensor answers but sees nothing in range
 
 
+def title_name():
+  """The screen's title: the bin's number and its team, "Bin 40: Soil Keepers" (the team from the
+  website's class lists, kept in bin.json). A bin with no team yet, or one whose team is just its own
+  name, says "Bin 40". Too long to sit still, it scrolls, and the marquee still gets its turn."""
+  team = str((app.bin or {}).get("team") or "").strip()
+  if not team or team == app.ssid:
+    return app.ssid
+  return "%s: %s" % (app.ssid, team)
+
+
 def fmt(val, pattern="%s"):
   return "--" if val is None else pattern % val
 
@@ -996,10 +1006,11 @@ try:
     if len(pages) > 1 and time.ticks_diff(now, page_deadline) >= 0:
       page = (page + 1) % len(pages)
       page_deadline = time.ticks_add(now, screen_dwell(pages[page]) * 1000)
-    title = app.ssid if len(pages) == 1 else app.ssid + " %d/%d" % (page + 1, len(pages))
+    name = title_name()
+    title = name if len(pages) == 1 else name + " %d/%d" % (page + 1, len(pages))
     lines = [title] + [text for text, _ in pages[page]]
     if display._boot_data:             # the first screen: the four readings every bin has, -- if missing
-      lines = [app.ssid] + boot_rows(d)
+      lines = [name] + boot_rows(d)
     display.show(lines)
 
     if heartbeat.ready():
