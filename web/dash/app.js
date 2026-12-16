@@ -1157,7 +1157,28 @@
        last LIVE_WINDOW_S and drawn with the same charts as the history ranges, one point per
        second instead of one bucket per 5 minutes. Kept only while this page is open. */
     var LIVE_WINDOW_S = 600, liveRows = [], liveSig = null;
+    /* the bin's own shows at the top, playing as on its screen: its team's name and picture, its teacher's name */
+    var reel = el('div', 'card binreel'); main.appendChild(reel);
+    var reelPlayer = !S.local && window.Shows && Shows.player ? Shows.player(reel, { uid: uid }) : (reel.hidden = true, null);
     var head = el('div', 'card binhead'); main.appendChild(head);
+    /* its code (admins): what it runs, and an update on its way or one that rolled back (/api/admin/pico) */
+    var codeInfo = null;
+    function loadCode() {
+      if (S.local || !S.me || S.me.role !== 'admin') return;
+      api('/api/admin/pico').then(function (j) { codeInfo = j; drawHead(); }).catch(function () { });
+    }
+    function codeState() {
+      if (!codeInfo) return '';
+      var b = (codeInfo.bins || []).filter(function (x) { return x.uid === uid; })[0];
+      if (!b) return '';
+      var star = null, own = null;
+      (codeInfo.targets || []).forEach(function (t) { if (t.uid === '*') star = t; else if (t.uid === uid) own = t; });
+      var want = own && (!star || (own.set_at || 0) > (star.set_at || 0)) ? own : star;     // the newest instruction wins
+      if (b.error) return ' · <span class="bad">last update rolled back: ' + esc(b.error) + '</span>';
+      if (b.trial) return ' · <span class="warn">trying ' + esc(b.code) + ' (keeps it after a minute)</span>';
+      if (want && want.version && want.version !== b.code) return ' · <span class="warn">update to <span class="mono">' + esc(want.version) + '</span> on its way' + (want.set_at ? ' (asked ' + esc(ago(want.set_at)) + ')' : '') + '</span>';
+      return ' · up to date';
+    }
     /* the bin's PIN, for a signed-in teacher or admin: worked out by the website from the name and
        address the bin last reported (the board's own rule); shown on demand, hidden again on a click */
     var staff = !S.local && S.me && (S.me.role === 'teacher' || S.me.role === 'admin');
@@ -1198,8 +1219,14 @@
       var per = e ? periodOf(e) : roster && roster.period, bn = e ? binNoOf(e) : roster && roster.bin, room = e ? roomOf(e) : roster && roster.room;
       var st = e ? statusOf(e) : 'stale';
       var d = (e && e.d) || {};
-      head.innerHTML = '<div><div class="team">' + esc(name) + '</div><div class="meta">Period ' + esc(per != null ? per : '?') + ' · Bin ' + esc(bn != null ? bn : '?') +
-        ' · Room ' + esc(room != null ? room : '?') + ' · <span class="mono">' + esc(uid) + '</span>' + (d.name && d.name !== name ? ' · ' + esc(d.name) : '') + '</div>' +
+      var c = e ? classOf(e) : null, edge = (e && (e.edge || d.edge)) || null;
+      head.innerHTML = '<div><div class="team">' + esc(name) + '</div>' +
+        '<div class="meta">' + (c ? esc(c.cls || '?') + ' · Period ' + esc(c.period != null ? c.period : '?') + ' · Group ' + esc(c.group != null ? c.group : '?') +
+          (c.tbin != null ? ' · teacher\'s bin ' + esc(c.tbin) : '')
+          : 'Period ' + esc(per != null ? per : '?') + ' · <span class="muted">in no class yet</span>') + '</div>' +
+        '<div class="meta">Pico ' + esc(bn != null ? bn : '?') + ' · Room ' + esc(room != null ? room : '?') + ' · Burrow ' + (edge ? esc(edge) : '?') +
+        ' · code <span class="mono">' + esc(d.code || '?') + '</span>' + codeState() +
+        ' · <span class="mono">' + esc(uid) + '</span>' + (d.name && d.name !== name ? ' · ' + esc(d.name) : '') + '</div>' +
         '<div class="meta"><span class="lamp tile-' + st + '" title="' + (e ? esc(statusWhy(e)) : '') + '">' + STATUS_LABEL[st] + '</span> · last reading ' + (e ? '<span class="agefix">' + agoFixed(e.ts) + '</span> (' + clock(e.ts) + ', clock ' + esc(e.clk || '?') + ')' : 'none yet') +
         (d.ip ? ' · <span class="mono">' + esc(d.ip) + '</span>' : '') + (isNum(d.rssi) ? ' · ' + d.rssi + ' dBm' : '') + '</div></div>' +
         '<div class="nowrow">' + [['air temp', airOf(d).t, '°C'], ['air humidity', airOf(d).h, '%'], ['air pressure', isNum(airOf(d).p) ? Math.round(airOf(d).p) : null, ' hPa'], ['room temp', airOf(d).room, '°C'], ['soil moisture 1', d.moist1_pct, '%'], ['soil moisture 2', d.moist2_pct, '%'],
@@ -1453,7 +1480,8 @@
       charts.push({ ch: ch, ms: ms, card: card, unit: unit });
     }
 
-    drawHead(); drawWatch();
+    drawHead(); drawWatch(); loadCode();
+    var codeTick = setInterval(loadCode, 60000);
     if (!e) api('/api/bins').then(function (b) { roster = b && b[uid]; drawHead(); }).catch(function () { });
     load();
     startPolling(); startSSE();
@@ -1468,7 +1496,7 @@
     });
     var watchTick = setInterval(function () { if (S.watch[uid]) showInfo(); }, 1000);
     return { onNow: drawHead, onProjector: onProjector, onSSE: function () { showInfo(); if (curRange === 'live' && !charts.length) drawLive(); },
-      destroy: function () { clearInterval(watchTick); setWatch(uid, false); destroyCharts(); } };
+      destroy: function () { clearInterval(watchTick); clearInterval(codeTick); if (reelPlayer) reelPlayer.destroy(); setWatch(uid, false); destroyCharts(); } };
   }
 
   /* ---- view: live ---------------------------------------------------- */

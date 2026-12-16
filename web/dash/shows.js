@@ -133,5 +133,65 @@ window.Shows = (function () {
     load();
     return { reload: load };
   }
-  return { create: create };
+  /* The bin's own shows, playing as on its screen: Shows.player(el, {uid}) -> {destroy}. From the
+     website's public show list (anyone may watch them), in the bin's order: its team's name, its team's
+     picture, its teacher's name, then any other of its files. Each plays at its own speed and holds its
+     last frame; then the next; round again. Nothing to show: the element stays hidden. */
+  var ORDER = ['team-name', 'team-picture', 'teacher-name'];
+  var LABEL = { 'team-name': 'team name', 'team-picture': 'team picture', 'teacher-name': 'teacher' };
+  function parsePbm(buf) {
+    var b = new Uint8Array(buf), i = 0, frames = [], fps = 10, hold = 0, w = 128, h = 64;
+    function line() { var s = ''; while (i < b.length && b[i] !== 10) s += String.fromCharCode(b[i++]); i++; return s; }
+    while (i < b.length) {
+      if (line().trim() !== 'P4') break;
+      var l;
+      while ((l = line()).charAt(0) === '#') { var m = /#\s*(fps|hold)\s+(\d+)/.exec(l); if (m && !frames.length) { if (m[1] === 'fps') fps = +m[2]; else hold = +m[2]; } }
+      var wh = l.trim().split(/\s+/); w = +wh[0]; h = +wh[1];
+      var n = Math.ceil(w / 8) * h; frames.push(b.subarray(i, i + n)); i += n;
+    }
+    return { frames: frames, w: w, h: h, fps: Math.max(1, Math.min(20, fps)), hold: hold || (frames.length === 1 ? 4000 : 600) };
+  }
+  function player(el, opts) {
+    var alive = true, timers = [];
+    el.hidden = true;
+    fetch('/api/public/shows').then(function (r) { return r.json(); }).then(function (j) {
+      var mine = ((j && j.files) || []).filter(function (f) { return f.uid === opts.uid; });
+      mine.sort(function (a, b) {
+        var x = ORDER.indexOf(a.name), y = ORDER.indexOf(b.name);
+        return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a.name < b.name ? -1 : 1);
+      });
+      if (!mine.length || !alive) return;
+      return Promise.all(mine.map(function (f) {
+        return fetch('/api/public/shows/' + f.sha256).then(function (r) { return r.arrayBuffer(); })
+          .then(function (buf) { var s = parsePbm(buf); s.name = f.name; return s; }).catch(function () { return null; });
+      })).then(function (shows) {
+        shows = shows.filter(function (s) { return s && s.frames.length; });
+        if (!shows.length || !alive) return;
+        el.hidden = false;
+        el.innerHTML = '<div class="reel">' + shows.map(function (s, k) {
+          return '<figure data-k="' + k + '"><canvas width="128" height="64" aria-label="' + esc(LABEL[s.name] || s.name) + ' show"></canvas>' +
+            '<figcaption>' + esc(LABEL[s.name] || s.name) + '</figcaption></figure>'; }).join('') + '</div>';
+        // every show plays in its own little screen, all at once, each looping at its own speed
+        shows.forEach(function (s, k) {
+          var c = el.querySelector('figure[data-k="' + k + '"] canvas'), x = c.getContext('2d'), img = x.createImageData(128, 64), t = 0;
+          var ox = Math.floor((128 - s.w) / 2), oy = Math.floor((64 - s.h) / 2), row = Math.ceil(s.w / 8);
+          function draw() {
+            if (!alive) return;
+            var fr = s.frames[t], d = img.data;
+            for (var p = 0; p < d.length; p += 4) { d[p] = 0; d[p + 1] = 0; d[p + 2] = 0; d[p + 3] = 255; }
+            for (var y = 0; y < s.h; y++) for (var xx = 0; xx < s.w; xx++) {
+              if (fr[y * row + (xx >> 3)] & (0x80 >> (xx & 7))) { var q = ((y + oy) * 128 + xx + ox) * 4; d[q] = 125; d[q + 1] = 211; d[q + 2] = 252; }
+            }
+            x.putImageData(img, 0, 0);
+            var last = t === s.frames.length - 1;
+            t = last ? 0 : t + 1;
+            timers[k] = setTimeout(draw, last ? s.hold + 1200 : 1000 / s.fps);   // one timer per show, replaced each frame
+          }
+          draw();
+        });
+      });
+    }).catch(function () {});
+    return { destroy: function () { alive = false; timers.forEach(clearTimeout); } };
+  }
+  return { create: create, player: player };
 })();

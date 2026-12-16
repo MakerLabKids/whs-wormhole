@@ -256,6 +256,12 @@ body.projector .group h2 { font-size: 24px; }
 .binhead { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; }
 .binhead .team { font-size: 28px; font-weight: bold; }
 .binhead .meta { color: var(--muted); font-size: 14px; }
+.binhead .meta .bad { color: var(--alarm); font-weight: bold; } .binhead .meta .warn { color: #B2561A; font-weight: bold; }
+/* the bin's own shows at the top of its page, playing as on its screen */
+.binreel .reel { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.binreel figure { margin: 0; }
+.binreel canvas { width: 256px; height: 128px; image-rendering: pixelated; background: #000; border: 5px solid #1e293b; border-radius: 8px; display: block; }
+.binreel figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; text-align: center; }
 .nowrow { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
 .nowrow .rd .v { font-size: 20px; }
 .ranges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 14px 0 8px; }
