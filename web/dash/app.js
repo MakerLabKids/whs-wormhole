@@ -2726,15 +2726,10 @@
     function periods(teacher) { var p = {}; J.rows.forEach(function (r) { if (r.teacher === teacher) p[r.period] = 1; }); return Object.keys(p).map(Number).sort(function (a, b) { return a - b; }); }
     function shown() { return J.rows.filter(function (r) { return r.teacher === sel.teacher && String(r.period) === String(sel.period); }); }
     /* the saved groups of this class, with groups 1-6 it does not have yet as empty rows (saved once something is typed in them) */
-    /* the saved groups, and empty rows to fill in only up to six in all (the lowest numbers not used): a class
-       with groups 2-7 has its six and no empty group 1 */
     function withEmpty(rows) {
-      var by = {}, n = GROUPS, out = [], need = GROUPS - rows.length;
+      var by = {}, n = GROUPS, out = [];
       rows.forEach(function (r) { by[r.grp] = r; if (r.grp > n) n = r.grp; });
-      for (var g = 1; g <= n + GROUPS; g++) {
-        if (by[g]) out.push(by[g]);
-        else if (need > 0 && g <= Math.max(n, GROUPS)) { out.push({ grp: g, tbin: null, team: '', bin: null, empty: true }); need--; }
-      }
+      for (var g = 1; g <= n; g++) if (by[g]) out.push(by[g]); else if (g <= GROUPS) out.push({ grp: g, tbin: null, team: '', bin: null, empty: true });
       return out;
     }
     /* what the Pico itself says, against the row */
