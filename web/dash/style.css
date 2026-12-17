@@ -541,3 +541,9 @@ dialog.wormbox .wb-actions .btn { min-width: 110px; }
 .clstable input.cls-tbin, .clstable input.cls-bin { width: 4.5em; min-width: 0; } .clstable input.cls-team { width: 12em; min-width: 9em; }
 .clstable .cls-status { max-width: 13em; }
 .clstable .nw { white-space: nowrap; }
+/* the Classes table: every cell centred on its row; the Pico number big, its box as tall as the team name's */
+.clstable td { vertical-align: middle; }
+.clstable input { box-sizing: border-box; height: 34px; line-height: 20px; }
+.clstable input.cls-bin { padding-top: 2px; padding-bottom: 2px; }
+.clstable td.cls-cond-td .clscare, .clstable td.cls-fed-td .clscare, .clstable td.cls-wt-td .clscare { line-height: 1.35; }
+.clstable td.cls-status { line-height: 1.35; }
