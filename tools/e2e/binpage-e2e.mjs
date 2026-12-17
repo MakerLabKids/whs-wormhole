@@ -52,7 +52,7 @@ ok('another bin\'s shows are not among them', (await page.$$('.binreel figure'))
 const hrefs = await page.$$eval('.binreel a.reelshow', (as) => as.map((x) => [x.getAttribute('href'), x.getAttribute('target')]));
 ok('each one opens in the show maker with that show loaded, in this tab', hrefs.length === 3 && hrefs.every(([h, t]) => /^https:\/\/makerlabkids\.github\.io\/whs-wormhole\/shows\.html\?show=[a-z]{64}&name=team-/.test(h) || /&name=teacher-name$/.test(h)) && hrefs.every(([, t]) => t === null) && /show=c{64}&name=team-name$/.test(hrefs[0][0]), JSON.stringify(hrefs));
 const head = (await page.textContent('.binhead')).replace(/\s+/g, ' ');
-ok('its class: teacher, period, group, teacher\'s bin number', /Mrs\. Burkhalter · Period 1 · Group 1 · teacher's bin 1/.test(head), head);
+ok('its class: teacher, period, group', /Mrs\. Burkhalter · Period 1 · Group 1Pico 40/.test(head), head);
 ok('its Pico number, room, Burrow and the code it runs', /Pico 40 · Room 0 · Burrow burrow0 · code 4895bf6/.test(head), head);
 ok('an update on its way says so (its own target is newer than every bin\'s)', /update to 2d4c1b4 on its way \(asked 5 min ago\)/.test(head), head);
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/binpage.png'), clip: { x: 0, y: 0, width: 1280, height: 520 } });

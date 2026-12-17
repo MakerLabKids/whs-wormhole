@@ -14,7 +14,12 @@ const log = { 40: [
   { id: 1, bin: 40, kind: 'feed', day: '2026-12-08', food: 'coffee grounds', grams: 30, by_name: 'Mrs. B (teacher)', by_team: 2 },
   { id: 0, bin: 40, kind: 'condition', day: '2026-12-07', stars: 4, rater: 'kids', note: 'lively', by_name: 'Ana (Soil Keepers)', by_team: 7 },
   { id: -1, bin: 40, kind: 'lid', day: '2026-12-10', at: Math.floor(new Date(2026, 11, 10, 9, 12, 5).getTime() / 1000), secs: 34, by_name: 'the bin', by_team: null }] };
-const posts = [];
+const posts = [], classPosts = [];
+const CLASSES = () => ({ ok: true, now: T(), rows: [
+    { teacher: 'Mrs. Burkhalter', period: 1, grp: 1, tbin: 1, team: 'Soil Keepers', bin: 40 },
+    { teacher: 'Mrs. Burkhalter', period: 1, grp: 2, tbin: 7, team: 'Los Worms', bin: 31 },
+    { teacher: 'Mrs. Burkhalter', period: 1, grp: 3, tbin: 3, team: 'No Pico Yet', bin: null }],
+  picos: { 40: { uid: UID, name: 'Bin 40', team: 'Soil Keepers', period: 1, teacher: 'Mrs. Burkhalter', group: 1, tbin: 1, ts: T() - 30 } } });
 let role = 'teacher';
 const vis = (rows) => (role === 'team' ? rows.filter((r) => !(r.kind === 'condition' && r.rater === 'teacher')) : rows);   // as the website: a team never gets the teacher's
 const sorted = (b) => (log[b] || []).sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : y.id - x.id));
@@ -38,7 +43,9 @@ const srv = http.createServer((q, s) => {
     }); return;
   }
   if (u.pathname === '/api/care') return u.searchParams.get('bin') ? json({ ok: true, log: vis(sorted(u.searchParams.get('bin'))) }) : json({ ok: true, latest: latest() });
-  if (u.pathname === '/api/admin/classes') return json({ ok: true, now: T(), rows: [
+  if (u.pathname === '/api/admin/classes' && q.method === 'POST') { let body = ''; q.on('data', (c) => { body += c; }); q.on('end', () => { classPosts.push(JSON.parse(body)); json(CLASSES()); }); return; }
+  if (u.pathname === '/api/admin/classes') return json(CLASSES());
+  if (u.pathname === '/api/admin/classes-old') return json({ ok: true, now: T(), rows: [
     { teacher: 'Mrs. Burkhalter', period: 1, grp: 1, tbin: 1, team: 'Soil Keepers', bin: 40 },
     { teacher: 'Mrs. Burkhalter', period: 1, grp: 2, tbin: 2, team: 'Los Worms', bin: 31 },
     { teacher: 'Mrs. Burkhalter', period: 1, grp: 3, tbin: 3, team: 'No Pico Yet', bin: null }],
@@ -104,7 +111,8 @@ await page.waitForSelector('.cls-fed-td .clscare', { timeout: 15000 });
 await page.waitForFunction(() => /coffee/.test(document.querySelector('tr[data-grp="1"] .cls-fed-td').textContent));
 const careCell = async (g, k) => txt('tr[data-grp="' + g + '"] .cls-' + k + '-td');
 const heads = (await page.$$eval('.clstable thead th', (t) => t.map((x) => x.textContent.trim())));
-ok('the table has its own columns: worm condition, last fed, bin weight; log sits with remove', heads.slice(5).join('|') === 'worm condition (yours)|last fed|bin weight|' &&
+ok('no teacher\'s bin number column (it is the group number now)', heads.slice(0, 4).join('|') === 'group|team name|Pico number (on its lid)|on the Pico now' && !(await page.$('.cls-tbin')), heads.join('|'));
+ok('the table has its own columns: worm condition, last fed, bin weight; log sits with remove', heads.slice(4).join('|') === 'worm condition (yours)|last fed|bin weight|' &&
   (await page.$$('tr[data-grp="1"] td.cls-acts .cls-care')).length === 1 && (await page.$$('tr[data-grp="1"] td.cls-acts .cls-del')).length === 1, heads.join('|'));
 ok('each group: when it was last fed, with what, and its weight, in their columns', /Dec 8\s*coffee grounds · 30 g/.test(await careCell(1, 'fed')) && /1.83 kg\s*Dec \d+/.test(await careCell(1, 'wt')), (await careCell(1, 'fed')) + ' / ' + (await careCell(1, 'wt')));
 ok('a group not fed yet says so', /not fed yet/.test(await careCell(2, 'fed')) && /not weighed yet/.test(await careCell(2, 'wt')));
@@ -149,6 +157,13 @@ await page.click('.cond button.star[data-stars="5"]');
 await page.waitForFunction(() => document.querySelectorAll('.cond .star.on').length === 5);
 ok('their click logs a kids\' rating', posts[posts.length - 1].stars === 5 && log[40].some((r) => r.rater === 'kids' && r.stars === 5));
 ok('no page errors', errs.length === 0, errs.join(' | '));
+// saving a class: each group's teacher's bin number is its group number (group 2 had 7: it becomes 2)
+role = 'teacher';
+await page.goto(W + '/admin/classes'); await page.waitForSelector('#clsf');
+await page.click('#clsf button[type=submit]');
+await page.waitForFunction(() => /Saved/.test(document.getElementById('clsmsg').textContent));
+const saved = classPosts[classPosts.length - 1].rows.map((r) => [r.grp, r.tbin]);
+ok('saving: each group\'s bin number is its group number; empty rows stay unsaved', JSON.stringify(saved) === '[[1,1],[2,2],[3,3]]', JSON.stringify(saved));
 await browser.close(); srv.close();
 console.log(fails ? fails + ' FAILED' : 'feeding and weighing OK');
 process.exit(fails ? 1 : 0);

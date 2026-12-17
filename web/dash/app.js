@@ -1332,8 +1332,7 @@
       var d = (e && e.d) || {};
       var c = e ? classOf(e) : null, edge = (e && (e.edge || d.edge)) || null;
       head.innerHTML = '<div><div class="team">' + esc(name) + '</div>' +
-        '<div class="meta">' + (c ? esc(c.cls || '?') + ' · Period ' + esc(c.period != null ? c.period : '?') + ' · Group ' + esc(c.group != null ? c.group : '?') +
-          (c.tbin != null ? ' · teacher\'s bin ' + esc(c.tbin) : '')
+        '<div class="meta">' + (c ? esc(c.cls || '?') + ' · Period ' + esc(c.period != null ? c.period : '?') + ' · Group ' + esc(c.group != null ? c.group : '?')
           : 'Period ' + esc(per != null ? per : '?') + ' · <span class="muted">in no class yet</span>') + '</div>' +
         '<div class="meta">Pico ' + esc(bn != null ? bn : '?') + ' · Room ' + esc(room != null ? room : '?') + ' · Burrow ' + (edge ? esc(edge) : '?') +
         ' · code <span class="mono">' + esc(d.code || '?') + '</span>' + codeState() +
@@ -2860,11 +2859,10 @@
         var rows = withEmpty(shown());
         $('#clsrows', body).innerHTML = !J.rows.length
           ? '<div class="empty">No classes yet. Import a list (CSV), or add a class.</div>'
-          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th>worm condition <small>(yours)</small></th><th>last fed</th><th>bin weight</th><th></th></tr></thead><tbody>' +
+          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th>worm condition <small>(yours)</small></th><th>last fed</th><th>bin weight</th><th></th></tr></thead><tbody>' +
             rows.map(function (r) {
               var pu = r.bin != null && J.picos[r.bin] && J.picos[r.bin].uid;
               return '<tr data-grp="' + r.grp + '"' + (r.empty ? ' data-empty="1"' : '') + '><td>' + (pu ? '<a class="clsgrp" href="/bin/' + encodeURIComponent(pu) + '" data-tip-title="Group ' + r.grp + (r.team ? ': ' + esc(r.team) : '') + '" data-tip="Its bin\'s page: readings, shows, feeding, weight and stars." data-tip-foot="Click to open it.">' + r.grp + '</a>' : r.grp) + '</td>' +
-                '<td><input class="cls-tbin" type="number" min="0" max="9999" value="' + esc(r.tbin == null ? '' : r.tbin) + '" aria-label="teacher\'s bin number, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-team" type="text" maxlength="32" value="' + esc(r.team || '') + '" aria-label="team name, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-bin" type="number" min="2" max="99" list="clsfreelist" value="' + esc(r.bin == null ? '' : r.bin) + '" aria-label="Pico number, group ' + r.grp + '"></td>' +
                 '<td class="cls-status">' + status(r) + '</td>' + careTds(r) +
@@ -2878,9 +2876,9 @@
           $('#clsf', body).onsubmit = function (ev) {
             ev.preventDefault();
             var out = Array.prototype.map.call(body.querySelectorAll('#clsf tbody tr'), function (tr) {
-              return { teacher: sel.teacher, period: Number(sel.period), grp: Number(tr.dataset.grp), tbin: $('.cls-tbin', tr).value.trim(), team: $('.cls-team', tr).value, bin: $('.cls-bin', tr).value.trim(), empty: !!tr.dataset.empty };
-            }).filter(function (o) { return !o.empty || o.tbin || o.team.trim() || o.bin; })   /* an empty row left empty stays unsaved */
-              .map(function (o) { delete o.empty; return o; });
+              return { teacher: sel.teacher, period: Number(sel.period), grp: Number(tr.dataset.grp), team: $('.cls-team', tr).value, bin: $('.cls-bin', tr).value.trim(), empty: !!tr.dataset.empty };
+            }).filter(function (o) { return !o.empty || o.team.trim() || o.bin; })   /* an empty row left empty stays unsaved */
+              .map(function (o) { delete o.empty; o.tbin = o.grp; return o; });      /* the teacher's bin number is the group number */
             if (out.length) post({ action: 'save', rows: out }, function () { say('Saved ' + sel.teacher + ', period ' + sel.period + '.'); });
           };
           $('#clsgrp', body).onclick = function () {
