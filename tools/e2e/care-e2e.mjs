@@ -113,16 +113,27 @@ await page.fill('#clscareform [name=food]', 'apple scraps'); await page.fill('#c
 await page.click('#clscareform button[type=submit]');
 await page.waitForFunction(() => /apple scraps/.test(document.querySelector('tr[data-grp="2"] .cls-care-td').textContent));
 ok('logging there sends Pico 31 and updates its row at once', posts[posts.length - 1].bin === 31 && /fed .* · apple scraps · 25 g/.test(await txt('tr[data-grp="2"] .cls-care-td')), JSON.stringify(posts[posts.length - 1]));
+await page.click('#clscareform [name=kind]'); await page.selectOption('#clscareform [name=kind]', 'weigh'); await page.fill('#clscareform [name=grams]', '1500');
+await page.click('#clscareform button[type=submit]');
+await page.waitForFunction(() => /1.50 kg/.test(document.querySelector('tr[data-grp="2"] .cls-care-td').textContent));
+ok('a weight logged there keeps the feeding in the row (it used to drop everything else)', /apple scraps/.test(await txt('tr[data-grp="2"] .cls-care-td')));
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/care-classes.png'), fullPage: true });
 // the class page's stars: the teacher's own; hover tells their note and the kids'
 const cell = page.locator('tr[data-grp="1"] .clscond');
 ok('the class page shows the teacher\'s stars for each group', (await page.$$('tr[data-grp="1"] .clscond .star.on')).length === 2);
 await cell.hover(); await page.waitForTimeout(600);
-const tipText = (await page.evaluate(() => { const t = [...document.querySelectorAll('body > div')].find((d) => /Worm condition/.test(d.textContent) && d.offsetParent !== null); return t ? t.textContent : ''; })).replace(/\s+/g, ' ');
-ok('hovering shows their note and the kids\' stars and note', /Yours: ★★☆☆☆ .*too wet: add paper/.test(tipText) && /The kids: ★★★★☆ .*lively/.test(tipText), tipText);
+const tipNow = async () => (await page.evaluate(() => { const t = [...document.querySelectorAll('body > div')].find((d) => /Worm care/.test(d.textContent) && d.offsetParent !== null); return t ? t.textContent : ''; })).replace(/\s+/g, ' ');
+const tipText = await tipNow();
+ok('hovering the cell shows everything logged: feeding, weight, lid, their stars and note, the kids\' stars and note',
+  /Fed: Dec 8 · coffee grounds · 30 g/.test(tipText) && /Bin weight: 1.83 kg \(Dec \d+\)/.test(tipText) && /Lid last opened: Dec 10 09:12:05 for 34 s/.test(tipText) &&
+  /Your stars: ★★☆☆☆ \(.*\): too wet: add paper/.test(tipText) && /The kids' stars: ★★★★☆ \(Dec 7\): lively/.test(tipText), tipText);
+const href1 = await page.getAttribute('tr[data-grp="1"] a.clsgrp', 'href');
+ok('the group number links to its bin\'s page; a group with no Pico heard has no link', href1 === '/bin/' + UID && !(await page.$('tr[data-grp="2"] a.clsgrp')) && !(await page.$('tr[data-grp="3"] a.clsgrp')), href1);
 await page.click('tr[data-grp="2"] .clscond button.star[data-stars="5"]');
 await page.waitForFunction(() => document.querySelectorAll('tr[data-grp="2"] .clscond .star.on').length === 5);
 ok('a star click on the class page logs for that group\'s Pico', posts[posts.length - 1].bin === 31 && posts[posts.length - 1].stars === 5);
+await page.hover('tr[data-grp="2"] .clscare'); await page.waitForTimeout(600);
+ok('and its hover card has the new stars, the feeding and the weight', /Your stars: ★★★★★/.test(await tipNow()) && /Fed: .*apple scraps · 25 g/.test(await tipNow()) && /Bin weight: 1.50 kg/.test(await tipNow()), await tipNow());
 
 // as the bin's own team: only the kids' row, clickable; never the teacher's rating
 role = 'team';

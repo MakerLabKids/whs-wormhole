@@ -2653,11 +2653,16 @@
     function loadCareLatest() { api('/api/care').then(function (j) { careLatest = j.latest || {}; drawCareCells(); }).catch(function () { }); }
     function careCell(r) {
       if (r.bin == null) return '<span class="muted">needs a Pico</span>';
-      var c = careLatest[r.bin] || {}, f = c.feed, w = c.weigh, tc = c.teacher, kc = c.kids;
-      var tip = 'Yours: ' + (tc ? starsText(tc.stars) + ' (' + dayShort(tc.day) + ')' + (tc.note ? ' ' + tc.note : '') : 'not rated yet') +
-        '\nThe kids: ' + (kc ? starsText(kc.stars) + ' (' + dayShort(kc.day) + ')' + (kc.note ? ' ' + kc.note : '') : 'not rated yet');
-      return '<div class="clscare"><span class="clscond" data-tip-title="Worm condition" data-tip="' + esc(tip) + '" data-tip-foot="Click a star to rate; the kids never see your rating.">' +
-        starsHTML(tc ? tc.stars : 0, true, 'your rating, group ' + r.grp) + '</span><br>' + (f ? 'fed ' + esc(dayShort(f.day)) + ' · ' + esc(f.food || '') + ' · ' + grams(f.grams) : '<span class="muted">not fed yet</span>') +
+      var c = careLatest[r.bin] || {}, f = c.feed, w = c.weigh, tc = c.teacher, kc = c.kids, ld = c.lid;
+      var who = function (x) { return x.by_name ? ', ' + x.by_name : ''; };
+      // the whole cell's hover card: everything logged for this group, the latest of each
+      var tip = ['Fed: ' + (f ? dayShort(f.day) + ' · ' + (f.food || '') + ' · ' + grams(f.grams) + (f.note ? ' (' + f.note + ')' : '') + who(f) : 'not logged yet'),
+        'Bin weight: ' + (w ? grams(w.grams) + ' (' + dayShort(w.day) + ')' + who(w) : 'not weighed yet'),
+        'Lid last opened: ' + (ld ? dayShort(ld.day) + ' ' + clock(ld.at) + (ld.secs != null ? ' for ' + lidFor(ld.secs) : '') : 'not seen yet'),
+        'Your stars: ' + (tc ? starsText(tc.stars) + ' (' + dayShort(tc.day) + ')' + (tc.note ? ': ' + tc.note : '') : 'not rated yet'),
+        'The kids\' stars: ' + (kc ? starsText(kc.stars) + ' (' + dayShort(kc.day) + ')' + (kc.note ? ': ' + kc.note : '') + who(kc) : 'not rated yet')].join('\n');
+      return '<div class="clscare" data-tip-title="Worm care: ' + esc(r.team || 'Pico ' + r.bin) + '" data-tip="' + esc(tip) + '" data-tip-foot="Click a star to rate (the kids never see yours); log for a feeding, a weight or a note.">' +
+        '<span class="clscond">' + starsHTML(tc ? tc.stars : 0, true, 'your rating, group ' + r.grp) + '</span><br>' + (f ? 'fed ' + esc(dayShort(f.day)) + ' · ' + esc(f.food || '') + ' · ' + grams(f.grams) : '<span class="muted">not fed yet</span>') +
         '<br>' + (w ? 'weighs ' + grams(w.grams) + ' <span class="muted">(' + esc(dayShort(w.day)) + ')</span>' : '<span class="muted">not weighed yet</span>') +
         ' <button type="button" class="btn sm ghost cls-care" data-bin="' + r.bin + '">log</button></div>';
     }
@@ -2680,10 +2685,8 @@
       box.innerHTML = '<div class="card"><b>Log for group ' + r.grp + (r.team ? ' · ' + esc(r.team) : '') + ' (Pico ' + r.bin + ')</b> ' +
         '<a href="#" id="clscareclose" class="muted">close</a>' + careForm('clscareform', last) + '</div>';
       $('#clscareclose', body).onclick = function (ev) { ev.preventDefault(); careOpen = null; drawCarePanel(); };
-      wireForm($('#clscareform', body), r.bin, function (log, j) {
-        var f = log.filter(function (x) { return x.kind === 'feed'; })[0], w = log.filter(function (x) { return x.kind === 'weigh'; })[0];
-        careLatest[r.bin] = { feed: f, weigh: w };
-        var keep = careOpen; drawCareCells(); careOpen = keep;
+      wireForm($('#clscareform', body), r.bin, function () {
+        loadCareLatest();                       // the row's cell and its hover card, from the website (every kind, both ratings)
         say('Logged for ' + (r.team || 'Pico ' + r.bin) + '.');
       });
     }
@@ -2846,7 +2849,8 @@
           ? '<div class="empty">No classes yet. Import a list (CSV), or add a class.</div>'
           : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th>feeding and weight</th><th></th></tr></thead><tbody>' +
             rows.map(function (r) {
-              return '<tr data-grp="' + r.grp + '"' + (r.empty ? ' data-empty="1"' : '') + '><td>' + r.grp + '</td>' +
+              var pu = r.bin != null && J.picos[r.bin] && J.picos[r.bin].uid;
+              return '<tr data-grp="' + r.grp + '"' + (r.empty ? ' data-empty="1"' : '') + '><td>' + (pu ? '<a class="clsgrp" href="/bin/' + encodeURIComponent(pu) + '" data-tip-title="Group ' + r.grp + (r.team ? ': ' + esc(r.team) : '') + '" data-tip="Its bin\'s page: readings, shows, feeding, weight and stars." data-tip-foot="Click to open it.">' + r.grp + '</a>' : r.grp) + '</td>' +
                 '<td><input class="cls-tbin" type="number" min="0" max="9999" value="' + esc(r.tbin == null ? '' : r.tbin) + '" aria-label="teacher\'s bin number, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-team" type="text" maxlength="32" value="' + esc(r.team || '') + '" aria-label="team name, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-bin" type="number" min="2" max="99" list="clsfreelist" value="' + esc(r.bin == null ? '' : r.bin) + '" aria-label="Pico number, group ' + r.grp + '"></td>' +
