@@ -120,14 +120,21 @@ ok('a group with no Pico: it needs one first, and has no log button', /needs a P
 await page.click('tr[data-grp="2"] .cls-care');
 await page.waitForSelector('#clscareform');
 ok('"log" opens the quick form under the table, for that group', /Log for group 2 · Los Worms \(Pico 31\)/.test(await txt('#clscare')));
+await page.waitForFunction(() => /Nothing logged yet/.test(document.getElementById('clscarelog').textContent));
+ok('under the form, everything logged for that group (nothing yet)', /Everything logged for Los Worms\s*Nothing logged yet/.test(await txt('#clscare')));
 await page.fill('#clscareform [name=food]', 'apple scraps'); await page.fill('#clscareform [name=grams]', '25');
 await page.click('#clscareform button[type=submit]');
 await page.waitForFunction(() => /apple scraps/.test(document.querySelector('tr[data-grp="2"] .cls-fed-td').textContent));
+await page.waitForFunction(() => document.querySelectorAll('#clscarelog .caretable tbody tr').length === 1);
+ok('the new entry is at once in the list under the form', /apple scraps/.test(await txt('#clscarelog')));
 ok('logging there sends Pico 31 and updates its row at once', posts[posts.length - 1].bin === 31 && /apple scraps · 25 g/.test(await careCell(2, 'fed')), JSON.stringify(posts[posts.length - 1]));
 await page.click('#clscareform [name=kind]'); await page.selectOption('#clscareform [name=kind]', 'weigh'); await page.fill('#clscareform [name=grams]', '1500');
 await page.click('#clscareform button[type=submit]');
 await page.waitForFunction(() => /1.50 kg/.test(document.querySelector('tr[data-grp="2"] .cls-wt-td').textContent));
 ok('a weight logged there keeps the feeding in the row (it used to drop everything else)', /apple scraps/.test(await careCell(2, 'fed')));
+await page.waitForFunction(() => document.querySelectorAll('#clscarelog .caretable tbody tr').length === 2);
+ok('the list under the form: both, newest first', /bin weight.*apple scraps/.test(await txt('#clscarelog')), await txt('#clscarelog'));
+ok('no "Picos heard that are in no class yet" when there are none', !/Picos heard that are in no class yet/.test(await page.textContent('body')));
 await page.screenshot({ path: path.resolve(import.meta.dirname, 'shots/care-classes.png'), fullPage: true });
 // the class page's stars: the teacher's own; hover tells their note and the kids'
 const cell = page.locator('tr[data-grp="1"] .clscond');

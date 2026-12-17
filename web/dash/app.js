@@ -1228,6 +1228,12 @@
       '</div>';
     if (o.canLog) h += careForm('careform-' + o.bin, lf);
     else if (!o.me) h += '<p class="muted">Sign in to log a feeding or a weighing.</p>';
+    return h + careHistory(log, o);
+  }
+  /* every entry, newest first, with delete for whoever may (the bin page's card, the Classes page's log panel) */
+  function careHistory(log, o) {
+    var h = '';
+    if (!log.length) return '<p class="muted">Nothing logged yet.</p>';
     if (log.length) {
       var staff = o.me && (o.me.role === 'teacher' || o.me.role === 'admin');
       h += '<div class="tablewrap"><table class="caretable"><thead><tr><th>day</th><th>what</th><th>grams</th><th>note</th><th>logged by</th><th></th></tr></thead><tbody>' +
@@ -2695,9 +2701,17 @@
       if (!r) { box.innerHTML = ''; return; }
       var last = (careLatest[r.bin] || {}).feed;
       box.innerHTML = '<div class="card"><b>Log for group ' + r.grp + (r.team ? ' · ' + esc(r.team) : '') + ' (Pico ' + r.bin + ')</b> ' +
-        '<a href="#" id="clscareclose" class="muted">close</a>' + careForm('clscareform', last) + '</div>';
+        '<a href="#" id="clscareclose" class="muted">close</a>' + careForm('clscareform', last) +
+        '<h4 class="clscarelog-h">Everything logged for ' + esc(r.team || 'Pico ' + r.bin) + '</h4><div id="clscarelog" class="muted">loading…</div></div>';
+      var showLog = function (log) {
+        var el2 = $('#clscarelog', body); if (!el2) return;
+        el2.className = ''; el2.innerHTML = careHistory(log, { me: S.me });
+        wireCare(el2, r.bin, function (l) { showLog(l); loadCareLatest(); });     // delete: the list and the row's cells
+      };
+      api('/api/care?bin=' + encodeURIComponent(r.bin)).then(function (j) { showLog(j.log || []); }).catch(function (e) { var el2 = $('#clscarelog', body); if (el2) el2.textContent = e.message; });
       $('#clscareclose', body).onclick = function (ev) { ev.preventDefault(); careOpen = null; drawCarePanel(); };
-      wireForm($('#clscareform', body), r.bin, function () {
+      wireForm($('#clscareform', body), r.bin, function (log) {
+        showLog(log);                           // the new entry at the top of the list
         loadCareLatest();                       // the row's cell and its hover card, from the website (every kind, both ratings)
         say('Logged for ' + (r.team || 'Pico ' + r.bin) + '.');
       });
@@ -2902,9 +2916,8 @@
       var used = {}; J.rows.forEach(function (r) { if (r.bin != null) used[r.bin] = 1; });
       var free = Object.keys(J.picos).map(Number).filter(function (n) { return !used[n]; }).sort(function (a, b) { return a - b; });
       if ($('#clsfreelist', body)) $('#clsfreelist', body).innerHTML = free.map(function (n) { return '<option value="' + n + '">'; }).join('');
-      $('#clsfree', body).innerHTML = J.rows.length ? '<h3>Picos heard that are in no class yet</h3><p class="clsfree">' + (free.length
-        ? free.map(function (n) { var p = J.picos[n]; return '<span title="' + esc((p.team || p.name || '') + ' · heard ' + ago(p.ts)) + '">' + n + '</span>'; }).join(' ')
-        : '<span class="muted">none: every Pico that has been heard is in a class (or none has been heard yet)</span>') + '</p>' : '';
+      $('#clsfree', body).innerHTML = J.rows.length && free.length ? '<h3>Picos heard that are in no class yet</h3><p class="clsfree">' +
+        free.map(function (n) { var p = J.picos[n]; return '<span title="' + esc((p.team || p.name || '') + ' · heard ' + ago(p.ts)) + '">' + n + '</span>'; }).join(' ') + '</p>' : '';
     }
     every(10000, function () {
       if (busy) return;
