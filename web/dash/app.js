@@ -2661,14 +2661,27 @@
         'Lid last opened: ' + (ld ? dayShort(ld.day) + ' ' + clock(ld.at) + (ld.secs != null ? ' for ' + lidFor(ld.secs) : '') : 'not seen yet'),
         'Your stars: ' + (tc ? starsText(tc.stars) + ' (' + dayShort(tc.day) + ')' + (tc.note ? ': ' + tc.note : '') : 'not rated yet'),
         'The kids\' stars: ' + (kc ? starsText(kc.stars) + ' (' + dayShort(kc.day) + ')' + (kc.note ? ': ' + kc.note : '') + who(kc) : 'not rated yet')].join('\n');
-      return '<div class="clscare" data-tip-title="Worm care: ' + esc(r.team || 'Pico ' + r.bin) + '" data-tip="' + esc(tip) + '" data-tip-foot="Click a star to rate (the kids never see yours); log for a feeding, a weight or a note.">' +
-        '<span class="clscond">' + starsHTML(tc ? tc.stars : 0, true, 'your rating, group ' + r.grp) + '</span><br>' + (f ? 'fed ' + esc(dayShort(f.day)) + ' · ' + esc(f.food || '') + ' · ' + grams(f.grams) : '<span class="muted">not fed yet</span>') +
-        '<br>' + (w ? 'weighs ' + grams(w.grams) + ' <span class="muted">(' + esc(dayShort(w.day)) + ')</span>' : '<span class="muted">not weighed yet</span>') +
-        ' <button type="button" class="btn sm ghost cls-care" data-bin="' + r.bin + '">log</button></div>';
+      // three cells (worm condition, last fed, bin weight), each with the same hover card
+      var card = function (html) { return '<div class="clscare" data-tip-title="Worm care: ' + esc(r.team || 'Pico ' + r.bin) + '" data-tip="' + esc(tip) + '" data-tip-foot="Click a star to rate (the kids never see yours); log for a feeding, a weight or a note.">' + html + '</div>'; };
+      return { cond: card('<span class="clscond">' + starsHTML(tc ? tc.stars : 0, true, 'your rating, group ' + r.grp) + '</span>'),
+        fed: card(f ? esc(dayShort(f.day)) + '<br>' + esc(f.food || '') + ' · <span class="nw">' + grams(f.grams) + '</span>' : '<span class="muted">not fed yet</span>'),
+        wt: card(w ? grams(w.grams) + '<br><span class="muted">' + esc(dayShort(w.day)) + '</span>' : '<span class="muted">not weighed yet</span>') };
+    }
+    /* a group's three worm-care cells, filled in (or "needs a Pico" across them) */
+    function careTds(r) {
+      if (r.empty) return '<td class="cls-cond-td"></td><td class="cls-fed-td"></td><td class="cls-wt-td"></td>';
+      if (r.bin == null) return '<td class="cls-cond-td" colspan="3"><span class="muted">needs a Pico</span></td>';
+      var c = careCell(r);
+      return '<td class="cls-cond-td">' + c.cond + '</td><td class="cls-fed-td">' + c.fed + '</td><td class="cls-wt-td">' + c.wt + '</td>';
     }
     function drawCareCells() {
       var by = {}; shown().forEach(function (r) { by[r.grp] = r; });
-      Array.prototype.forEach.call(body.querySelectorAll('#clsf tbody tr'), function (tr) { var r = by[tr.dataset.grp], td = $('.cls-care-td', tr); if (r && td) td.innerHTML = careCell(r); });
+      Array.prototype.forEach.call(body.querySelectorAll('#clsf tbody tr'), function (tr) {
+        var r = by[tr.dataset.grp];
+        if (!r || r.bin == null || !$('.cls-fed-td', tr)) return;
+        var c = careCell(r);
+        $('.cls-cond-td', tr).innerHTML = c.cond; $('.cls-fed-td', tr).innerHTML = c.fed; $('.cls-wt-td', tr).innerHTML = c.wt;
+      });
       Array.prototype.forEach.call(body.querySelectorAll('.cls-care'), function (b) { b.onclick = function () { careOpen = Number(b.dataset.bin); drawCarePanel(); }; });
       Array.prototype.forEach.call(body.querySelectorAll('.clscond .star'), function (b) {
         b.onclick = function () {
@@ -2847,15 +2860,16 @@
         var rows = withEmpty(shown());
         $('#clsrows', body).innerHTML = !J.rows.length
           ? '<div class="empty">No classes yet. Import a list (CSV), or add a class.</div>'
-          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th>feeding and weight</th><th></th></tr></thead><tbody>' +
+          : '<form id="clsf"><div class="tablewrap"><table class="clstable"><thead><tr><th>group</th><th>teacher\'s bin number</th><th>team name</th><th>Pico number <small>(on its lid)</small></th><th>on the Pico now</th><th>worm condition <small>(yours)</small></th><th>last fed</th><th>bin weight</th><th></th></tr></thead><tbody>' +
             rows.map(function (r) {
               var pu = r.bin != null && J.picos[r.bin] && J.picos[r.bin].uid;
               return '<tr data-grp="' + r.grp + '"' + (r.empty ? ' data-empty="1"' : '') + '><td>' + (pu ? '<a class="clsgrp" href="/bin/' + encodeURIComponent(pu) + '" data-tip-title="Group ' + r.grp + (r.team ? ': ' + esc(r.team) : '') + '" data-tip="Its bin\'s page: readings, shows, feeding, weight and stars." data-tip-foot="Click to open it.">' + r.grp + '</a>' : r.grp) + '</td>' +
                 '<td><input class="cls-tbin" type="number" min="0" max="9999" value="' + esc(r.tbin == null ? '' : r.tbin) + '" aria-label="teacher\'s bin number, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-team" type="text" maxlength="32" value="' + esc(r.team || '') + '" aria-label="team name, group ' + r.grp + '"></td>' +
                 '<td><input class="cls-bin" type="number" min="2" max="99" list="clsfreelist" value="' + esc(r.bin == null ? '' : r.bin) + '" aria-label="Pico number, group ' + r.grp + '"></td>' +
-                '<td class="cls-status">' + status(r) + '</td><td class="cls-care-td">' + (r.empty ? '' : careCell(r)) + '</td>' +
-                '<td>' + (r.empty ? '' : '<button class="btn ghost sm cls-del" type="button" title="remove this group">remove</button>') + '</td></tr>';
+                '<td class="cls-status">' + status(r) + '</td>' + careTds(r) +
+                '<td class="cls-acts">' + (r.empty ? '' : (r.bin != null ? '<button type="button" class="btn sm cls-care" data-bin="' + r.bin + '">log</button> ' : '') +
+                  '<button class="btn ghost sm cls-del" type="button" title="remove this group">remove</button>') + '</td></tr>';
             }).join('') + '</tbody></table></div><datalist id="clsfreelist"></datalist>' +
             '<p><button class="btn g" type="submit">Save this class</button> <button class="btn ghost" type="button" id="clsgrp">add a group</button> ' +
             '<span class="muted">Saving sends each team\'s name to its Pico; the Pico keeps its number, its hotspot name and its PIN.</span></p></form>';
