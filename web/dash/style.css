@@ -262,6 +262,9 @@ body.projector .group h2 { font-size: 24px; }
 .binreel figure { margin: 0; }
 .binreel canvas { width: 256px; height: 128px; image-rendering: pixelated; background: #000; border: 5px solid #1e293b; border-radius: 8px; display: block; }
 .binreel figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; text-align: center; }
+.binreel a.reelshow { text-decoration: none; color: inherit; display: block; border-radius: 10px; }
+.binreel a.reelshow:hover canvas, .binreel a.reelshow:focus-visible canvas { border-color: #2b7bb9; }
+.binreel .reeledit { color: #2b7bb9; font-size: 12px; margin-left: 4px; }
 .nowrow { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
 .nowrow .rd .v { font-size: 20px; }
 .ranges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 14px 0 8px; }

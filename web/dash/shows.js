@@ -163,14 +163,18 @@ window.Shows = (function () {
       if (!mine.length || !alive) return;
       return Promise.all(mine.map(function (f) {
         return fetch('/api/public/shows/' + f.sha256).then(function (r) { return r.arrayBuffer(); })
-          .then(function (buf) { var s = parsePbm(buf); s.name = f.name; return s; }).catch(function () { return null; });
+          .then(function (buf) { var s = parsePbm(buf); s.name = f.name; s.sha = f.sha256; return s; }).catch(function () { return null; });
       })).then(function (shows) {
         shows = shows.filter(function (s) { return s && s.frames.length; });
         if (!shows.length || !alive) return;
         el.hidden = false;
+        // each one opens in the show maker (the lab guide's shows page), a copy of it loaded, ready to change
         el.innerHTML = '<div class="reel">' + shows.map(function (s, k) {
-          return '<figure data-k="' + k + '"><canvas width="128" height="64" aria-label="' + esc(LABEL[s.name] || s.name) + ' show"></canvas>' +
-            '<figcaption>' + esc(LABEL[s.name] || s.name) + '</figcaption></figure>'; }).join('') + '</div>';
+          var what = LABEL[s.name] || s.name;
+          return '<a class="reelshow" href="' + MAKER + '?show=' + encodeURIComponent(s.sha) + '&amp;name=' + encodeURIComponent(s.name) + '"' +
+            ' data-tip-title="Change this ' + esc(what) + '" data-tip="Opens the show maker with a copy of it loaded: draw on it, change its code or animate it, then send it back to this bin." data-tip-foot="Click to open it.">' +
+            '<figure data-k="' + k + '"><canvas width="128" height="64" aria-label="' + esc(what) + ' show: open it in the show maker"></canvas>' +
+            '<figcaption>' + esc(what) + ' <span class="reeledit">✎ edit</span></figcaption></figure></a>'; }).join('') + '</div>';
         // every show plays in its own little screen, all at once, each looping at its own speed
         shows.forEach(function (s, k) {
           var c = el.querySelector('figure[data-k="' + k + '"] canvas'), x = c.getContext('2d'), img = x.createImageData(128, 64), t = 0;
