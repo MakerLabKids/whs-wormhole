@@ -3,6 +3,14 @@
 Open items, newest first. Tick them off or delete them; the git log is the
 record of what got done.
 
+## D1 reads (2026-12-18)
+Reads went from ~100 k a day (Dec 11-14) to 3.4 M (Dec 17). GET /api/admin/dbcost shows it per request.
+- [ ] `npx wrangler deploy` for 672a2e2 + 055916e: admin tabs (Devices, Classes, Calibrate, a bin page's code
+      line) stop asking while the browser tab is hidden and slow to every 2 min after hours (~2.4 M of the
+      3.4 M); snapshots keep the Pico targets 60 s (~180 k a day). Check dbcost the day after.
+- [ ] Still per snapshot, if it matters: one show_lists UPDATE and one bin_messages upsert per bin (~50 rows),
+      and the pending shows/messages lists read in full by every Burrow.
+
 ## Each team's two shows on its bin, and the power-on order (2026-12-09 evening)
 The order a bin runs: Woodstock High zoom, the Maker Lab Kids logo 1.5 s, readings, team name,
 readings, team picture, readings, the worm shows (and round again from the team name).
