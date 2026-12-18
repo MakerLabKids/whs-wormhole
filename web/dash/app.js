@@ -1613,7 +1613,7 @@
     }
 
     drawHead(); drawWatch(); loadCode(); drawCare();
-    var codeTick = setInterval(loadCode, 60000);
+    var codeTick = setInterval(function () { if (!document.hidden && (Date.now() - lastTouch < ACTIVE_MS || schoolHours())) loadCode(); }, 60000);   // not in a hidden tab or a page left alone after hours
     if (!e) api('/api/bins').then(function (b) { roster = b && b[uid]; drawHead(); drawCare(); }).catch(function () { });
     load();
     startPolling(); startSSE();
@@ -2251,7 +2251,23 @@
     Array.prototype.forEach.call(tabs.querySelectorAll('button'), function (b) { b.onclick = function () { navigate('/admin/' + b.dataset.tab); }; });
     var body = el('div', 'card'); main.appendChild(body);
     function fail(e) { body.innerHTML = '<div class="notice err">' + esc(e.message) + '</div>'; }
-    function every(ms, fn) { fn(); timers.push(setInterval(fn, ms)); }
+    /* Admin tabs refresh like the wall does: never while the browser tab is hidden (one fresh load
+       when it is shown again), and out of school hours, untouched for 3 min, at most every 2 min.
+       Devices tabs left open in the background read ~2.4 M D1 rows a day in Dec 2026. */
+    var unhooks = [];
+    function every(ms, fn) {
+      var last = Date.now(), missed = false;
+      fn();
+      timers.push(setInterval(function () {
+        if (document.hidden) { missed = true; return; }
+        var idle = Date.now() - lastTouch >= ACTIVE_MS && !schoolHours();
+        if (idle && Date.now() - last < Math.max(ms, POLL_QUIET_MS) - 100) return;
+        last = Date.now(); missed = false; fn();
+      }, ms));
+      var shown = function () { if (!document.hidden && missed) { missed = false; last = Date.now(); fn(); } };
+      document.addEventListener('visibilitychange', shown);
+      unhooks.push(function () { document.removeEventListener('visibilitychange', shown); });
+    }
 
     /* The Devices tab redraws itself in place, every minute and after each action: the page stays
        where it was scrolled to (an action used to rebuild the whole view and jump to the top). */
@@ -2456,7 +2472,7 @@
 
     else body.innerHTML = '<div class="empty">unknown tab</div>';
 
-    return { destroy: function () { timers.forEach(clearInterval); } };
+    return { destroy: function () { timers.forEach(clearInterval); unhooks.forEach(function (f) { f(); }); } };
   }
 
   /* ---- Calibrate: the teacher switches calibrate mode on for chosen bins; each bin takes its
