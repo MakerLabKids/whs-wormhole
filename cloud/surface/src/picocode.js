@@ -66,7 +66,24 @@ async function storeRelease(env, commit, who, at) {
   return json({ ok: true, version, files });
 }
 
+// The targets change only here, a few times a day; every Burrow's snapshot (each minute) needs them.
+// They are kept 60 s in this Worker (46 rows a snapshot, ~180 k rows a day, in Dec 2026). A change made
+// here is seen at once; one made through another running Worker reaches the bins within the minute.
+const TARGETS_TTL_S = 60;
+let targetsMemo = null;       // {at, rows}
+export function forgetTargets() { targetsMemo = null; }
+async function snapshotTargets(env) {
+  const t = now();
+  if (targetsMemo && t - targetsMemo.at < TARGETS_TTL_S && t >= targetsMemo.at) return targetsMemo.rows;
+  const rows = (await env.DB.prepare("SELECT uid, version, set_at FROM pico_targets").all()).results;
+  targetsMemo = { at: t, rows };
+  return rows;
+}
+
 export async function setTarget(request, env, session) {
+  try { return await changeTarget(request, env, session); } finally { targetsMemo = null; }
+}
+async function changeTarget(request, env, session) {
   const body = await readJson(request, 16 << 10);
   // several bins at once (the Devices page: the ones ticked, or the ones its filter shows): one row each
   if (Array.isArray(body.uids)) {
@@ -209,7 +226,7 @@ export async function pendingCode(env, bins) {
   const uids = Object.keys(bins || {});
   if (!uids.length) return [];
   const targets = {};
-  for (const t of (await env.DB.prepare("SELECT uid, version, set_at FROM pico_targets").all()).results) targets[t.uid] = t;
+  for (const t of await snapshotTargets(env)) targets[t.uid] = t;
   const want = {};
   for (const uid of uids) {
     const v = targetFor(targets, uid);

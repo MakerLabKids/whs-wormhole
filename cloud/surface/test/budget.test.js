@@ -72,6 +72,7 @@ describe("D1 rows per request", () => {
       stmts.push(env.DB.prepare("INSERT INTO messages (uid, slot, seq, title, set_at, delivered_at, result) VALUES (?1, 1, 7, 'hello', ?2, ?2, 'ok')").bind(uid(i), t - 500));
       stmts.push(env.DB.prepare("INSERT INTO show_lists (uid, rev, list, set_at, board_rev, board_at) VALUES (?1, 3, NULL, ?2, 3, ?2)").bind(uid(i), t - 500));
       stmts.push(env.DB.prepare("INSERT INTO alerts (key, edge, text, opened_at, closed_at) VALUES (?1, 'burrow1', 'x', ?2, ?3)").bind("k" + i, t - 900, t - 800));
+      stmts.push(env.DB.prepare("INSERT INTO pico_targets (uid, version, set_at) VALUES (?1, 'abc1234', ?2)").bind(uid(i), t - 500));   // every bin told what to run (46 rows live, Dec 2026)
     }
     stmts.push(env.DB.prepare("INSERT INTO pico_targets (uid, version) VALUES ('*', 'abc1234')"));
     await env.DB.batch(stmts);

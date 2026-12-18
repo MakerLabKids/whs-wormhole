@@ -5,7 +5,7 @@
 // clicked again by hand.
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import { pendingCode, targetFor } from "../src/picocode.js";
+import { forgetTargets, pendingCode, targetFor } from "../src/picocode.js";
 import { applySchema, bootstrapAdmin, postJson } from "./helpers.js";
 
 const F = (n) => JSON.stringify([{ path: "lib/picolab.py", sha256: n.repeat(64), size: 1 }]);
@@ -28,6 +28,7 @@ describe("a bin's target", () => {
       env.DB.prepare("INSERT OR REPLACE INTO pico_releases (version, files, created_at) VALUES ('aaaa330', ?1, 1), ('fdeb6a6', ?2, 2), ('99e3c31', ?3, 3)").bind(F("a"), F("b"), F("c")),
       env.DB.prepare("INSERT OR REPLACE INTO pico_targets (uid, version, set_at) VALUES ('0000000000000001', 'aaaa330', 100), ('*', 'fdeb6a6', 200), ('0000000000000002', '99e3c31', 300)"),
     ]);
+    forgetTargets();          // written straight to the table, not through setTarget
     const bins = { "0000000000000001": { d: { code: "aaaa330" } }, "0000000000000002": { d: { code: "aaaa330" } }, "0000000000000003": { d: { code: "aaaa330" } } };
     const got = Object.fromEntries((await pendingCode(env, bins)).map((c) => [c.uid, c.version]));
     expect(got).toEqual({ "0000000000000001": "fdeb6a6", "0000000000000002": "99e3c31", "0000000000000003": "fdeb6a6" });
